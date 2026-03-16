@@ -6,14 +6,22 @@ export default {
       colors: {
         masters: {
           green: '#1a5c38',
-          gold: '#c9a84c',
-          cream: '#f5f0e8',
+          gold: '#f0c040',
+          'gold-dark': '#c9a030',
+          cream: '#f5f2ea',
           dark: '#0d2e1c',
-          light: '#e8f0eb',
+          light: '#e8ede9',
+          board: '#f0ede4',
+          'board-border': '#d4cfc4',
         }
       },
       fontFamily: {
-        display: ['Georgia', 'serif'],
+        display: ['"Playfair Display"', 'Georgia', 'serif'],
+        script: ['"Dancing Script"', 'cursive'],
+        body: ['system-ui', 'sans-serif'],
+      },
+      backgroundImage: {
+        'augusta': "url('https://www.thegreenjacketpool.com/images/background.jpg')",
       }
     },
   },

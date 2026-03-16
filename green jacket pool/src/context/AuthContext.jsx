@@ -5,12 +5,14 @@ import {
   signInWithEmailLink,
   signOut as firebaseSignOut,
   onAuthStateChanged,
+  GoogleAuthProvider,
+  OAuthProvider,
+  signInWithPopup,
 } from 'firebase/auth'
 import { auth, db, doc, getDoc, setDoc, serverTimestamp } from '../lib/firebase'
 
 const AuthContext = createContext({})
 
-// Firebase email link config — must match your authorized domains in Firebase Console
 const actionCodeSettings = {
   url: `${window.location.origin}/verify`,
   handleCodeInApp: true,
@@ -20,15 +22,14 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  // For social sign-ins that need name collection after
+  const [pendingSocialUser, setPendingSocialUser] = useState(null)
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser)
-      if (firebaseUser) {
-        await loadProfile(firebaseUser)
-      } else {
-        setProfile(null)
-      }
+      if (firebaseUser) await loadProfile(firebaseUser)
+      else setProfile(null)
       setLoading(false)
     })
     return unsub
@@ -42,12 +43,27 @@ export const AuthProvider = ({ children }) => {
     } else {
       setProfile(null)
     }
+    return snap.exists() ? snap.data() : null
   }
 
-  // Step 1: Send magic link email
+  const createProfile = async (firebaseUser, firstName, lastName) => {
+    const ref = doc(db, 'profiles', firebaseUser.uid)
+    await setDoc(ref, {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      firstName,
+      lastName,
+      isAdmin: false,
+      hasPaid: false,
+      paidAt: null,
+      createdAt: serverTimestamp(),
+    })
+    await loadProfile(firebaseUser)
+  }
+
+  // ── Email magic link ──────────────────────────────────────────────────────
   const sendLink = async ({ email, firstName, lastName }) => {
     try {
-      // Store pending registration info in localStorage (survives email redirect)
       if (firstName) {
         localStorage.setItem('pendingFirstName', firstName)
         localStorage.setItem('pendingLastName', lastName)
@@ -60,40 +76,100 @@ export const AuthProvider = ({ children }) => {
     }
   }
 
-  // Step 2: Complete sign-in from the email link (called on /verify page)
   const completeSignIn = async (email, link) => {
     try {
       const result = await signInWithEmailLink(auth, email, link)
       const firebaseUser = result.user
       const firstName = localStorage.getItem('pendingFirstName') || ''
       const lastName = localStorage.getItem('pendingLastName') || ''
-
-      // Create or update profile doc
       const ref = doc(db, 'profiles', firebaseUser.uid)
       const snap = await getDoc(ref)
       if (!snap.exists()) {
-        await setDoc(ref, {
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-          firstName,
-          lastName,
-          isAdmin: false,
-          hasPaid: false,
-          paidAt: null,
-          createdAt: serverTimestamp(),
-        })
+        await createProfile(firebaseUser, firstName, lastName)
+      } else {
+        await loadProfile(firebaseUser)
       }
-
-      // Clean up localStorage
       localStorage.removeItem('emailForSignIn')
       localStorage.removeItem('pendingFirstName')
       localStorage.removeItem('pendingLastName')
-
-      await loadProfile(firebaseUser)
       return { error: null }
     } catch (err) {
       return { error: err }
     }
+  }
+
+  // ── Google sign-in ────────────────────────────────────────────────────────
+  const signInWithGoogle = async () => {
+    try {
+      const provider = new GoogleAuthProvider()
+      const result = await signInWithPopup(auth, provider)
+      const firebaseUser = result.user
+      const ref = doc(db, 'profiles', firebaseUser.uid)
+      const snap = await getDoc(ref)
+      if (!snap.exists()) {
+        // Google gives us name — split it
+        const displayName = firebaseUser.displayName || ''
+        const parts = displayName.trim().split(' ')
+        const firstName = parts[0] || ''
+        const lastName = parts.slice(1).join(' ') || ''
+        // If we got a name from Google, create profile immediately
+        if (firstName) {
+          await createProfile(firebaseUser, firstName, lastName)
+          return { error: null, needsName: false }
+        } else {
+          // Rare: Google account has no display name — collect it
+          setPendingSocialUser(firebaseUser)
+          return { error: null, needsName: true }
+        }
+      } else {
+        await loadProfile(firebaseUser)
+        return { error: null, needsName: false }
+      }
+    } catch (err) {
+      if (err.code === 'auth/popup-closed-by-user') return { error: null, needsName: false }
+      return { error: err }
+    }
+  }
+
+  // ── Apple sign-in ─────────────────────────────────────────────────────────
+  const signInWithApple = async () => {
+    try {
+      const provider = new OAuthProvider('apple.com')
+      provider.addScope('email')
+      provider.addScope('name')
+      const result = await signInWithPopup(auth, provider)
+      const firebaseUser = result.user
+      // Apple only shares name on first sign-in
+      const credential = OAuthProvider.credentialFromResult(result)
+      const ref = doc(db, 'profiles', firebaseUser.uid)
+      const snap = await getDoc(ref)
+      if (!snap.exists()) {
+        const displayName = firebaseUser.displayName || ''
+        const parts = displayName.trim().split(' ')
+        const firstName = parts[0] || ''
+        const lastName = parts.slice(1).join(' ') || ''
+        if (firstName) {
+          await createProfile(firebaseUser, firstName, lastName)
+          return { error: null, needsName: false }
+        } else {
+          setPendingSocialUser(firebaseUser)
+          return { error: null, needsName: true }
+        }
+      } else {
+        await loadProfile(firebaseUser)
+        return { error: null, needsName: false }
+      }
+    } catch (err) {
+      if (err.code === 'auth/popup-closed-by-user') return { error: null, needsName: false }
+      return { error: err }
+    }
+  }
+
+  // Complete profile for social sign-ins that didn't return a name
+  const completeSocialProfile = async (firstName, lastName) => {
+    if (!pendingSocialUser) return
+    await createProfile(pendingSocialUser, firstName, lastName)
+    setPendingSocialUser(null)
   }
 
   const signOut = async () => {
@@ -102,16 +178,14 @@ export const AuthProvider = ({ children }) => {
     setProfile(null)
   }
 
-  const refreshProfile = async () => {
-    if (user) await loadProfile(user)
-  }
+  const refreshProfile = async () => { if (user) await loadProfile(user) }
 
   return (
     <AuthContext.Provider value={{
-      user, profile, loading,
+      user, profile, loading, pendingSocialUser,
       sendLink, completeSignIn,
-      signOut, refreshProfile,
-      isSignInWithEmailLink,
+      signInWithGoogle, signInWithApple, completeSocialProfile,
+      signOut, refreshProfile, isSignInWithEmailLink,
     }}>
       {children}
     </AuthContext.Provider>
