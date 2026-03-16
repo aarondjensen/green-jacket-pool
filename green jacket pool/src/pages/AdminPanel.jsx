@@ -1,9 +1,207 @@
 import { useState, useEffect } from 'react'
 import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
-import { Save, CheckCircle, XCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock } from 'lucide-react'
+import { Save, CheckCircle, XCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, GripVertical, ChevronDown, ChevronUp } from 'lucide-react'
 
-const tabs = ['Leaderboard', 'Payments', 'Rosters', 'Settings']
+const tabs = ['Groups', 'Leaderboard', 'Payments', 'Rosters', 'Settings']
+
+
+// ─── GROUPS TAB ───────────────────────────────────────────────────────────────
+function GroupsTab() {
+  const [groups, setGroups] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [saved, setSaved] = useState(false)
+  const [expandedGroup, setExpandedGroup] = useState(null)
+  const [newGolferName, setNewGolferName] = useState({})
+  const [editingNames, setEditingNames] = useState({})
+
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, 'settings', 'groups'), (snap) => {
+      if (snap.exists()) setGroups(snap.data().groups || [])
+      else setGroups([])
+      setLoading(false)
+    })
+    return unsub
+  }, [])
+
+  const persist = async (updatedGroups) => {
+    await setDoc(doc(db, 'settings', 'groups'), { groups: updatedGroups, updatedAt: serverTimestamp() })
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2000)
+  }
+
+  const addGroup = () => {
+    const newGroup = { id: `g${Date.now()}`, name: `Group ${groups.length + 1}`, picksPerGroup: 1, golfers: [] }
+    const updated = [...groups, newGroup]
+    setGroups(updated)
+    setExpandedGroup(newGroup.id)
+    persist(updated)
+  }
+
+  const deleteGroup = (groupId) => {
+    if (!confirm('Delete this group and all its golfers?')) return
+    const updated = groups.filter(g => g.id !== groupId)
+    setGroups(updated)
+    persist(updated)
+  }
+
+  const saveGroupField = (groupId, field, value) => {
+    const updated = groups.map(g => g.id === groupId ? { ...g, [field]: value } : g)
+    setGroups(updated)
+    persist(updated)
+  }
+
+  const addGolfer = (groupId) => {
+    const name = (newGolferName[groupId] || '').trim()
+    if (!name) return
+    const updated = groups.map(g => {
+      if (g.id !== groupId) return g
+      return { ...g, golfers: [...(g.golfers || []), { id: `${groupId}_${Date.now()}`, name }] }
+    })
+    setGroups(updated)
+    setNewGolferName(prev => ({ ...prev, [groupId]: '' }))
+    persist(updated)
+  }
+
+  const removeGolfer = (groupId, golferId) => {
+    const updated = groups.map(g => {
+      if (g.id !== groupId) return g
+      return { ...g, golfers: g.golfers.filter(gl => gl.id !== golferId) }
+    })
+    setGroups(updated)
+    persist(updated)
+  }
+
+  const totalGolfers = groups.reduce((sum, g) => sum + (g.golfers?.length || 0), 0)
+  const totalPicks = groups.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0)
+
+  if (loading) return <div className="flex items-center justify-center h-32"><div className="w-8 h-8 border-4 border-masters-green border-t-transparent rounded-full animate-spin" /></div>
+
+  return (
+    <div>
+      <div className="grid grid-cols-3 gap-3 mb-4">
+        <div className="bg-white rounded-2xl p-3 text-center border border-masters-light shadow-sm">
+          <p className="text-2xl font-bold font-display text-masters-green">{groups.length}</p>
+          <p className="text-xs text-gray-400 mt-0.5">Groups</p>
+        </div>
+        <div className="bg-white rounded-2xl p-3 text-center border border-masters-light shadow-sm">
+          <p className="text-2xl font-bold font-display text-masters-gold">{totalGolfers}</p>
+          <p className="text-xs text-gray-400 mt-0.5">Golfers</p>
+        </div>
+        <div className="bg-white rounded-2xl p-3 text-center border border-masters-light shadow-sm">
+          <p className="text-2xl font-bold font-display text-masters-dark">{totalPicks}</p>
+          <p className="text-xs text-gray-400 mt-0.5">Picks/Entry</p>
+        </div>
+      </div>
+
+      {saved && (
+        <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-xl px-4 py-2.5 mb-4">
+          <CheckCircle size={15} className="text-green-500" />
+          <p className="text-sm text-green-700 font-medium">Saved — changes are live instantly</p>
+        </div>
+      )}
+
+      <div className="space-y-3 mb-4">
+        {groups.length === 0 && (
+          <div className="text-center py-12 bg-white rounded-2xl border border-masters-light">
+            <p className="text-gray-400 font-medium mb-1">No groups yet</p>
+            <p className="text-xs text-gray-400">Click "Add Group" to get started</p>
+          </div>
+        )}
+
+        {groups.map((group, idx) => {
+          const isExpanded = expandedGroup === group.id
+          return (
+            <div key={group.id} className="bg-white rounded-2xl border border-masters-light shadow-sm overflow-hidden">
+              <div className="flex items-center gap-2 p-3 bg-masters-green/5">
+                <span className="text-xs font-bold text-masters-green/40 w-5 text-center flex-shrink-0">{idx + 1}</span>
+                <input
+                  type="text"
+                  value={editingNames[group.id] ?? group.name}
+                  onChange={e => setEditingNames(prev => ({ ...prev, [group.id]: e.target.value }))}
+                  onBlur={() => {
+                    if (editingNames[group.id] !== undefined) {
+                      saveGroupField(group.id, 'name', editingNames[group.id])
+                      setEditingNames(prev => { const n = {...prev}; delete n[group.id]; return n })
+                    }
+                  }}
+                  onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }}
+                  className="flex-1 text-sm font-bold text-masters-dark bg-transparent focus:outline-none focus:bg-white focus:px-2 focus:rounded-lg transition-all min-w-0"
+                  placeholder="Group name..."
+                />
+                <span className="text-xs text-gray-400 flex-shrink-0">{group.golfers?.length || 0} golfers</span>
+                <div className="flex items-center gap-1 bg-masters-green/10 rounded-lg px-2 py-1 flex-shrink-0">
+                  <span className="text-xs text-masters-green font-medium">Pick</span>
+                  <select value={group.picksPerGroup || 1}
+                    onChange={e => saveGroupField(group.id, 'picksPerGroup', parseInt(e.target.value))}
+                    className="text-xs font-bold text-masters-green bg-transparent focus:outline-none cursor-pointer">
+                    {[1,2,3].map(n => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </div>
+                <button onClick={() => setExpandedGroup(isExpanded ? null : group.id)}
+                  className="p-1.5 rounded-lg hover:bg-masters-green/10 text-masters-green transition-colors flex-shrink-0">
+                  {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </button>
+                <button onClick={() => deleteGroup(group.id)}
+                  className="p-1.5 rounded-lg hover:bg-red-50 text-red-300 hover:text-red-500 transition-colors flex-shrink-0">
+                  <Trash2 size={14} />
+                </button>
+              </div>
+
+              {isExpanded && (
+                <div className="p-3 pt-2">
+                  <div className="space-y-1.5 mb-3">
+                    {(group.golfers || []).length === 0 && (
+                      <p className="text-xs text-gray-400 text-center py-3">No golfers yet — add some below</p>
+                    )}
+                    {(group.golfers || []).map((golfer, gIdx) => (
+                      <div key={golfer.id} className="flex items-center gap-2 px-3 py-2 bg-masters-cream rounded-xl border border-masters-light group/golfer">
+                        <span className="text-xs text-gray-400 w-4 text-center flex-shrink-0">{gIdx + 1}</span>
+                        <span className="flex-1 text-sm text-gray-700">{golfer.name}</span>
+                        <button onClick={() => removeGolfer(group.id, golfer.id)}
+                          className="opacity-0 group-hover/golfer:opacity-100 p-1 rounded text-red-300 hover:text-red-500 transition-all">
+                          <X size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <input type="text"
+                      value={newGolferName[group.id] || ''}
+                      onChange={e => setNewGolferName(prev => ({ ...prev, [group.id]: e.target.value }))}
+                      onKeyDown={e => e.key === 'Enter' && addGolfer(group.id)}
+                      placeholder="Golfer name... (press Enter)"
+                      className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50" />
+                    <button onClick={() => addGolfer(group.id)} disabled={!newGolferName[group.id]?.trim()}
+                      className="px-3 py-2 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-40 flex items-center gap-1 flex-shrink-0">
+                      <Plus size={15} /> Add
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      <button onClick={addGroup}
+        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-dashed border-masters-green/30 text-masters-green font-semibold text-sm hover:border-masters-green hover:bg-masters-green/5 transition-colors mb-4">
+        <Plus size={18} /> Add Group
+      </button>
+
+      <div className="bg-masters-cream rounded-2xl border border-masters-light p-4">
+        <p className="text-xs font-bold text-masters-dark uppercase tracking-wider mb-2">Tips</p>
+        <ul className="text-xs text-gray-500 space-y-1.5">
+          <li>• Click a group header to expand and add golfers</li>
+          <li>• Click any group name to rename it inline</li>
+          <li>• <strong>Pick 1</strong> or <strong>Pick 2</strong> sets how many golfers entrants choose from that group</li>
+          <li>• Hover over a golfer to reveal the remove button</li>
+          <li>• All changes save instantly — no redeployment needed</li>
+        </ul>
+      </div>
+    </div>
+  )
+}
 
 // ─── LEADERBOARD TAB (read-only view of ESPN data) ────────────────────────────
 function LeaderboardTab() {
@@ -12,7 +210,7 @@ function LeaderboardTab() {
   const [lastUpdated, setLastUpdated] = useState(null)
 
   useEffect(() => {
-    const unsub = onSnapshot(doc(db, 'leaderboard', '2025'), (snap) => {
+    const unsub = onSnapshot(doc(db, 'leaderboard', '2026'), (snap) => {
       if (snap.exists()) {
         setTeams(snap.data().teams || [])
         setLastUpdated(new Date())
@@ -65,13 +263,17 @@ function LeaderboardTab() {
       )}
 
       <div className="mt-4 bg-amber-50 border border-amber-200 rounded-2xl p-4">
-        <p className="text-xs font-semibold text-amber-700 mb-1">To point scores at this project</p>
-        <p className="text-xs text-amber-600">Ask your brother to change one line in the Google Sheets script:</p>
-        <div className="mt-2 bg-white rounded-lg p-2 border border-amber-100">
+        <p className="text-xs font-semibold text-amber-700 mb-2">Ask your brother to make 2 changes to the Google Sheets script</p>
+        <p className="text-xs text-amber-600 mb-1">1. Point to this project:</p>
+        <div className="bg-white rounded-lg p-2 border border-amber-100 mb-2">
           <p className="text-xs font-mono text-red-500 line-through">var projectId = 'apoolunlikeanyother'</p>
           <p className="text-xs font-mono text-green-600">var projectId = 'green-jacket-pool'</p>
         </div>
-        <p className="text-xs text-amber-600 mt-2">He'll also need to grant your Firebase service account write access — see SETUP.md for details.</p>
+        <p className="text-xs text-amber-600 mb-1">2. Update the year:</p>
+        <div className="bg-white rounded-lg p-2 border border-amber-100">
+          <p className="text-xs font-mono text-red-500 line-through">/documents/leaderboard/2025</p>
+          <p className="text-xs font-mono text-green-600">/documents/leaderboard/2026</p>
+        </div>
       </div>
     </div>
   )
@@ -325,7 +527,7 @@ export default function AdminPanel() {
     </div>
   )
 
-  const tabIcons = { Leaderboard: '📊', Payments: '💰', Rosters: '📋', Settings: '⚙️' }
+  const tabIcons = { Groups: '⛳', Leaderboard: '📊', Payments: '💰', Rosters: '📋', Settings: '⚙️' }
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -348,6 +550,7 @@ export default function AdminPanel() {
         ))}
       </div>
 
+      {activeTab === 'Groups' && <GroupsTab />}
       {activeTab === 'Leaderboard' && <LeaderboardTab />}
       {activeTab === 'Payments' && <PaymentsTab profiles={profiles} />}
       {activeTab === 'Rosters' && <RostersTab entries={entries} />}
