@@ -895,15 +895,15 @@ export default function AdminPanel() {
   return (
     <div className="max-w-2xl mx-auto">
       <div className="mb-5">
-        <h2 className="font-display text-2xl text-masters-dark">Admin Panel</h2>
-        <p className="text-gray-500 text-sm mt-1">
+        <h2 className="font-display text-2xl text-white">Admin Panel</h2>
+        <p className="text-white/50 text-sm mt-1">
           {entries.length} entries • {profiles.filter(p => p.hasPaid).length}/{profiles.length} paid
           {settings.isLocked && <span className="text-amber-500 ml-2">• Locked</span>}
           {settings.isActive && <span className="text-green-500 ml-2">• Live</span>}
         </p>
       </div>
 
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-5">
+      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-5 overflow-x-auto scrollbar-hide">
         {tabs.map(tab => (
           <button key={tab} onClick={() => setActiveTab(tab)}
             className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap px-1

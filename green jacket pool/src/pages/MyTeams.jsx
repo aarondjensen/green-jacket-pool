@@ -256,9 +256,9 @@ export default function MyTeams() {
     const entry = entries.find(e => e.entryNumber === editing)
     return (
       <div className="max-w-2xl mx-auto">
-        <div className="flex items-center gap-3 mb-5">
-          <button onClick={() => setEditing(null)} className="p-2 rounded-xl hover:bg-white/10"><X size={20} className="text-white/70" /></button>
-          <h2 className="font-display text-xl text-white">{entry ? 'Edit' : 'Create'} Team {editing}</h2>
+        <div className="flex items-center gap-3 mb-4">
+          <button onClick={() => setEditing(null)} className="p-2 rounded-xl hover:bg-white/10 flex-shrink-0"><X size={20} className="text-white/70" /></button>
+          <h2 className="font-display text-lg text-white truncate">{entry ? 'Edit' : 'Create'} Team {editing}</h2>
         </div>
         <EntryEditor entry={entry} entryNumber={editing} userId={user.uid} groups={groups}
           onSaved={() => setEditing(null)} onCancel={() => setEditing(null)}
@@ -282,7 +282,7 @@ export default function MyTeams() {
           <p className="text-sm text-amber-700 font-medium">Tournament in progress — rosters are locked</p>
         </div>
       )}
-      <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
         {[1, 2].map(num => {
           const entry = entries.find(e => e.entryNumber === num)
           if (entry) {
@@ -297,59 +297,62 @@ export default function MyTeams() {
             }).sort((a, b) => a.score - b.score)
             const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => sum + g.score, 0)
             return (
-              <div key={num} className="bg-white rounded-2xl border border-masters-light shadow-sm p-4">
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="bg-masters-green text-white text-xs font-bold px-2 py-0.5 rounded-full">Team {num}</span>
-                      {isLocked && <Lock size={12} className="text-amber-500" />}
+              <div key={num} className="bg-white rounded-2xl border border-masters-light shadow-sm p-3 flex flex-col">
+                {/* Card header */}
+                <div className="flex items-start justify-between mb-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 mb-0.5">
+                      <span className="bg-masters-green text-white text-xs font-bold px-1.5 py-0.5 rounded-full flex-shrink-0">T{num}</span>
+                      {isLocked && <Lock size={10} className="text-amber-500 flex-shrink-0" />}
                     </div>
-                    <h3 className="font-display text-lg text-masters-dark mt-1">{entry.entryName}</h3>
+                    <h3 className="font-display text-sm text-masters-dark font-bold leading-tight truncate">{entry.entryName}</h3>
                   </div>
-                  <div className="text-right">
-                    <p className={`text-2xl font-bold font-display ${scoreColor(countingScore)}`}>{scoreDisplay(countingScore)}</p>
+                  <div className="text-right flex-shrink-0 ml-1">
+                    <p className={`text-xl font-bold font-display ${scoreColor(countingScore)}`}>{scoreDisplay(countingScore)}</p>
                     <p className="text-xs text-gray-400">Best {countingCount}</p>
                   </div>
                 </div>
-                <div className="grid grid-cols-1 gap-1 mb-4">
+
+                {/* Golfer list */}
+                <div className="flex flex-col gap-0.5 flex-1 mb-3">
                   {golferDetails.map((g, i) => (
-                    <div key={g.id} className={`flex items-center gap-2 py-1.5 px-2 rounded-lg ${i < countingCount ? 'bg-masters-cream' : 'opacity-50 bg-gray-50'}`}>
+                    <div key={g.id} className={`flex items-center gap-1.5 py-1 px-1.5 rounded-lg ${i < countingCount ? 'bg-masters-cream' : 'opacity-40 bg-gray-50'}`}>
                       {g.headshot
-                        ? <img src={g.headshot} alt={g.name} className="w-6 h-6 rounded-full object-cover flex-shrink-0" onError={e => { e.target.style.display = 'none' }} />
-                        : <div className="w-6 h-6 rounded-full bg-masters-green/20 flex items-center justify-center flex-shrink-0">
-                            <span className="text-masters-green text-xs font-bold">{i < countingCount ? i + 1 : '✕'}</span>
+                        ? <img src={g.headshot} alt={g.name} className="w-5 h-5 rounded-full object-cover flex-shrink-0" onError={e => { e.target.style.display = 'none' }} />
+                        : <div className="w-5 h-5 rounded-full bg-masters-green/20 flex items-center justify-center flex-shrink-0">
+                            <span className="text-masters-green text-xs font-bold" style={{fontSize:'9px'}}>{i < countingCount ? i + 1 : '✕'}</span>
                           </div>
                       }
-                      <span className="text-sm text-gray-700 flex-1">{g.name}</span>
-                      <span className={`text-sm font-semibold ${g.isCut ? 'text-gray-400' : scoreColor(g.score)}`}>
+                      <span className="text-xs text-gray-700 flex-1 truncate">{g.name.split(' ').pop()}</span>
+                      <span className={`text-xs font-bold flex-shrink-0 ${g.isCut ? 'text-gray-400' : scoreColor(g.score)}`}>
                         {g.isCut ? 'CUT' : scoreDisplay(g.score)}
                       </span>
                     </div>
                   ))}
                 </div>
-                <div className="flex gap-2">
-                  {!isLocked && (
-                    <button onClick={() => setEditing(num)} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-masters-green text-masters-green font-medium text-sm hover:bg-masters-green/5 transition-colors">
-                      <Edit3 size={14} /> Edit Roster
+
+                {/* Actions */}
+                {!isLocked && (
+                  <div className="flex gap-1.5 mt-auto">
+                    <button onClick={() => setEditing(num)} className="flex-1 flex items-center justify-center gap-1 py-2 rounded-xl border border-masters-green text-masters-green font-medium text-xs hover:bg-masters-green/5 transition-colors">
+                      <Edit3 size={12} /> Edit
                     </button>
-                  )}
-                  {!isLocked && (
-                    <button onClick={() => handleDelete(entry.id)} className="p-2.5 rounded-xl border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
-                      <Trash2 size={14} />
+                    <button onClick={() => handleDelete(entry.id)} className="p-2 rounded-xl border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
+                      <Trash2 size={12} />
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             )
           }
           return (
             <button key={num} onClick={() => setEditing(num)} disabled={isLocked || groups.length === 0}
-              className="w-full bg-white/5 rounded-2xl border-2 border-dashed border-white/20 p-6 text-center hover:border-masters-gold hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed group">
-              <div className="w-10 h-10 rounded-full bg-masters-gold/20 flex items-center justify-center mx-auto mb-2 group-hover:bg-masters-gold/30 transition-colors">
-                <Plus size={20} className="text-masters-gold" />
+              className="bg-white/5 rounded-2xl border-2 border-dashed border-white/20 p-4 text-center hover:border-masters-gold hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed group flex flex-col items-center justify-center min-h-32">
+              <div className="w-9 h-9 rounded-full bg-masters-gold/20 flex items-center justify-center mb-2 group-hover:bg-masters-gold/30 transition-colors">
+                <Plus size={18} className="text-masters-gold" />
               </div>
-              <p className="font-semibold text-white">Create Team {num}</p>
-              <p className="text-xs text-white/40 mt-1">
+              <p className="font-semibold text-white text-sm">Create Team {num}</p>
+              <p className="text-xs text-white/40 mt-1 leading-tight">
                 {groups.length === 0 ? 'Groups not set up yet' : `Pick from ${groups.length} groups`}
               </p>
             </button>
