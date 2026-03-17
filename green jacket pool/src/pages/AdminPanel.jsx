@@ -41,6 +41,7 @@ function GroupsTab() {
         .map(p => ({
           name: p.athlete?.displayName || '',
           espnId: p.athlete?.id || '',
+          headshot: p.athlete?.headshot?.href || `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${p.athlete?.id}.png&w=96&h=70&cb=1`,
         }))
         .filter(p => p.name)
         .sort((a, b) => a.name.localeCompare(b.name))
@@ -84,7 +85,7 @@ function GroupsTab() {
     if (alreadyAssigned) return
     const updated = groups.map(g => {
       if (g.id !== groupId) return g
-      return { ...g, golfers: [...(g.golfers || []), { id: `${groupId}_${player.espnId || Date.now()}`, name: player.name }] }
+      return { ...g, golfers: [...(g.golfers || []), { id: `${groupId}_${player.espnId || Date.now()}`, name: player.name, headshot: player.headshot || '' }] }
     })
     setGroups(updated)
     persist(updated)
@@ -236,7 +237,10 @@ function GroupsTab() {
                     )}
                     {(group.golfers || []).map((golfer, gIdx) => (
                       <div key={golfer.id} className="flex items-center gap-2 px-3 py-2 bg-masters-cream rounded-xl border border-masters-light group/golfer">
-                        <span className="text-xs text-gray-400 w-4 text-center flex-shrink-0">{gIdx + 1}</span>
+                        {golfer.headshot
+                          ? <img src={golfer.headshot} alt={golfer.name} className="w-7 h-7 rounded-full object-cover bg-gray-100 flex-shrink-0" onError={e => { e.target.style.display='none' }} />
+                          : <span className="text-xs text-gray-400 w-7 text-center flex-shrink-0">{gIdx + 1}</span>
+                        }
                         <span className="flex-1 text-sm text-gray-700">{golfer.name}</span>
                         <button onClick={() => removeGolfer(group.id, golfer.id)}
                           className="opacity-0 group-hover/golfer:opacity-100 p-1 rounded text-red-300 hover:text-red-500 transition-all">
@@ -268,9 +272,12 @@ function GroupsTab() {
                         )}
                         {filteredField.slice(0, 30).map(player => (
                           <button key={player.espnId} onClick={() => addGolferFromField(group.id, player)}
-                            className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-masters-green/10 hover:text-masters-green transition-colors flex items-center justify-between group/player">
-                            <span>{player.name}</span>
-                            <Plus size={13} className="opacity-0 group-hover/player:opacity-100 text-masters-green" />
+                            className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-masters-green/10 hover:text-masters-green transition-colors flex items-center gap-2.5 group/player">
+                            <img src={player.headshot} alt={player.name}
+                              className="w-8 h-8 rounded-full object-cover bg-gray-100 flex-shrink-0"
+                              onError={e => { e.target.style.display='none' }} />
+                            <span className="flex-1 text-left">{player.name}</span>
+                            <Plus size={13} className="opacity-0 group-hover/player:opacity-100 text-masters-green flex-shrink-0" />
                           </button>
                         ))}
                         {filteredField.length > 30 && (
