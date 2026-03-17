@@ -1,15 +1,11 @@
-import { BrowserRouter, Routes, Route, Navigate, NavLink, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { LoginPage, RegisterPage, VerifyPage } from './pages/AuthPages'
 import Leaderboard from './pages/Leaderboard'
 import MyTeams from './pages/MyTeams'
 import AdminPanel from './pages/AdminPanel'
-import { Trophy, Users, Shield, LogOut } from 'lucide-react'
-
-// Masters logo from favicon
-const MastersFlag = () => (
-  <img src="/favicon.svg" alt="The Green Jacket Pool" className="w-8 h-8" />
-)
+import Stats from './pages/Stats'
+import { Trophy, Users, BarChart2, Shield, LogOut } from 'lucide-react'
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth()
@@ -25,30 +21,42 @@ function ProtectedRoute({ children }) {
 function Layout({ children }) {
   const { profile, signOut } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
+
   const navItems = [
-    { to: '/', label: 'Leaderboard', icon: Trophy },
     { to: '/my-teams', label: 'My Teams', icon: Users },
-    ...(profile?.isAdmin ? [{ to: '/admin', label: 'Admin', icon: Shield }] : [])
+    { to: '/', label: 'Leaderboard', icon: Trophy },
+    { to: '/stats', label: 'Stats', icon: BarChart2 },
   ]
 
   return (
     <div className="min-h-screen augusta-bg pb-20">
       {/* Header */}
       <div className="sticky top-0 z-40 bg-masters-dark/90 backdrop-blur-md border-b border-white/10 shadow-xl">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between relative">
-          <div className="flex flex-col items-center mx-auto">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
+          {/* Left — sign out */}
+          <button onClick={signOut} className="p-1.5 rounded-lg hover:bg-white/10 transition-colors w-9" title="Sign Out">
+            <LogOut size={16} className="text-white/50" />
+          </button>
+
+          {/* Center — logo */}
+          <div className="flex flex-col items-center">
             <div className="flex items-center gap-2">
               <img src="/favicon.svg" alt="logo" className="w-7 h-7" />
               <span className="font-masters-script text-base text-white leading-none tracking-widest whitespace-nowrap">THE GREEN JACKET POOL</span>
             </div>
             <p className="text-masters-gold text-xs tracking-[0.2em] uppercase leading-none mt-1" style={{fontWeight:200}}>THE 2026 EDITION</p>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-white/40 hidden sm:block">{profile?.firstName} {profile?.lastName}</span>
-            <button onClick={signOut} className="p-1.5 rounded-lg hover:bg-white/10 transition-colors" title="Sign Out">
-              <LogOut size={16} className="text-white/60" />
-            </button>
-          </div>
+
+          {/* Right — admin icon or placeholder */}
+          {profile?.isAdmin
+            ? <button onClick={() => navigate('/admin')}
+                className={`p-1.5 rounded-lg transition-colors w-9 ${location.pathname === '/admin' ? 'bg-masters-gold/20 text-masters-gold' : 'hover:bg-white/10 text-white/50'}`}
+                title="Admin Panel">
+                <Shield size={16} />
+              </button>
+            : <div className="w-9" />
+          }
         </div>
       </div>
 
@@ -57,7 +65,7 @@ function Layout({ children }) {
         {children}
       </div>
 
-      {/* Bottom nav — scoreboard style */}
+      {/* Bottom nav */}
       <div className="fixed bottom-0 left-0 right-0 z-40 bg-masters-dark/95 backdrop-blur-md border-t border-white/10">
         <div className="max-w-2xl mx-auto flex">
           {navItems.map(({ to, label, icon: Icon }) => {
@@ -92,6 +100,7 @@ function AppRoutes() {
       <Route path="/verify" element={<VerifyPage />} />
       <Route path="/" element={<ProtectedRoute><Layout><Leaderboard /></Layout></ProtectedRoute>} />
       <Route path="/my-teams" element={<ProtectedRoute><Layout><MyTeams /></Layout></ProtectedRoute>} />
+      <Route path="/stats" element={<ProtectedRoute><Layout><Stats /></Layout></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute><Layout><AdminPanel /></Layout></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
