@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Dancing+Script:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Urbanist:wght@200;300;400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -9,12 +9,12 @@
   html { -webkit-tap-highlight-color: transparent; }
   body {
     background-color: #1a3a24;
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: 'Urbanist', system-ui, sans-serif;
+    font-weight: 300;
     overscroll-behavior: none;
   }
 }
 
-/* Augusta background on auth pages */
 .augusta-bg {
   background-image: url('https://www.thegreenjacketpool.com/images/background.jpg');
   background-size: cover;
@@ -22,16 +22,17 @@
   background-attachment: fixed;
 }
 
-/* Scoreboard panel style */
 .scoreboard {
   background: #f0ede4;
   border: 1px solid #d4cfc4;
 }
 
-/* Masters script logo font */
+/* Urbanist-based display class — uppercase + tracked for branding */
 .font-masters-script {
-  font-family: 'Dancing Script', cursive;
-  font-weight: 700;
+  font-family: 'Urbanist', system-ui, sans-serif;
+  font-weight: 200;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 ::-webkit-scrollbar { width: 4px; }

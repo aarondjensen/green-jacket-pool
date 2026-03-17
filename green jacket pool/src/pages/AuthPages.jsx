@@ -36,11 +36,11 @@ const AuthCard = ({ children }) => (
     {/* Logo header */}
     <div className="flex flex-col items-center mb-6">
       <MastersFlag size={64} />
-      <h1 className="font-masters-script text-4xl text-white mt-3 drop-shadow-lg">
-        The Green Jacket Pool
+      <h1 className="font-masters-script text-3xl text-white mt-3 drop-shadow-lg tracking-widest">
+        THE GREEN JACKET POOL
       </h1>
       <p className="text-masters-gold text-xs font-semibold tracking-widest uppercase mt-1 drop-shadow">
-        The Masters 2025
+        The Masters 2026
       </p>
     </div>
     <div className="bg-masters-dark/80 backdrop-blur-md rounded-2xl border border-white/10 shadow-2xl p-6">

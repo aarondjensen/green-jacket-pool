@@ -43,8 +43,8 @@ function Layout({ children }) {
           <div className="flex items-center gap-2.5">
             <MastersFlag />
             <div>
-              <span className="font-masters-script text-xl text-white leading-none">The Green Jacket Pool</span>
-              <p className="text-masters-gold text-xs tracking-widest uppercase leading-none mt-0.5">The Masters 2025</p>
+              <span className="font-masters-script text-lg text-white leading-none tracking-widest">THE GREEN JACKET POOL</span>
+              <p className="text-masters-gold text-xs tracking-[0.25em] uppercase leading-none mt-0.5" style="font-weight:200;font-family:Urbanist,sans-serif">THE MASTERS 2026</p>
             </div>
           </div>
           <div className="flex items-center gap-3">

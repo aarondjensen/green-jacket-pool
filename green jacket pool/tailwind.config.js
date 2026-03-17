@@ -16,9 +16,9 @@ export default {
         }
       },
       fontFamily: {
-        display: ['"Playfair Display"', 'Georgia', 'serif'],
-        script: ['"Dancing Script"', 'cursive'],
-        body: ['system-ui', 'sans-serif'],
+        display: ['"Urbanist"', 'system-ui', 'sans-serif'],
+        script: ['"Urbanist"', 'system-ui', 'sans-serif'],
+        body: ['"Urbanist"', 'system-ui', 'sans-serif'],
       },
       backgroundImage: {
         'augusta': "url('https://www.thegreenjacketpool.com/images/background.jpg')",
