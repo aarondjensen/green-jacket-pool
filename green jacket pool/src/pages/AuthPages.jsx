@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { ChevronRight, ArrowLeft, Mail, CheckCircle, Loader } from 'lucide-react'
 
-// ── Brand SVGs ────────────────────────────────────────────────────────────────
 const GoogleIcon = () => (
   <svg viewBox="0 0 24 24" className="w-5 h-5" xmlns="http://www.w3.org/2000/svg">
     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -13,7 +12,6 @@ const GoogleIcon = () => (
   </svg>
 )
 
-// Masters-style flag logo (matching the site's yellow/green icon)
 const MastersFlag = ({ size = 48 }) => (
   <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
     <circle cx="24" cy="24" r="24" fill="#1a5c38" />
@@ -30,10 +28,8 @@ const Divider = () => (
   </div>
 )
 
-// Card with frosted glass effect over Augusta background
 const AuthCard = ({ children }) => (
   <div className="w-full max-w-sm mx-auto flex flex-col items-center">
-    {/* Logo header */}
     <div className="flex flex-col items-center mb-6 px-4 text-center">
       <img src="/favicon.svg" alt="The Green Jacket Pool" className="w-20 h-auto" />
       <h1 className="font-masters-script text-2xl text-white mt-3 tracking-widest text-center whitespace-nowrap">
@@ -102,19 +98,28 @@ function NameCollectionModal({ onSubmit }) {
 
 // ── Verify Page ───────────────────────────────────────────────────────────────
 export const VerifyPage = () => {
-  const { completeSignIn, isSignInWithEmailLink } = useAuth()
+  const { completeSignIn, isSignInWithEmailLink, loading } = useAuth()
   const navigate = useNavigate()
   const [status, setStatus] = useState('checking')
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
-    const link = window.location.href
-    if (!isSignInWithEmailLink(link)) { navigate('/login'); return }
-    const savedEmail = localStorage.getItem('emailForSignIn')
-    if (savedEmail) doSignIn(savedEmail, link)
-    else setStatus('needEmail')
-  }, [])
+    if (loading) return
+    try {
+      const link = window.location.href
+      if (!isSignInWithEmailLink || !isSignInWithEmailLink(link)) {
+        navigate('/login')
+        return
+      }
+      const savedEmail = localStorage.getItem('emailForSignIn')
+      if (savedEmail) doSignIn(savedEmail, link)
+      else setStatus('needEmail')
+    } catch (err) {
+      setError('Could not process sign-in link. Please try again.')
+      setStatus('error')
+    }
+  }, [loading])
 
   const doSignIn = async (emailAddr, link) => {
     setStatus('verifying')
