@@ -45,7 +45,7 @@ function Layout({ children }) {
               <MastersFlag />
               <span className="font-masters-script text-lg text-white leading-none tracking-widest">THE GREEN JACKET POOL</span>
             </div>
-            <p className="text-masters-gold text-xs tracking-[0.25em] uppercase leading-none mt-1" style="font-weight:200;font-family:Urbanist,sans-serif">THE 2026 EDITION</p>
+            <p className="text-masters-gold text-xs tracking-[0.25em] uppercase leading-none mt-1" style={{fontWeight:200,fontFamily:"Urbanist,sans-serif"}}>THE 2026 EDITION</p>
           </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-white/40 hidden sm:block">{profile?.firstName} {profile?.lastName}</span>

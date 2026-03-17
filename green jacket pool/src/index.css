@@ -16,9 +16,7 @@
 }
 
 .augusta-bg {
-  background-image: url('https://www.thegreenjacketpool.com/images/background.jpg');
-  background-size: cover;
-  background-position: center;
+  background: linear-gradient(160deg, #0d2e1c 0%, #1a5c38 50%, #0d2e1c 100%);
   background-attachment: fixed;
 }
 
