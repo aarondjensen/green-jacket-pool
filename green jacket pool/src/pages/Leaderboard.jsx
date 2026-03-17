@@ -162,6 +162,7 @@ export default function Leaderboard() {
   const [favorites, setFavorites] = useState(new Set())
   const [search, setSearch] = useState('')
   const [selectedEntry, setSelectedEntry] = useState(null)
+  const [showSearch, setShowSearch] = useState(false)
   const [loading, setLoading] = useState(true)
 
   // Realtime listeners
@@ -259,31 +260,7 @@ export default function Leaderboard() {
 
   return (
     <div className="max-w-2xl mx-auto">
-      {/* Status bar */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          {settings.isActive
-            ? <span className="flex items-center gap-1.5 text-xs font-bold text-masters-gold bg-masters-dark/60 px-3 py-1.5 rounded-full border border-masters-gold/30">
-                <span className="w-2 h-2 rounded-full bg-masters-gold animate-pulse" />LIVE
-              </span>
-            : <span className="text-xs text-white/40 bg-masters-dark/40 px-3 py-1.5 rounded-full">Pre-Tournament</span>}
-          {syncMeta?.lastSync && (
-            <span className="text-xs text-white/30 flex items-center gap-1">
-              <Clock size={10} />
-              {syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || 'synced'}
-            </span>
-          )}
-        </div>
-        <span className="text-xs text-white/40">{rankedEntries.length} teams • Top {settings.topPercentPaid || 10}% paid</span>
-      </div>
 
-      {/* Search */}
-      <div className="relative mb-4">
-        <Search size={15} className="absolute left-3.5 top-3 text-white/40" />
-        <input value={search} onChange={e => setSearch(e.target.value)}
-          placeholder="Search..."
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-masters-dark/60 backdrop-blur border border-white/10 text-white placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-masters-gold/50 text-sm" />
-      </div>
 
       {/* Empty state */}
       {rankedEntries.length === 0 ? (
@@ -353,14 +330,14 @@ export default function Leaderboard() {
                   )}
                   </div>
 
-                  <div className="col-span-3 flex items-center justify-end gap-1.5 pr-1">
+                  <div className="col-span-3 flex items-center justify-center gap-1.5">
+                    <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
+                      className={`p-1 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
+                      <Star size={13} className={isFav ? 'fill-masters-green' : ''} />
+                    </button>
                     <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
                       {fmtScore(entry.score)}
                     </span>
-                    <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
-                      className={`p-1 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
-                      <Star size={15} className={isFav ? 'fill-masters-green' : ''} />
-                    </button>
                   </div>
                 </div>
               </div>
