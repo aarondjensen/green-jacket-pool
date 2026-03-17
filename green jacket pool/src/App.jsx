@@ -6,13 +6,9 @@ import MyTeams from './pages/MyTeams'
 import AdminPanel from './pages/AdminPanel'
 import { Trophy, Users, Shield, LogOut } from 'lucide-react'
 
-// Masters-style flag icon for header
+// Masters logo from favicon
 const MastersFlag = () => (
-  <svg width="28" height="28" viewBox="0 0 48 48" fill="none">
-    <circle cx="24" cy="24" r="24" fill="#1a5c38" />
-    <rect x="22" y="8" width="2.5" height="32" fill="#f0c040" rx="1"/>
-    <path d="M24.5 10 L36 16 L24.5 22 Z" fill="#f0c040"/>
-  </svg>
+  <img src="/favicon.svg" alt="The Green Jacket Pool" className="w-8 h-8" />
 )
 
 function ProtectedRoute({ children }) {
@@ -42,7 +38,7 @@ function Layout({ children }) {
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between relative">
           <div className="flex flex-col items-center mx-auto">
             <div className="flex items-center gap-2">
-              <MastersFlag />
+              <img src="/favicon.svg" alt="logo" className="w-7 h-7" />
               <span className="font-masters-script text-base text-white leading-none tracking-widest whitespace-nowrap">THE GREEN JACKET POOL</span>
             </div>
             <p className="text-masters-gold text-xs tracking-[0.2em] uppercase leading-none mt-1" style={{fontWeight:200}}>THE 2026 EDITION</p>
