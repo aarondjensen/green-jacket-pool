@@ -34,10 +34,8 @@ function Layout({ children }) {
       {/* Header */}
       <div className="sticky top-0 z-40 bg-masters-dark/90 backdrop-blur-md border-b border-white/10 shadow-xl">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
-          {/* Left — sign out */}
-          <button onClick={signOut} className="p-1.5 rounded-lg hover:bg-white/10 transition-colors w-9" title="Sign Out">
-            <LogOut size={16} className="text-white/50" />
-          </button>
+          {/* Left spacer */}
+          <div className="w-9" />
 
           {/* Center — logo */}
           <div className="flex flex-col items-center">
@@ -48,15 +46,19 @@ function Layout({ children }) {
             <p className="text-masters-gold text-xs tracking-[0.2em] uppercase leading-none mt-1" style={{fontWeight:200}}>THE 2026 EDITION</p>
           </div>
 
-          {/* Right — admin icon or placeholder */}
-          {profile?.isAdmin
-            ? <button onClick={() => navigate('/admin')}
-                className={`p-1.5 rounded-lg transition-colors w-9 ${location.pathname === '/admin' ? 'bg-masters-gold/20 text-masters-gold' : 'hover:bg-white/10 text-white/50'}`}
+          {/* Right — logout + admin */}
+          <div className="flex items-center gap-1">
+            {profile?.isAdmin && (
+              <button onClick={() => navigate('/admin')}
+                className={`p-1.5 rounded-lg transition-colors ${location.pathname === '/admin' ? 'bg-masters-gold/20 text-masters-gold' : 'hover:bg-white/10 text-white/50'}`}
                 title="Admin Panel">
                 <Shield size={16} />
               </button>
-            : <div className="w-9" />
-          }
+            )}
+            <button onClick={signOut} className="p-1.5 rounded-lg hover:bg-white/10 transition-colors" title="Sign Out">
+              <LogOut size={16} className="text-white/50" />
+            </button>
+          </div>
         </div>
       </div>
 
