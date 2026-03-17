@@ -37,36 +37,19 @@ function GroupsTab() {
     setEspnLoading(true)
     setEspnError('')
     try {
-      // DataGolf free API — field updates endpoint, no key needed for basic field
-      const resp = await fetch('https://feeds.datagolf.com/field-updates?tour=pga&file_format=json')
+      const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID
+      const resp = await fetch(
+        `https://us-central1-${projectId}.cloudfunctions.net/getField?eventId=${eventId}`
+      )
       const data = await resp.json()
-      const field = data?.field || []
-
-      if (field.length === 0) {
-        setEspnError('No field data yet from DataGolf. Try paste option.')
+      if (!data.success || !data.players?.length) {
+        setEspnError(data.error || 'No field data available yet. Try paste option.')
         setEspnLoading(false)
         return
       }
-
-      const seen = new Set()
-      const players = field
-        .map(p => {
-          const name = p.player_name || ''
-          // DataGolf uses "Last, First" format
-          if (name.includes(',')) {
-            const parts = name.split(',')
-            const last = parts[0].trim()
-            const first = parts[1]?.trim() || ''
-            return { name: `${first} ${last}`, espnId: `dg_${p.dg_id || name}`, headshot: '' }
-          }
-          return { name, espnId: `dg_${p.dg_id || name}`, headshot: '' }
-        })
-        .filter(p => p.name && !seen.has(p.name) && seen.add(p.name))
-        .sort((a, b) => a.name.localeCompare(b.name))
-
-      setEspnField(players)
+      setEspnField(data.players)
     } catch (err) {
-      setEspnError('Could not load from DataGolf. Try paste option.')
+      setEspnError('Could not load field. Try paste option.')
     }
     setEspnLoading(false)
   }
