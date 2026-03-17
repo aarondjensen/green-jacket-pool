@@ -789,8 +789,144 @@ function RostersTab({ entries }) {
   )
 }
 
+// ─── PAYOUT BREAKDOWN ─────────────────────────────────────────────────────────
+function PayoutBreakdown({ form, setForm, entries }) {
+  const totalEntries = entries.length
+  const entryFee = parseFloat(form.entryFee) || 0
+  const topPercent = parseInt(form.topPercentPaid) || 10
+  const prizePool = entryFee * totalEntries
+
+  // Calculate number of paid positions
+  const numPaid = Math.max(1, Math.ceil(totalEntries * (topPercent / 100)))
+
+  // Default payout structure — customizable splits (must sum to 100)
+  const defaultSplits = [50, 30, 20]
+  const [splits, setSplits] = useState(form.payoutSplits || defaultSplits)
+
+  // Ensure we have enough split slots for numPaid
+  const activeSplits = splits.slice(0, numPaid)
+  // Normalize so they sum to 100
+  const splitSum = activeSplits.reduce((s, v) => s + v, 0)
+  const normalized = splitSum > 0 ? activeSplits.map(v => (v / splitSum) * 100) : activeSplits
+
+  const payouts = normalized.map((pct, i) => ({
+    place: i + 1,
+    pct: Math.round(pct * 10) / 10,
+    amount: Math.round((pct / 100) * prizePool),
+  }))
+
+  const addSplit = () => {
+    const newSplits = [...splits, 0]
+    setSplits(newSplits)
+    setForm(prev => ({ ...prev, payoutSplits: newSplits }))
+  }
+
+  const removeSplit = (i) => {
+    const newSplits = splits.filter((_, idx) => idx !== i)
+    setSplits(newSplits)
+    setForm(prev => ({ ...prev, payoutSplits: newSplits }))
+  }
+
+  const updateSplit = (i, val) => {
+    const newSplits = [...splits]
+    newSplits[i] = parseFloat(val) || 0
+    setSplits(newSplits)
+    setForm(prev => ({ ...prev, payoutSplits: newSplits }))
+  }
+
+  const ordinal = (n) => {
+    const s = ['th','st','nd','rd']
+    const v = n % 100
+    return n + (s[(v-20)%10] || s[v] || s[0])
+  }
+
+  return (
+    <div className="bg-white rounded-2xl border border-masters-light p-4">
+      <p className="text-xs font-bold text-gray-500 tracking-wider mb-3">Prize Pool</p>
+
+      {/* Inputs row */}
+      <div className="grid grid-cols-2 gap-3 mb-4">
+        <div>
+          <label className="text-xs text-gray-500 mb-1 block">Entry Fee ($)</label>
+          <input type="number" value={form.entryFee || ''} min="0"
+            onChange={e => setForm(prev => ({ ...prev, entryFee: parseFloat(e.target.value) || 0 }))}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" placeholder="0" />
+        </div>
+        <div>
+          <label className="text-xs text-gray-500 mb-1 block">Top % paid out</label>
+          <input type="number" min="1" max="50" value={form.topPercentPaid || 10}
+            onChange={e => setForm(prev => ({ ...prev, topPercentPaid: parseInt(e.target.value) || 10 }))}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
+        </div>
+      </div>
+
+      {/* Calculated totals */}
+      <div className="grid grid-cols-3 gap-2 mb-4">
+        <div className="bg-masters-green/5 rounded-xl p-2.5 text-center border border-masters-green/10">
+          <p className="text-lg font-bold text-masters-green">{totalEntries}</p>
+          <p className="text-xs text-gray-400">Entries</p>
+        </div>
+        <div className="bg-masters-gold/10 rounded-xl p-2.5 text-center border border-masters-gold/20">
+          <p className="text-lg font-bold text-masters-dark">${prizePool.toLocaleString()}</p>
+          <p className="text-xs text-gray-400">Prize Pool</p>
+        </div>
+        <div className="bg-blue-50 rounded-xl p-2.5 text-center border border-blue-100">
+          <p className="text-lg font-bold text-blue-600">{numPaid}</p>
+          <p className="text-xs text-gray-400">Paid spots</p>
+        </div>
+      </div>
+
+      {/* Payout breakdown */}
+      {prizePool > 0 && numPaid > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs font-bold text-gray-500 tracking-wider">Payout Breakdown</p>
+            <p className="text-xs text-gray-400">Adjust % splits below</p>
+          </div>
+          <div className="space-y-2 mb-3">
+            {Array.from({ length: numPaid }, (_, i) => {
+              const pct = splits[i] ?? 0
+              const amount = splitSum > 0 ? Math.round((pct / splitSum) * prizePool) : 0
+              return (
+                <div key={i} className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-masters-dark w-8 flex-shrink-0">{ordinal(i + 1)}</span>
+                  <div className="flex-1 bg-gray-100 rounded-full h-2 relative overflow-hidden">
+                    <div className="h-2 rounded-full bg-masters-green transition-all"
+                      style={{ width: `${splitSum > 0 ? (pct / splitSum) * 100 : 0}%` }} />
+                  </div>
+                  <input type="number" value={pct} min="0" max="100"
+                    onChange={e => updateSplit(i, e.target.value)}
+                    className="w-14 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
+                  <span className="text-xs text-gray-500 w-4 flex-shrink-0">%</span>
+                  <span className="text-xs font-bold text-masters-dark w-16 text-right flex-shrink-0">
+                    ${amount.toLocaleString()}
+                  </span>
+                  {numPaid > 1 && (
+                    <button onClick={() => removeSplit(i)} className="text-red-300 hover:text-red-500 flex-shrink-0">
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          <div className="flex items-center justify-between text-xs">
+            <span className={`font-semibold ${Math.abs(splits.slice(0, numPaid).reduce((s,v)=>s+v,0) - 100) < 0.1 ? 'text-masters-green' : 'text-orange-500'}`}>
+              Total: {splits.slice(0, numPaid).reduce((s,v)=>s+(parseFloat(v)||0),0).toFixed(1)}% {Math.abs(splits.slice(0, numPaid).reduce((s,v)=>s+v,0) - 100) > 0.5 ? '(should equal 100%)' : '✓'}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {prizePool === 0 && (
+        <p className="text-xs text-gray-400 text-center py-2">Enter entry fee to see payout breakdown</p>
+      )}
+    </div>
+  )
+}
+
 // ─── SETTINGS TAB ─────────────────────────────────────────────────────────────
-function SettingsTab({ settings }) {
+function SettingsTab({ settings, entries }) {
   const [form, setForm] = useState({
     isActive: false,
     isLocked: false,
@@ -853,29 +989,7 @@ function SettingsTab({ settings }) {
       </div>
 
       {/* Prize pool */}
-      <div className="bg-white rounded-2xl border border-masters-light p-4">
-        <p className="text-xs font-bold text-gray-500 tracking-wider mb-3">Prize Pool</p>
-        <div className="space-y-3">
-          <div>
-            <label className="text-xs text-gray-500 mb-1 block">Entry Fee ($)</label>
-            <input type="number" value={form.entryFee || ''}
-              onChange={e => setForm(prev => ({ ...prev, entryFee: parseFloat(e.target.value) || 0 }))}
-              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" placeholder="0" />
-          </div>
-          <div>
-            <label className="text-xs text-gray-500 mb-1 block">Total Prize Pool ($)</label>
-            <input type="number" value={form.prizePool || ''}
-              onChange={e => setForm(prev => ({ ...prev, prizePool: parseFloat(e.target.value) || 0 }))}
-              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" placeholder="0" />
-          </div>
-          <div>
-            <label className="text-xs text-gray-500 mb-1 block">Top % of entries that pay out</label>
-            <input type="number" min="1" max="50" value={form.topPercentPaid || 10}
-              onChange={e => setForm(prev => ({ ...prev, topPercentPaid: parseInt(e.target.value) || 10 }))}
-              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
-          </div>
-        </div>
-      </div>
+      <PayoutBreakdown form={form} setForm={setForm} entries={entries} />
 
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
         <p className="text-sm font-semibold text-amber-700 mb-1">To grant admin access</p>
@@ -964,7 +1078,7 @@ export default function AdminPanel() {
       {activeTab === 'Scores' && <ScoresTab />}
       {activeTab === 'Payments' && <PaymentsTab profiles={profiles} entries={entries} />}
       {activeTab === 'Rosters' && <RostersTab entries={entries} />}
-      {activeTab === 'Settings' && <SettingsTab settings={settings} />}
+      {activeTab === 'Settings' && <SettingsTab settings={settings} entries={entries} />}
     </div>
   )
 }
