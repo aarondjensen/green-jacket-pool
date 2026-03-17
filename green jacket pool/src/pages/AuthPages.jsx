@@ -35,7 +35,7 @@ const AuthCard = ({ children }) => (
   <div className="w-full max-w-sm mx-auto flex flex-col items-center">
     {/* Logo header */}
     <div className="flex flex-col items-center mb-6 px-4 text-center">
-      <MastersFlag size={56} />
+      <img src="/favicon.svg" alt="The Green Jacket Pool" className="w-20 h-auto" />
       <h1 className="font-masters-script text-2xl text-white mt-3 tracking-widest text-center whitespace-nowrap">
         THE GREEN JACKET POOL
       </h1>
@@ -51,7 +51,7 @@ const AuthCard = ({ children }) => (
 )
 
 const inputClass = "w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-masters-gold focus:border-transparent text-sm"
-const labelClass = "block text-xs font-semibold text-white/60 uppercase tracking-wider mb-1.5"
+const labelClass = "block text-xs font-semibold text-white/60 tracking-wider mb-1.5"
 
 function SocialButtons({ onGoogle, loading }) {
   return (

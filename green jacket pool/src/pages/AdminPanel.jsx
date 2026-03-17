@@ -190,7 +190,7 @@ function GroupsTab() {
       </button>
 
       <div className="bg-masters-cream rounded-2xl border border-masters-light p-4">
-        <p className="text-xs font-bold text-masters-dark uppercase tracking-wider mb-2">Tips</p>
+        <p className="text-xs font-bold text-masters-dark tracking-wider mb-2">Tips</p>
         <ul className="text-xs text-gray-500 space-y-1.5">
           <li>• Click a group header to expand and add golfers</li>
           <li>• Click any group name to rename it inline</li>
@@ -201,7 +201,7 @@ function GroupsTab() {
       </div>
 
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mt-3">
-        <p className="text-xs font-bold text-amber-700 uppercase tracking-wider mb-2">⚠ Name Matching</p>
+        <p className="text-xs font-bold text-amber-700 tracking-wider mb-2">⚠ Name Matching</p>
         <ul className="text-xs text-amber-700 space-y-1.5">
           <li>• Names must match your Google Sheet — scores are matched by last name</li>
           <li>• Use plain letters for accents: <strong>Aberg</strong> not Åberg (ESPN strips accents automatically)</li>
@@ -433,14 +433,14 @@ function SettingsTab({ settings }) {
     <div className="space-y-4">
       {/* Tournament status */}
       <div className="bg-white rounded-2xl border border-masters-light p-4">
-        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Tournament Status</p>
+        <p className="text-xs font-bold text-gray-500 tracking-wider mb-1">Tournament Status</p>
         <Toggle field="isActive" label="Tournament Active" desc="Shows LIVE badge on leaderboard" />
         <Toggle field="isLocked" label="Lock Rosters" desc="Prevents entrants from changing picks" activeColor="#f59e0b" />
       </div>
 
       {/* Scoring config */}
       <div className="bg-white rounded-2xl border border-masters-light p-4">
-        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Scoring Rules</p>
+        <p className="text-xs font-bold text-gray-500 tracking-wider mb-3">Scoring Rules</p>
         <div className="space-y-3">
           <div>
             <label className="text-xs text-gray-500 mb-1 block">Counting players (best X of all picks)</label>
@@ -454,7 +454,7 @@ function SettingsTab({ settings }) {
 
       {/* Prize pool */}
       <div className="bg-white rounded-2xl border border-masters-light p-4">
-        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Prize Pool</p>
+        <p className="text-xs font-bold text-gray-500 tracking-wider mb-3">Prize Pool</p>
         <div className="space-y-3">
           <div>
             <label className="text-xs text-gray-500 mb-1 block">Entry Fee ($)</label>

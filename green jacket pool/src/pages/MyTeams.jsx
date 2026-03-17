@@ -89,7 +89,7 @@ function EntryEditor({ entry, entryNumber, userId, onSaved, onCancel, golferScor
   return (
     <div>
       <div className="mb-4">
-        <label className="block text-xs font-semibold text-masters-dark uppercase tracking-wider mb-1.5">Team Name</label>
+        <label className="block text-xs font-semibold text-masters-dark tracking-wider mb-1.5">Team Name</label>
         <input type="text" value={name} onChange={e => setName(e.target.value)} disabled={isLocked}
           className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-gray-800 bg-gray-50"
           placeholder="Give your team a name..." maxLength={40} />

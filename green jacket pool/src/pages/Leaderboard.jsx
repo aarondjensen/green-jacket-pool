@@ -286,7 +286,7 @@ export default function Leaderboard() {
       ) : (
         <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
           {/* Column headers */}
-          <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 uppercase tracking-widest">
+          <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest">
             <div className="col-span-1 text-center">Pos</div>
             <div className="col-span-8 pl-2">Team</div>
             <div className="col-span-3 text-center">Total</div>
@@ -295,7 +295,7 @@ export default function Leaderboard() {
           {favEntries.length > 0 && (
             <div className="flex items-center gap-2 px-3 py-1.5 bg-masters-gold/10 border-b border-masters-board-border">
               <Star size={11} className="text-masters-green fill-masters-green" />
-              <span className="text-xs font-bold text-masters-green uppercase tracking-widest">Favorites</span>
+              <span className="text-xs font-bold text-masters-green tracking-widest">Favorites</span>
             </div>
           )}
 
@@ -311,7 +311,7 @@ export default function Leaderboard() {
                 {isLastFav && (
                   <div className="flex items-center gap-2 px-3 py-1.5 bg-masters-dark/10 border-y border-masters-board-border">
                     <div className="flex-1 h-px bg-masters-board-border" />
-                    <span className="text-xs font-bold text-masters-dark/40 uppercase tracking-widest">All Teams</span>
+                    <span className="text-xs font-bold text-masters-dark/40 tracking-widest">All Teams</span>
                     <div className="flex-1 h-px bg-masters-board-border" />
                   </div>
                 )}
