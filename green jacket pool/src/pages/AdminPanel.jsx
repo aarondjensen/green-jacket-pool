@@ -899,7 +899,7 @@ function PayoutBreakdown({ form, setForm, entries }) {
                     <div className="h-2 rounded-full bg-masters-green transition-all"
                       style={{ width: `${splitSum > 0 ? (pct / splitSum) * 100 : 0}%` }} />
                   </div>
-                  <input type="number" value={pct} min="0" max="100"
+                  <input type="number" value={parseFloat(pct) || 0} min="0" max="100"
                     onChange={e => updateSplit(i, e.target.value)}
                     className="w-14 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
                   <span className="text-xs text-gray-500 w-4 flex-shrink-0">%</span>
