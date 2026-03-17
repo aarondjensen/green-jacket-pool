@@ -106,26 +106,50 @@ export const VerifyPage = () => {
 
   useEffect(() => {
     if (loading) return
+    const link = window.location.href
+    // Check if this is actually a sign-in link
+    let isEmailLink = false
     try {
-      const link = window.location.href
-      if (!isSignInWithEmailLink || !isSignInWithEmailLink(link)) {
-        navigate('/login')
-        return
-      }
-      const savedEmail = localStorage.getItem('emailForSignIn')
-      if (savedEmail) doSignIn(savedEmail, link)
-      else setStatus('needEmail')
+      isEmailLink = isSignInWithEmailLink && isSignInWithEmailLink(link)
     } catch (err) {
-      setError('Could not process sign-in link. Please try again.')
-      setStatus('error')
+      console.error('isSignInWithEmailLink error:', err)
+    }
+    if (!isEmailLink) {
+      navigate('/login')
+      return
+    }
+    // Try to get email from localStorage
+    const savedEmail = localStorage.getItem('emailForSignIn')
+    if (savedEmail) {
+      doSignIn(savedEmail, link)
+    } else {
+      // No email in storage - ask the user
+      setStatus('needEmail')
     }
   }, [loading])
 
   const doSignIn = async (emailAddr, link) => {
+    if (!emailAddr || !emailAddr.trim()) {
+      setError('Please enter your email address.')
+      setStatus('needEmail')
+      return
+    }
     setStatus('verifying')
-    const { error } = await completeSignIn(emailAddr, link || window.location.href)
-    if (error) { setError(error.message || 'Invalid or expired link.'); setStatus('error') }
-    else { setStatus('done'); setTimeout(() => navigate('/'), 1200) }
+    try {
+      const { error } = await completeSignIn(emailAddr.trim(), link || window.location.href)
+      if (error) {
+        console.error('Sign in error:', error)
+        setError(error.message || 'Invalid or expired link. Please request a new one.')
+        setStatus('error')
+      } else {
+        setStatus('done')
+        setTimeout(() => navigate('/'), 1200)
+      }
+    } catch (err) {
+      console.error('completeSignIn error:', err)
+      setError(err.message || 'Something went wrong. Please try again.')
+      setStatus('error')
+    }
   }
 
   return (
