@@ -218,7 +218,7 @@ export default function Leaderboard() {
   const countingCount = settings.countingPlayers || 6
   const prizeCount = Math.max(1, Math.ceil(entries.length * ((settings.topPercentPaid || 10) / 100)))
 
-  // Payout amounts per rank
+  // Payout amounts per rank — handles ties by splitting equally
   const payoutByRank = useMemo(() => {
     const splits = settings.payoutSplits
     const entryFee = parseFloat(settings.entryFee) || 0
@@ -227,12 +227,41 @@ export default function Leaderboard() {
     if (!splits || splits.length === 0 || prizePool === 0) return {}
     const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
     if (splitSum === 0) return {}
-    const map = {}
+
+    // First build base amounts per position
+    const baseAmounts = {}
     splits.forEach((pct, i) => {
-      map[i + 1] = Math.round(((parseFloat(pct) || 0) / splitSum) * prizePool)
+      baseAmounts[i + 1] = ((parseFloat(pct) || 0) / splitSum) * prizePool
+    })
+
+    // Find ties in rankedEntries and split their combined prize equally
+    const rankGroups = {}
+    rankedEntries.forEach(e => {
+      const r = parseInt(e.rank)
+      if (!rankGroups[r]) rankGroups[r] = []
+      rankGroups[r].push(r)
+    })
+
+    const map = {}
+    Object.entries(rankGroups).forEach(([rank, group]) => {
+      const r = parseInt(rank)
+      const tieCount = group.length
+      if (tieCount === 1) {
+        if (baseAmounts[r]) map[r] = Math.round(baseAmounts[r])
+      } else {
+        // Sum all prizes for the tied positions and split equally
+        let combined = 0
+        for (let i = 0; i < tieCount; i++) {
+          combined += baseAmounts[r + i] || 0
+        }
+        const split = Math.round(combined / tieCount)
+        for (let i = 0; i < tieCount; i++) {
+          map[r] = split
+        }
+      }
     })
     return map
-  }, [settings, entries.length])
+  }, [settings, entries.length, rankedEntries])
 
   // Compute full ranked leaderboard
   const rankedEntries = useMemo(() => {
@@ -336,24 +365,21 @@ export default function Leaderboard() {
                     ${isEven ? 'bg-white/60' : 'bg-masters-board'}
                     ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}
                 >
-                  <div className="col-span-1 flex items-center justify-center">
-                    <span className={`text-sm font-bold ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
+                  <div className="col-span-1 flex flex-col items-center justify-center gap-0.5">
+                    <span className={`text-sm font-bold leading-none ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
                       {rankNum <= 3 ? ['🏆','🥈','🥉'][rankNum - 1] : entry.rank}
                     </span>
+                    {inPrize && payoutByRank[rankNum] ? (
+                      <span className="text-xs font-bold text-masters-gold leading-none" style={{fontSize:'9px'}}>
+                        ${payoutByRank[rankNum].toLocaleString()}
+                      </span>
+                    ) : inPrize ? (
+                      <Trophy size={9} className="text-masters-gold" />
+                    ) : null}
                   </div>
 
                   <div className="col-span-8 pl-2">
-                    <div className="flex items-center gap-1.5">
-                      <p className="font-bold text-masters-dark text-sm leading-tight truncate">{entry.entryName}</p>
-                      {inPrize && payoutByRank[rankNum] && (
-                        <span className="text-xs font-bold text-masters-gold bg-masters-dark/80 px-1.5 py-0.5 rounded-full flex-shrink-0">
-                          ${payoutByRank[rankNum].toLocaleString()}
-                        </span>
-                      )}
-                      {inPrize && !payoutByRank[rankNum] && (
-                        <Trophy size={10} className="text-masters-gold flex-shrink-0" />
-                      )}
-                    </div>
+                    <p className="font-bold text-masters-dark text-sm leading-tight truncate">{entry.entryName}</p>
                     {settings.isActive ? (
                       <p className="text-xs text-masters-dark/50 mt-0.5 truncate">
                         {(entry.players || []).slice(0, countingCount).map(p =>
