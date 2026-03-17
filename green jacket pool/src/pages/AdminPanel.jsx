@@ -204,24 +204,8 @@ function GroupsTab() {
 
   return (
     <div>
-      {/* Stats */}
-      <div className="grid grid-cols-3 gap-3 mb-4">
-        <div className="bg-white rounded-2xl p-3 text-center border border-masters-light shadow-sm">
-          <p className="text-2xl font-bold font-display text-masters-green">{groups.length}</p>
-          <p className="text-xs text-gray-400 mt-0.5">Groups</p>
-        </div>
-        <div className="bg-white rounded-2xl p-3 text-center border border-masters-light shadow-sm">
-          <p className="text-2xl font-bold font-display text-masters-gold">{totalGolfers}</p>
-          <p className="text-xs text-gray-400 mt-0.5">Assigned</p>
-        </div>
-        <div className="bg-white rounded-2xl p-3 text-center border border-masters-light shadow-sm">
-          <p className="text-2xl font-bold font-display text-masters-dark">{espnField.length > 0 ? espnField.length - totalGolfers : totalPicks}</p>
-          <p className="text-xs text-gray-400 mt-0.5">{espnField.length > 0 ? 'Unassigned' : 'Picks/Entry'}</p>
-        </div>
-      </div>
-
-      {/* Field Loader */}
-      <div className="bg-white rounded-2xl border border-masters-light p-4 mb-4">
+      {/* Field Loader — moved to bottom, shown inline here as collapsible */}
+      <div className="bg-white rounded-2xl border border-masters-light p-4 mb-4 hidden-field-loader" style={{display:'none'}}>
         <p className="text-sm font-semibold text-masters-dark mb-3">Load Tournament Field</p>
 
         {/* DataGolf — works before tournament starts */}
@@ -298,16 +282,16 @@ function GroupsTab() {
       {saved && (
         <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-xl px-4 py-2.5 mb-4">
           <CheckCircle size={15} className="text-green-500" />
-          <p className="text-sm text-green-700 font-medium">Saved — live instantly</p>
+          <p className="text-sm text-green-700 font-medium">Saved</p>
         </div>
       )}
 
-      {/* Groups */}
-      <div className="space-y-3 mb-4">
+      {/* Groups — 2 column grid */}
+      <div className="grid grid-cols-2 gap-3 mb-4">
         {groups.length === 0 && (
-          <div className="text-center py-12 bg-white rounded-2xl border border-masters-light">
+          <div className="col-span-2 text-center py-12 bg-white rounded-2xl border border-masters-light">
             <p className="text-gray-400 font-medium mb-1">No groups yet</p>
-            <p className="text-xs text-gray-400">Load the field above, then add groups</p>
+            <p className="text-xs text-gray-400">Add a group to get started</p>
           </div>
         )}
 
@@ -320,10 +304,9 @@ function GroupsTab() {
           )
 
           return (
-            <div key={group.id} className="bg-white rounded-2xl border border-masters-light shadow-sm overflow-hidden">
+            <div key={group.id} className="bg-white rounded-2xl border border-masters-light shadow-sm overflow-hidden flex flex-col">
               {/* Group header */}
-              <div className="flex items-center gap-2 p-3 bg-masters-green/5">
-                <span className="text-xs font-bold text-masters-green/40 w-5 text-center flex-shrink-0">{idx + 1}</span>
+              <div className="flex items-center gap-1.5 p-2.5 bg-masters-green/5 border-b border-masters-light">
                 <input
                   type="text"
                   value={editingNames[group.id] ?? group.name}
@@ -335,25 +318,21 @@ function GroupsTab() {
                     }
                   }}
                   onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }}
-                  className="flex-1 text-sm font-bold text-masters-dark bg-transparent focus:outline-none focus:bg-white focus:px-2 focus:rounded-lg transition-all min-w-0"
+                  className="flex-1 text-xs font-bold text-masters-dark bg-transparent focus:outline-none focus:bg-white focus:px-1.5 focus:rounded-lg transition-all min-w-0"
                   placeholder="Group name..."
                 />
-                <span className="text-xs text-gray-400 flex-shrink-0">{group.golfers?.length || 0}</span>
-                <div className="flex items-center gap-1 bg-masters-green/10 rounded-lg px-2 py-1 flex-shrink-0">
-                  <span className="text-xs text-masters-green font-medium">Pick</span>
-                  <select value={group.picksPerGroup || 1}
-                    onChange={e => saveGroupField(group.id, 'picksPerGroup', parseInt(e.target.value))}
-                    className="text-xs font-bold text-masters-green bg-transparent focus:outline-none cursor-pointer">
-                    {[1,2,3].map(n => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </div>
+                <select value={group.picksPerGroup || 1}
+                  onChange={e => saveGroupField(group.id, 'picksPerGroup', parseInt(e.target.value))}
+                  className="text-xs font-bold text-masters-green bg-masters-green/10 rounded-lg px-1.5 py-1 focus:outline-none cursor-pointer flex-shrink-0">
+                  {[1,2,3].map(n => <option key={n} value={n}>P{n}</option>)}
+                </select>
                 <button onClick={() => setExpandedGroup(isExpanded ? null : group.id)}
-                  className="p-1.5 rounded-lg hover:bg-masters-green/10 text-masters-green transition-colors flex-shrink-0">
-                  {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  className="p-1 rounded-lg hover:bg-masters-green/10 text-masters-green transition-colors flex-shrink-0">
+                  {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </button>
                 <button onClick={() => deleteGroup(group.id)}
-                  className="p-1.5 rounded-lg hover:bg-red-50 text-red-300 hover:text-red-500 transition-colors flex-shrink-0">
-                  <Trash2 size={14} />
+                  className="p-1 rounded-lg hover:bg-red-50 text-red-300 hover:text-red-500 transition-colors flex-shrink-0">
+                  <Trash2 size={13} />
                 </button>
               </div>
 
@@ -444,10 +423,66 @@ function GroupsTab() {
         })}
       </div>
 
+      {/* Add Group button — prominent */}
       <button onClick={addGroup}
-        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-dashed border-masters-green/30 text-masters-green font-semibold text-sm hover:border-masters-green hover:bg-masters-green/5 transition-colors">
-        <Plus size={18} /> Add Group
+        className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-masters-green text-white font-bold text-sm hover:bg-masters-dark transition-colors shadow-lg mb-4">
+        <Plus size={18} /> Add New Group
       </button>
+
+      {/* Field Loader — at bottom */}
+      <div className="bg-white rounded-2xl border border-masters-light p-4">
+        <p className="text-sm font-semibold text-masters-dark mb-3">Load Tournament Field</p>
+        <div className="flex gap-2 mb-2">
+          <button onClick={() => fetchFromDataGolf()} disabled={espnLoading}
+            className="flex-1 py-2.5 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5">
+            <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
+            {espnLoading ? 'Loading...' : 'Load PGA Field'}
+          </button>
+        </div>
+        <p className="text-xs text-gray-400 mb-3">Works before the tournament starts</p>
+        <div className="flex items-center gap-2 my-2">
+          <div className="flex-1 h-px bg-gray-100" />
+          <span className="text-xs text-gray-400">or ESPN (with headshots)</span>
+          <div className="flex-1 h-px bg-gray-100" />
+        </div>
+        <div className="flex gap-2 mb-3">
+          <input type="text" value={eventId} onChange={e => setEventId(e.target.value)}
+            className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 font-mono"
+            placeholder="ESPN Event ID" />
+          <button onClick={fetchField} disabled={espnLoading}
+            className="px-4 py-2 bg-gray-100 text-gray-600 rounded-xl font-semibold text-sm hover:bg-gray-200 transition-colors disabled:opacity-60 flex items-center gap-1.5 flex-shrink-0">
+            <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
+            ESPN
+          </button>
+        </div>
+        <div className="flex items-center gap-2 my-2">
+          <div className="flex-1 h-px bg-gray-100" />
+          <span className="text-xs text-gray-400">or</span>
+          <div className="flex-1 h-px bg-gray-100" />
+        </div>
+        <button onClick={() => setShowPaste(!showPaste)}
+          className="w-full text-sm text-masters-green font-semibold hover:underline text-left flex items-center gap-1.5">
+          <Plus size={14} /> Paste field manually
+        </button>
+        {showPaste && (
+          <div className="mt-2">
+            <textarea value={pasteText} onChange={e => setPasteText(e.target.value)} rows={5}
+              className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 font-mono resize-none"
+              placeholder="One player per line, or comma separated..." />
+            <button onClick={parseAndLoadPasted} disabled={!pasteText.trim()}
+              className="w-full mt-2 py-2.5 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-50">
+              Parse & Load Field
+            </button>
+          </div>
+        )}
+        {espnError && <p className="text-xs text-red-500 mt-2">{espnError}</p>}
+        {espnField.length > 0 && (
+          <p className="text-xs text-masters-green font-medium mt-2">
+            ✓ {espnField.length} players loaded · {unassigned.length} unassigned
+          </p>
+        )}
+        <p className="text-xs text-gray-400 mt-1.5">ESPN IDs: Valspar 2026 = 401811938 · Masters 2026 = TBD</p>
+      </div>
     </div>
   )
 }
@@ -902,7 +937,7 @@ export default function AdminPanel() {
     </div>
   )
 
-  const tabIcons = { Groups: '⛳', Scores: '📡', Payments: '💰', Rosters: '📋', Settings: '⚙️' }
+  const tabIcons = {}
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -920,7 +955,7 @@ export default function AdminPanel() {
           <button key={tab} onClick={() => setActiveTab(tab)}
             className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap px-1
               ${activeTab === tab ? 'bg-white text-masters-green shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
-            {tabIcons[tab]} {tab}
+            {tab}
           </button>
         ))}
       </div>
