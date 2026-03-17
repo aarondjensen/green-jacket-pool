@@ -3,7 +3,7 @@ import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, ge
 import { useAuth } from '../context/AuthContext'
 import { Save, CheckCircle, XCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, GripVertical, ChevronDown, ChevronUp } from 'lucide-react'
 
-const tabs = ['Groups', 'Leaderboard', 'Payments', 'Rosters', 'Settings']
+const tabs = ['Groups', 'Scores', 'Payments', 'Rosters', 'Settings']
 
 
 // ─── GROUPS TAB ───────────────────────────────────────────────────────────────
@@ -197,6 +197,16 @@ function GroupsTab() {
           <li>• <strong>Pick 1</strong> or <strong>Pick 2</strong> sets how many golfers entrants choose from that group</li>
           <li>• Hover over a golfer to reveal the remove button</li>
           <li>• All changes save instantly — no redeployment needed</li>
+        </ul>
+      </div>
+
+      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mt-3">
+        <p className="text-xs font-bold text-amber-700 uppercase tracking-wider mb-2">⚠ Name Matching</p>
+        <ul className="text-xs text-amber-700 space-y-1.5">
+          <li>• Names must match your Google Sheet — scores are matched by last name</li>
+          <li>• Use plain letters for accents: <strong>Aberg</strong> not Åberg (ESPN strips accents automatically)</li>
+          <li>• For two players with same last name (e.g. Kim), use a consistent short form like <strong>SW Kim</strong> vs <strong>Tom Kim</strong> and tell your brother to match those in the sheet</li>
+          <li>• When in doubt, use whatever spelling your brother uses in the Google Sheet</li>
         </ul>
       </div>
     </div>
@@ -527,7 +537,7 @@ export default function AdminPanel() {
     </div>
   )
 
-  const tabIcons = { Groups: '⛳', Leaderboard: '📊', Payments: '💰', Rosters: '📋', Settings: '⚙️' }
+  const tabIcons = { Groups: '⛳', Scores: '📡', Payments: '💰', Rosters: '📋', Settings: '⚙️' }
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -551,7 +561,7 @@ export default function AdminPanel() {
       </div>
 
       {activeTab === 'Groups' && <GroupsTab />}
-      {activeTab === 'Leaderboard' && <LeaderboardTab />}
+      {activeTab === 'Scores' && <ScoresTab />}
       {activeTab === 'Payments' && <PaymentsTab profiles={profiles} />}
       {activeTab === 'Rosters' && <RostersTab entries={entries} />}
       {activeTab === 'Settings' && <SettingsTab settings={settings} />}

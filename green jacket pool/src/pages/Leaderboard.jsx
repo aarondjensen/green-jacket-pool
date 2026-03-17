@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
-import { db, doc, onSnapshot, setDoc, deleteDoc } from '../lib/firebase'
+import { useState, useEffect, useMemo } from 'react'
+import { db, doc, collection, onSnapshot, setDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
-import { Search, Star, X, Clock } from 'lucide-react'
+import { Search, Star, X, Clock, Trophy, Users } from 'lucide-react'
 
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 const fmtScore = (score) => {
   const n = Number(score)
   if (isNaN(n) || n === 0) return 'E'
@@ -14,29 +15,78 @@ const scoreColor = (score) => {
   return n < 0 ? 'text-red-700' : 'text-blue-700'
 }
 
-// ── Team Card Modal ───────────────────────────────────────────────────────────
-function TeamCard({ team, onClose, countingCount }) {
-  const players = team.players || []
+// Normalize name for fuzzy matching — strips accents, punctuation, lowercase
+const normalizeName = (name) =>
+  (name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/gi, '')
+    .toLowerCase()
+    .trim()
+
+// Match a golfer name from groups to a score from ESPN
+// Tries: exact normalized full name, exact normalized last name, partial match
+const findScore = (golferName, scoreMap) => {
+  const norm = normalizeName(golferName)
+  // Try full name match first
+  if (scoreMap[norm]) return scoreMap[norm]
+  // Try last name only
+  const lastName = norm.split(' ').slice(-1)[0]
+  if (scoreMap[lastName]) return scoreMap[lastName]
+  // Try partial — golfer name contained in ESPN name or vice versa
+  for (const [key, val] of Object.entries(scoreMap)) {
+    if (key.includes(norm) || norm.includes(key)) return val
+    // Last name substring match
+    if (key.includes(lastName) && lastName.length > 3) return val
+  }
+  return null
+}
+
+// Compute a team's score from golfer picks + raw ESPN scores
+const computeTeamScore = (golferIds, groups, scoreMap, countingCount) => {
+  if (!golferIds || golferIds.length === 0) return { score: 0, players: [] }
+
+  // Build list of golfer names from group definitions
+  const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
+
+  const players = golferIds.map(id => {
+    const golfer = allGroupGolfers.find(g => g.id === id)
+    if (!golfer) return null
+    const espnScore = findScore(golfer.name, scoreMap)
+    return {
+      id,
+      name: golfer.name,
+      lastName: golfer.name.split(' ').slice(-1)[0],
+      totalScore: espnScore?.totalScore ?? 0,
+      position: espnScore?.position || '-',
+      thru: espnScore?.thru || '-',
+      isCut: espnScore?.isCut || false,
+    }
+  }).filter(Boolean).sort((a, b) => a.totalScore - b.totalScore)
+
+  const counting = players.slice(0, countingCount)
+  const score = counting.reduce((sum, p) => sum + p.totalScore, 0)
+
+  return { score, players }
+}
+
+// ─── Team Card Modal ──────────────────────────────────────────────────────────
+function TeamCard({ entry, onClose, countingCount }) {
+  const players = entry.players || []
   const counting = players.slice(0, countingCount)
   const dropped = players.slice(countingCount)
 
   return (
     <div className="fixed inset-0 bg-black/70 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4" onClick={onClose}>
       <div className="bg-masters-board w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] overflow-y-auto border border-masters-board-border" onClick={e => e.stopPropagation()}>
-        {/* Header — dark green like the site */}
         <div className="bg-masters-dark px-6 py-4 flex items-center justify-between sticky top-0">
           <div>
-            <h3 className="font-display text-white text-lg leading-tight">{team.teamName}</h3>
+            <h3 className="font-display text-white text-lg leading-tight">{entry.entryName}</h3>
             <div className="flex items-center gap-3 mt-0.5">
-              <span className={`text-xl font-bold font-display ${scoreColor(team.score)}`} style={{color: Number(team.score) < 0 ? '#dc2626' : Number(team.score) > 0 ? '#1d4ed8' : '#374151'}}>
-                {fmtScore(team.score)}
+              <span className={`text-xl font-bold font-display ${scoreColor(entry.score)}`}>
+                {fmtScore(entry.score)}
               </span>
-              <span className="text-white/50 text-sm">Rank {team.rank}</span>
-              {team.payout > 0 && (
-                <span className="bg-masters-gold text-masters-dark text-xs font-bold px-2.5 py-0.5 rounded-full">
-                  ${team.payout}
-                </span>
-              )}
+              <span className="text-white/40 text-sm">Rank {entry.rank}</span>
             </div>
           </div>
           <button onClick={onClose} className="text-white/50 hover:text-white p-1"><X size={20} /></button>
@@ -44,16 +94,26 @@ function TeamCard({ team, onClose, countingCount }) {
 
         <div className="p-4">
           <p className="text-xs font-bold text-masters-dark/50 uppercase tracking-widest mb-2">
-            Counting Players (best {countingCount})
+            Counting (best {countingCount})
           </p>
           <div className="space-y-1.5 mb-4">
+            {counting.length === 0 && (
+              <p className="text-xs text-gray-400 text-center py-4">No picks yet</p>
+            )}
             {counting.map((p, i) => (
-              <div key={i} className="flex items-center gap-3 px-3 py-2.5 bg-white rounded-xl border border-masters-board-border">
+              <div key={p.id} className="flex items-center gap-3 px-3 py-2.5 bg-white rounded-xl border border-masters-board-border">
                 <div className="w-6 h-6 rounded-full bg-masters-green flex items-center justify-center flex-shrink-0">
                   <span className="text-white text-xs font-bold">{i + 1}</span>
                 </div>
-                <p className="flex-1 font-semibold text-masters-dark text-sm">{p.lastName}</p>
-                <span className={`font-bold text-sm ${scoreColor(p.scoreToPar)}`}>{fmtScore(p.scoreToPar)}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-masters-dark text-sm">{p.name}</p>
+                  {p.position && p.position !== '-' && (
+                    <p className="text-xs text-gray-400">{p.position} • Thru {p.thru}</p>
+                  )}
+                </div>
+                <span className={`font-bold text-sm flex-shrink-0 ${p.isCut ? 'text-gray-400' : scoreColor(p.totalScore)}`}>
+                  {p.isCut ? 'CUT' : fmtScore(p.totalScore)}
+                </span>
               </div>
             ))}
           </div>
@@ -62,24 +122,19 @@ function TeamCard({ team, onClose, countingCount }) {
             <>
               <p className="text-xs font-bold text-masters-dark/50 uppercase tracking-widest mb-2">Dropped</p>
               <div className="space-y-1.5">
-                {dropped.map((p, i) => (
-                  <div key={i} className="flex items-center gap-3 px-3 py-2.5 bg-white/50 rounded-xl border border-masters-board-border opacity-60">
+                {dropped.map((p) => (
+                  <div key={p.id} className="flex items-center gap-3 px-3 py-2 bg-gray-50 rounded-xl opacity-55">
                     <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center flex-shrink-0">
                       <X size={10} className="text-gray-400" />
                     </div>
-                    <p className="flex-1 text-gray-500 text-sm">{p.lastName}</p>
-                    <span className={`font-bold text-sm ${scoreColor(p.scoreToPar)}`}>{fmtScore(p.scoreToPar)}</span>
+                    <p className="flex-1 text-gray-500 text-sm">{p.name}</p>
+                    <span className={`font-bold text-sm ${p.isCut ? 'text-gray-400' : scoreColor(p.totalScore)}`}>
+                      {p.isCut ? 'CUT' : fmtScore(p.totalScore)}
+                    </span>
                   </div>
                 ))}
               </div>
             </>
-          )}
-
-          {team.greenJacketYear && (
-            <div className="mt-4 flex items-center gap-2 bg-masters-gold/20 border border-masters-gold/40 rounded-xl px-4 py-2.5">
-              <span className="text-xl">🏆</span>
-              <p className="text-sm font-semibold text-masters-dark">Green Jacket — {team.greenJacketYear}</p>
-            </div>
           )}
         </div>
       </div>
@@ -87,61 +142,105 @@ function TeamCard({ team, onClose, countingCount }) {
   )
 }
 
-// ── Main Leaderboard ──────────────────────────────────────────────────────────
+// ─── Main Leaderboard ─────────────────────────────────────────────────────────
 export default function Leaderboard() {
   const { user } = useAuth()
-  const [teams, setTeams] = useState([])
+  const [entries, setEntries] = useState([])
+  const [rawScores, setRawScores] = useState([])
+  const [groups, setGroups] = useState([])
   const [settings, setSettings] = useState({})
+  const [syncMeta, setSyncMeta] = useState(null)
   const [favorites, setFavorites] = useState(new Set())
   const [search, setSearch] = useState('')
-  const [selectedTeam, setSelectedTeam] = useState(null)
+  const [selectedEntry, setSelectedEntry] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [lastUpdated, setLastUpdated] = useState(null)
 
+  // Realtime listeners
   useEffect(() => {
-    const unsub = onSnapshot(doc(db, 'leaderboard', '2025'), (snap) => {
-      if (snap.exists()) { setTeams(snap.data().teams || []); setLastUpdated(new Date()) }
+    const unsubEntries = onSnapshot(collection(db, 'entries'), snap => {
+      setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() })))
       setLoading(false)
     })
-    return unsub
-  }, [])
-
-  useEffect(() => {
-    const unsub = onSnapshot(doc(db, 'settings', 'tournament'), (snap) => {
+    const unsubScores = onSnapshot(collection(db, 'golferScores'), snap => {
+      setRawScores(snap.docs.map(d => ({ id: d.id, ...d.data() })))
+    })
+    const unsubGroups = onSnapshot(doc(db, 'settings', 'groups'), snap => {
+      if (snap.exists()) setGroups(snap.data().groups || [])
+    })
+    const unsubSettings = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
       if (snap.exists()) setSettings(snap.data())
     })
-    return unsub
+    const unsubSync = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
+      if (snap.exists()) setSyncMeta(snap.data())
+    })
+    return () => { unsubEntries(); unsubScores(); unsubGroups(); unsubSettings(); unsubSync() }
   }, [])
 
   useEffect(() => {
     if (!user) return
-    const unsub = onSnapshot(doc(db, 'profiles', user.uid), (snap) => {
+    const unsub = onSnapshot(doc(db, 'profiles', user.uid), snap => {
       if (snap.exists()) setFavorites(new Set(snap.data().favorites || []))
     })
     return unsub
   }, [user])
 
-  const toggleFavorite = async (teamName) => {
+  // Build normalized score lookup map from ESPN data
+  const scoreMap = useMemo(() => {
+    const map = {}
+    rawScores.forEach(s => {
+      if (s.normalizedFullName) map[s.normalizedFullName] = s
+      if (s.normalizedLastName) map[s.normalizedLastName] = s
+      // Also index by first+last initial combos for edge cases
+      if (s.fullName) {
+        const parts = normalizeName(s.fullName).split(' ')
+        if (parts.length >= 2) {
+          // "si woo kim" → also index as "sw kim"
+          const initials = parts.slice(0, -1).map(p => p[0]).join('')
+          const lastName = parts[parts.length - 1]
+          map[`${initials} ${lastName}`] = s
+          map[`${initials}${lastName}`] = s
+        }
+      }
+    })
+    return map
+  }, [rawScores])
+
+  const countingCount = settings.countingPlayers || 6
+  const prizeCount = Math.max(1, Math.ceil(entries.length * ((settings.topPercentPaid || 10) / 100)))
+
+  // Compute full ranked leaderboard
+  const rankedEntries = useMemo(() => {
+    const computed = entries.map(entry => {
+      const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, countingCount)
+      return { ...entry, score, players }
+    }).sort((a, b) => a.score - b.score)
+
+    // Assign ranks handling ties
+    let rank = 1
+    return computed.map((e, i) => {
+      if (i > 0 && e.score !== computed[i - 1].score) rank = i + 1
+      return { ...e, rank }
+    })
+  }, [entries, groups, scoreMap, countingCount])
+
+  const toggleFavorite = async (entryId) => {
     if (!user) return
     const newFavs = new Set(favorites)
-    if (newFavs.has(teamName)) newFavs.delete(teamName)
-    else newFavs.add(teamName)
+    if (newFavs.has(entryId)) newFavs.delete(entryId)
+    else newFavs.add(entryId)
     setFavorites(newFavs)
     await setDoc(doc(db, 'profiles', user.uid), { favorites: [...newFavs] }, { merge: true })
   }
 
-  const countingCount = settings.countingPlayers || 6
-  const prizeCount = Math.max(1, Math.ceil(teams.length * ((settings.topPercentPaid || 10) / 100)))
-
-  const filtered = teams.filter(t => {
+  const filtered = rankedEntries.filter(e => {
     const q = search.toLowerCase()
-    return !q || t.teamName?.toLowerCase().includes(q) ||
-      t.players?.some(p => p.lastName?.toLowerCase().includes(q))
+    return !q || e.entryName?.toLowerCase().includes(q) ||
+      e.players?.some(p => p.name?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q))
   })
 
-  const favTeams = filtered.filter(t => favorites.has(t.teamName))
-  const otherTeams = filtered.filter(t => !favorites.has(t.teamName))
-  const sorted = [...favTeams, ...otherTeams]
+  const favEntries = filtered.filter(e => favorites.has(e.id))
+  const otherEntries = filtered.filter(e => !favorites.has(e.id))
+  const sorted = [...favEntries, ...otherEntries]
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
@@ -159,13 +258,14 @@ export default function Leaderboard() {
                 <span className="w-2 h-2 rounded-full bg-masters-gold animate-pulse" />LIVE
               </span>
             : <span className="text-xs text-white/40 bg-masters-dark/40 px-3 py-1.5 rounded-full">Pre-Tournament</span>}
-          {lastUpdated && (
+          {syncMeta?.lastSync && (
             <span className="text-xs text-white/30 flex items-center gap-1">
-              <Clock size={10} />{lastUpdated.toLocaleTimeString()}
+              <Clock size={10} />
+              {syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || 'synced'}
             </span>
           )}
         </div>
-        <span className="text-xs text-white/40">{teams.length} teams • Top {settings.topPercentPaid || 10}% paid</span>
+        <span className="text-xs text-white/40">{rankedEntries.length} teams • Top {settings.topPercentPaid || 10}% paid</span>
       </div>
 
       {/* Search */}
@@ -176,38 +276,38 @@ export default function Leaderboard() {
           className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-masters-dark/60 backdrop-blur border border-white/10 text-white placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-masters-gold/50 text-sm" />
       </div>
 
-      {/* Scoreboard */}
-      {teams.length === 0 ? (
+      {/* Empty state */}
+      {rankedEntries.length === 0 ? (
         <div className="text-center py-16 text-white/30">
-          <p className="font-display text-lg">No scores yet</p>
-          <p className="text-xs mt-1">Leaderboard will appear once the tournament begins</p>
+          <Users size={40} className="mx-auto mb-3 opacity-30" />
+          <p className="font-display text-lg">No entries yet</p>
+          <p className="text-xs mt-1">Leaderboard will appear once entrants pick their teams</p>
         </div>
       ) : (
         <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
           {/* Column headers */}
           <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 uppercase tracking-widest">
             <div className="col-span-1 text-center">Pos</div>
-            <div className="col-span-7 pl-2">Team</div>
-            <div className="col-span-2 text-center hidden sm:block">$</div>
-            <div className="col-span-4 sm:col-span-2 text-center">Total</div>
+            <div className="col-span-8 pl-2">Team</div>
+            <div className="col-span-3 text-center">Total</div>
           </div>
 
-          {favTeams.length > 0 && (
+          {favEntries.length > 0 && (
             <div className="flex items-center gap-2 px-3 py-1.5 bg-masters-gold/10 border-b border-masters-board-border">
               <Star size={11} className="text-masters-green fill-masters-green" />
               <span className="text-xs font-bold text-masters-green uppercase tracking-widest">Favorites</span>
             </div>
           )}
 
-          {sorted.map((team, idx) => {
-            const isFav = favorites.has(team.teamName)
-            const rankNum = parseInt(team.rank)
+          {sorted.map((entry, idx) => {
+            const isFav = favorites.has(entry.id)
+            const rankNum = parseInt(entry.rank)
             const inPrize = rankNum <= prizeCount
-            const isLastFav = idx === favTeams.length - 1 && favTeams.length > 0 && otherTeams.length > 0
+            const isLastFav = idx === favEntries.length - 1 && favEntries.length > 0 && otherEntries.length > 0
             const isEven = idx % 2 === 0
 
             return (
-              <div key={team.teamName}>
+              <div key={entry.id}>
                 {isLastFav && (
                   <div className="flex items-center gap-2 px-3 py-1.5 bg-masters-dark/10 border-y border-masters-board-border">
                     <div className="flex-1 h-px bg-masters-board-border" />
@@ -217,44 +317,34 @@ export default function Leaderboard() {
                 )}
 
                 <div
-                  onClick={() => setSelectedTeam(team)}
+                  onClick={() => setSelectedEntry(entry)}
                   className={`grid grid-cols-12 gap-0 px-3 py-3 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border last:border-0
                     ${isEven ? 'bg-white/60' : 'bg-masters-board'}
                     ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}
                 >
-                  {/* Position */}
                   <div className="col-span-1 flex items-center justify-center">
                     <span className={`text-sm font-bold ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
-                      {rankNum <= 3 ? ['🏆','🥈','🥉'][rankNum - 1] : team.rank}
+                      {rankNum <= 3 ? ['🏆','🥈','🥉'][rankNum - 1] : entry.rank}
                     </span>
                   </div>
 
-                  {/* Team name + players */}
-                  <div className="col-span-7 pl-2">
+                  <div className="col-span-8 pl-2">
                     <div className="flex items-center gap-1.5">
-                      <p className="font-bold text-masters-dark text-sm leading-tight">{team.teamName}</p>
-                      {team.greenJacketYear && <span className="text-xs">🏆</span>}
+                      <p className="font-bold text-masters-dark text-sm leading-tight truncate">{entry.entryName}</p>
+                      {inPrize && <Trophy size={10} className="text-masters-gold flex-shrink-0" />}
                     </div>
-                    <p className="text-xs text-masters-dark/50 mt-0.5 leading-tight truncate">
-                      {(team.players || []).slice(0, countingCount).map(p =>
-                        `${p.lastName} (${fmtScore(p.scoreToPar)})`
+                    <p className="text-xs text-masters-dark/50 mt-0.5 truncate">
+                      {(entry.players || []).slice(0, countingCount).map(p =>
+                        `${p.lastName} (${fmtScore(p.totalScore)})`
                       ).join(', ')}
                     </p>
                   </div>
 
-                  {/* Payout */}
-                  <div className="col-span-2 hidden sm:flex items-center justify-center">
-                    {team.payout > 0
-                      ? <span className="text-sm font-bold text-masters-green">${team.payout}</span>
-                      : <span className="text-xs text-masters-dark/30">—</span>}
-                  </div>
-
-                  {/* Score + favorite */}
-                  <div className="col-span-4 sm:col-span-2 flex items-center justify-end gap-1.5">
-                    <span className={`text-lg font-bold font-display ${scoreColor(team.score)}`}>
-                      {fmtScore(team.score)}
+                  <div className="col-span-3 flex items-center justify-end gap-1.5 pr-1">
+                    <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
+                      {fmtScore(entry.score)}
                     </span>
-                    <button onClick={e => { e.stopPropagation(); toggleFavorite(team.teamName) }}
+                    <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
                       className={`p-1 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
                       <Star size={15} className={isFav ? 'fill-masters-green' : ''} />
                     </button>
@@ -266,8 +356,8 @@ export default function Leaderboard() {
         </div>
       )}
 
-      {selectedTeam && (
-        <TeamCard team={selectedTeam} onClose={() => setSelectedTeam(null)} countingCount={countingCount} />
+      {selectedEntry && (
+        <TeamCard entry={selectedEntry} onClose={() => setSelectedEntry(null)} countingCount={countingCount} />
       )}
     </div>
   )
