@@ -39,13 +39,13 @@ function Layout({ children }) {
     <div className="min-h-screen augusta-bg pb-20">
       {/* Header */}
       <div className="sticky top-0 z-40 bg-masters-dark/90 backdrop-blur-md border-b border-white/10 shadow-xl">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex flex-col items-center">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between relative">
+          <div className="flex flex-col items-center mx-auto">
             <div className="flex items-center gap-2">
               <MastersFlag />
-              <span className="font-masters-script text-lg text-white leading-none tracking-widest">THE GREEN JACKET POOL</span>
+              <span className="font-masters-script text-base text-white leading-none tracking-widest whitespace-nowrap">THE GREEN JACKET POOL</span>
             </div>
-            <p className="text-masters-gold text-xs tracking-[0.25em] uppercase leading-none mt-1" style={{fontWeight:200,fontFamily:"Urbanist,sans-serif"}}>THE 2026 EDITION</p>
+            <p className="text-masters-gold text-xs tracking-[0.2em] uppercase leading-none mt-1" style={{fontWeight:200}}>THE 2026 EDITION</p>
           </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-white/40 hidden sm:block">{profile?.firstName} {profile?.lastName}</span>

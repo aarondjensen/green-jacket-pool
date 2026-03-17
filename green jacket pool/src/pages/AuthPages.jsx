@@ -32,18 +32,18 @@ const Divider = () => (
 
 // Card with frosted glass effect over Augusta background
 const AuthCard = ({ children }) => (
-  <div className="w-full max-w-sm mx-auto">
+  <div className="w-full max-w-sm mx-auto flex flex-col items-center">
     {/* Logo header */}
-    <div className="flex flex-col items-center mb-6">
-      <MastersFlag size={64} />
-      <h1 className="font-masters-script text-3xl text-white mt-3 drop-shadow-lg tracking-widest">
+    <div className="flex flex-col items-center mb-6 px-4 text-center">
+      <MastersFlag size={56} />
+      <h1 className="font-masters-script text-2xl text-white mt-3 tracking-widest text-center whitespace-nowrap">
         THE GREEN JACKET POOL
       </h1>
-      <p className="text-masters-gold text-xs font-semibold tracking-widest uppercase mt-1 drop-shadow">
-        The 2026 Edition
+      <p className="text-masters-gold text-xs tracking-[0.25em] uppercase mt-1.5" style={{fontWeight:200}}>
+        THE 2026 EDITION
       </p>
     </div>
-    <div className="bg-masters-dark/80 backdrop-blur-md rounded-2xl border border-white/10 shadow-2xl p-6">
+    <div className="w-full bg-masters-dark/80 backdrop-blur-md rounded-2xl border border-white/10 shadow-2xl p-6">
       {children}
     </div>
     <p className="text-center text-xs text-white/30 mt-5">Members Only</p>
