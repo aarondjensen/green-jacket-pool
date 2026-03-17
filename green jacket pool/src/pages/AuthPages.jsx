@@ -107,35 +107,18 @@ export const VerifyPage = () => {
   useEffect(() => {
     if (loading) return
     const link = window.location.href
-    // Check if this is actually a sign-in link
-    // The link must contain mode=signIn and oobCode params
+    // Check if this is a valid sign-in link (must have oobCode param)
     const urlParams = new URLSearchParams(window.location.search)
-    const mode = urlParams.get('mode')
     const oobCode = urlParams.get('oobCode')
-    console.log('Verify page - mode:', mode, 'oobCode:', oobCode ? 'present' : 'missing')
-    console.log('Full URL:', link)
-
-    // If no oobCode, this isn't a sign-in link
-    if (!oobCode) {
-      console.log('No oobCode found, redirecting to login')
-      navigate('/login')
-      return
-    }
+    if (!oobCode) { navigate('/login'); return }
 
     let isEmailLink = false
     try {
       isEmailLink = isSignInWithEmailLink && isSignInWithEmailLink(link)
-      console.log('isSignInWithEmailLink result:', isEmailLink)
     } catch (err) {
-      console.error('isSignInWithEmailLink error:', err)
-      // If the check fails but we have oobCode, try anyway
-      isEmailLink = true
+      isEmailLink = true // if check fails but oobCode present, try anyway
     }
-    if (!isEmailLink) {
-      console.log('Not recognized as email link, redirecting to login')
-      navigate('/login')
-      return
-    }
+    if (!isEmailLink) { navigate('/login'); return }
     // Try to get email from localStorage
     const savedEmail = localStorage.getItem('emailForSignIn')
     if (savedEmail) {
