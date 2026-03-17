@@ -33,49 +33,40 @@ function GroupsTab() {
   const [pasteText, setPasteText] = useState('')
   const [showPaste, setShowPaste] = useState(false)
 
-  const fetchFromDataGolf = async (url) => {
+  const fetchFromDataGolf = async () => {
     setEspnLoading(true)
     setEspnError('')
     try {
-      // Use a CORS proxy to fetch DataGolf
-      const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`
-      const resp = await fetch(proxyUrl)
+      // DataGolf free API — field updates endpoint, no key needed for basic field
+      const resp = await fetch('https://feeds.datagolf.com/field-updates?tour=pga&file_format=json')
       const data = await resp.json()
-      const html = data.contents || ''
+      const field = data?.field || []
 
-      // Extract player names from DataGolf field page
-      // Names appear as "Last, First" in the player list
-      const namePattern = /([A-Z][a-zA-Z\u00C0-\u00FF'\-]+),\s([A-Z][a-zA-Z\u00C0-\u00FF'\-]+(?:\s[A-Z][a-zA-Z\u00C0-\u00FF'\-]+)?)/g
-      const matches = [...html.matchAll(namePattern)]
-
-      if (matches.length === 0) {
-        setEspnError('Could not parse players from DataGolf. Try the paste option.')
+      if (field.length === 0) {
+        setEspnError('No field data yet from DataGolf. Try paste option.')
         setEspnLoading(false)
         return
       }
 
-      // Convert "Last, First" → "First Last"
       const seen = new Set()
-      const players = matches
-        .map(m => {
-          const last = m[1].trim()
-          const first = m[2].trim()
-          // Filter out obvious non-names
-          if (['Round', 'Page', 'Player', 'Tour', 'Golf', 'Data'].includes(last)) return null
-          return { name: `${first} ${last}`, espnId: `dg_${first}_${last}`, headshot: '' }
+      const players = field
+        .map(p => {
+          const name = p.player_name || ''
+          // DataGolf uses "Last, First" format
+          if (name.includes(',')) {
+            const parts = name.split(',')
+            const last = parts[0].trim()
+            const first = parts[1]?.trim() || ''
+            return { name: `${first} ${last}`, espnId: `dg_${p.dg_id || name}`, headshot: '' }
+          }
+          return { name, espnId: `dg_${p.dg_id || name}`, headshot: '' }
         })
-        .filter(p => p && !seen.has(p.name) && seen.add(p.name))
+        .filter(p => p.name && !seen.has(p.name) && seen.add(p.name))
         .sort((a, b) => a.name.localeCompare(b.name))
-
-      if (players.length < 10) {
-        setEspnError('Too few players found. Try the paste option instead.')
-        setEspnLoading(false)
-        return
-      }
 
       setEspnField(players)
     } catch (err) {
-      setEspnError('Could not load from DataGolf. Try the paste option.')
+      setEspnError('Could not load from DataGolf. Try paste option.')
     }
     setEspnLoading(false)
   }
@@ -234,7 +225,7 @@ function GroupsTab() {
 
         {/* DataGolf — works before tournament starts */}
         <div className="flex gap-2 mb-2">
-          <button onClick={() => fetchFromDataGolf('https://datagolf.com/fields/pga-tour')} disabled={espnLoading}
+          <button onClick={() => fetchFromDataGolf()} disabled={espnLoading}
             className="flex-1 py-2.5 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5">
             <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
             {espnLoading ? 'Loading...' : 'Load Current PGA Field (DataGolf)'}
