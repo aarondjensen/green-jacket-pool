@@ -71,7 +71,7 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount) => {
 }
 
 // ─── Team Card Modal ──────────────────────────────────────────────────────────
-function TeamCard({ entry, onClose, countingCount }) {
+function TeamCard({ entry, onClose, countingCount, settings }) {
   const players = entry.players || []
   const counting = players.slice(0, countingCount)
   const dropped = players.slice(countingCount)
@@ -93,6 +93,13 @@ function TeamCard({ entry, onClose, countingCount }) {
         </div>
 
         <div className="p-4">
+          {!settings.isActive ? (
+            <div className="text-center py-8">
+              <p className="text-masters-dark/50 font-medium text-sm">Picks are hidden</p>
+              <p className="text-xs text-masters-dark/30 mt-1">Player selections will be revealed when the tournament begins</p>
+            </div>
+          ) : (
+          <>
           <p className="text-xs font-bold text-masters-dark/50 uppercase tracking-widest mb-2">
             Counting (best {countingCount})
           </p>
@@ -135,6 +142,8 @@ function TeamCard({ entry, onClose, countingCount }) {
                 ))}
               </div>
             </>
+          )}
+          </>
           )}
         </div>
       </div>
@@ -333,11 +342,15 @@ export default function Leaderboard() {
                       <p className="font-bold text-masters-dark text-sm leading-tight truncate">{entry.entryName}</p>
                       {inPrize && <Trophy size={10} className="text-masters-gold flex-shrink-0" />}
                     </div>
+                    {settings.isActive ? (
                     <p className="text-xs text-masters-dark/50 mt-0.5 truncate">
                       {(entry.players || []).slice(0, countingCount).map(p =>
                         `${p.lastName} (${fmtScore(p.totalScore)})`
                       ).join(', ')}
                     </p>
+                  ) : (
+                    <p className="text-xs text-masters-dark/30 mt-0.5 italic">Picks hidden until tournament starts</p>
+                  )}
                   </div>
 
                   <div className="col-span-3 flex items-center justify-end gap-1.5 pr-1">
@@ -357,7 +370,7 @@ export default function Leaderboard() {
       )}
 
       {selectedEntry && (
-        <TeamCard entry={selectedEntry} onClose={() => setSelectedEntry(null)} countingCount={countingCount} />
+        <TeamCard entry={selectedEntry} onClose={() => setSelectedEntry(null)} countingCount={countingCount} settings={settings} />
       )}
     </div>
   )

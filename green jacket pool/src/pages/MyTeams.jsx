@@ -37,21 +37,25 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
     }
   }
 
+  const groupComplete = selectedArr.length >= picksAllowed
+
   return (
-    <div className="bg-white rounded-2xl border border-masters-light shadow-sm overflow-hidden">
-      <button className="w-full flex items-center justify-between p-4 bg-masters-green/5 hover:bg-masters-green/10 transition-colors" onClick={() => setOpen(!open)}>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-masters-green font-bold text-sm">{group.name}</span>
+    <div className={`bg-white rounded-2xl shadow-sm overflow-hidden border-2 transition-colors ${groupComplete ? 'border-masters-green/40' : 'border-orange-300'}`}>
+      <button className={`w-full flex items-center justify-between p-4 transition-colors ${groupComplete ? 'bg-masters-green/5 hover:bg-masters-green/10' : 'bg-orange-50 hover:bg-orange-100'}`} onClick={() => setOpen(!open)}>
+        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+          <span className={`font-bold text-sm ${groupComplete ? 'text-masters-green' : 'text-orange-600'}`}>{group.name}</span>
           {selectedGolfers.map(g => (
             <span key={g.id} className="bg-masters-green text-white text-xs px-2 py-0.5 rounded-full font-medium">
               ✓ {g.name.split(' ').pop()}
             </span>
           ))}
-          {selectedGolfers.length === 0 && (
-            <span className="text-xs text-gray-400">Pick {picksAllowed}</span>
-          )}
         </div>
-        {open ? <ChevronUp size={16} className="text-gray-400 flex-shrink-0" /> : <ChevronDown size={16} className="text-gray-400 flex-shrink-0" />}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${groupComplete ? 'bg-masters-green/10 text-masters-green' : 'bg-orange-100 text-orange-600'}`}>
+            {selectedArr.length}/{picksAllowed}
+          </span>
+          {open ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+        </div>
       </button>
       {open && (
         <div className="divide-y divide-gray-50">
@@ -92,8 +96,15 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
   )
 }
 
-function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, golferScores, isLocked, countingCount }) {
-  const [name, setName] = useState(entry?.entryName || `My Team ${entryNumber}`)
+function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, golferScores, isLocked, countingCount, profile }) {
+  const defaultName = () => {
+    if (entry?.entryName) return entry.entryName
+    const first = profile?.firstName?.[0] || ''
+    const last = profile?.lastName || ''
+    const base = first && last ? `${first}. ${last}` : `My Team`
+    return entryNumber === 2 ? `${base} 2` : base
+  }
+  const [name, setName] = useState(defaultName)
   const [picks, setPicks] = useState(() => {
     if (!entry?.golferIds || !groups.length) return {}
     // Map existing golferIds back to group picks
@@ -164,9 +175,11 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
           <p className="text-sm text-amber-700 font-medium">Tournament has started — roster locked</p>
         </div>
       )}
-      <div className="flex items-center justify-between mb-3">
-        <p className="text-sm font-semibold text-gray-600">Select golfers from each group</p>
-        <span className={`text-sm font-bold ${complete ? 'text-masters-green' : 'text-gray-400'}`}>{totalPicked}/{totalRequired}</span>
+      <div className={`flex items-center justify-between mb-3 px-4 py-3 rounded-xl ${complete ? 'bg-masters-green/10' : 'bg-orange-50 border border-orange-200'}`}>
+        <p className={`text-sm font-semibold ${complete ? 'text-masters-green' : 'text-orange-600'}`}>
+          {complete ? '✓ All picks complete' : 'Select one golfer from each group'}
+        </p>
+        <span className={`text-sm font-bold ${complete ? 'text-masters-green' : 'text-orange-500'}`}>{totalPicked}/{totalRequired}</span>
       </div>
       {groups.length === 0 ? (
         <div className="text-center py-12 bg-white rounded-2xl border border-masters-light">
@@ -249,7 +262,7 @@ export default function MyTeams() {
         </div>
         <EntryEditor entry={entry} entryNumber={editing} userId={user.uid} groups={groups}
           onSaved={() => setEditing(null)} onCancel={() => setEditing(null)}
-          golferScores={golferScores} isLocked={isLocked} countingCount={countingCount} />
+          golferScores={golferScores} isLocked={isLocked} countingCount={countingCount} profile={profile} />
       </div>
     )
   }
