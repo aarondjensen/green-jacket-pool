@@ -1,42 +1,85 @@
 import { useState, useEffect } from 'react'
-import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, GOLFER_GROUPS, ALL_GOLFERS, scoreDisplay, scoreColor } from '../lib/firebase'
+import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, scoreDisplay, scoreColor } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Plus, Edit3, Save, Trash2, Lock, X, Check, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
 
+// Initials avatar for golfers without headshots
+const InitialsAvatar = ({ name }) => {
+  const parts = (name || '').trim().split(' ')
+  const initials = parts.length >= 2 ? `${parts[0][0]}${parts[parts.length - 1][0]}` : (parts[0]?.[0] || '?')
+  const colors = ['#1a5c38', '#2d6a4f', '#1b4332', '#40916c', '#52b788']
+  const color = colors[(name?.charCodeAt(0) || 0) % colors.length]
+  return (
+    <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 font-bold text-white text-xs uppercase"
+      style={{ backgroundColor: color }}>
+      {initials.toUpperCase()}
+    </div>
+  )
+}
+
 function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
   const [open, setOpen] = useState(true)
-  const selectedInGroup = group.golfers.find(g => g.id === selected)
+  const picksAllowed = group.picksPerGroup || 1
+  // selected is an array for multi-pick groups, string for single
+  const selectedArr = Array.isArray(selected) ? selected : (selected ? [selected] : [])
+  const selectedGolfers = (group.golfers || []).filter(g => selectedArr.includes(g.id))
+
+  const handleSelect = (golferId) => {
+    if (isLocked) return
+    if (picksAllowed === 1) {
+      onSelect(group.id, golferId)
+    } else {
+      // Multi-pick: toggle
+      const newSelected = selectedArr.includes(golferId)
+        ? selectedArr.filter(id => id !== golferId)
+        : selectedArr.length < picksAllowed ? [...selectedArr, golferId] : selectedArr
+      onSelect(group.id, newSelected)
+    }
+  }
 
   return (
     <div className="bg-white rounded-2xl border border-masters-light shadow-sm overflow-hidden">
       <button className="w-full flex items-center justify-between p-4 bg-masters-green/5 hover:bg-masters-green/10 transition-colors" onClick={() => setOpen(!open)}>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <span className="text-masters-green font-bold text-sm">{group.name}</span>
-          {selectedInGroup && <span className="bg-masters-green text-white text-xs px-2 py-0.5 rounded-full font-medium">✓ {selectedInGroup.name.split(' ').pop()}</span>}
+          {selectedGolfers.map(g => (
+            <span key={g.id} className="bg-masters-green text-white text-xs px-2 py-0.5 rounded-full font-medium">
+              ✓ {g.name.split(' ').pop()}
+            </span>
+          ))}
+          {selectedGolfers.length === 0 && (
+            <span className="text-xs text-gray-400">Pick {picksAllowed}</span>
+          )}
         </div>
-        {open ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+        {open ? <ChevronUp size={16} className="text-gray-400 flex-shrink-0" /> : <ChevronDown size={16} className="text-gray-400 flex-shrink-0" />}
       </button>
       {open && (
         <div className="divide-y divide-gray-50">
-          {group.golfers.map(golfer => {
+          {(group.golfers || []).map(golfer => {
             const gs = golferScores[golfer.id] || {}
-            const isSelected = selected === golfer.id
+            const isSelected = selectedArr.includes(golfer.id)
             return (
-              <button key={golfer.id} disabled={isLocked} onClick={() => !isLocked && onSelect(group.id, golfer.id)}
+              <button key={golfer.id} disabled={isLocked} onClick={() => handleSelect(golfer.id)}
                 className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left
                   ${isSelected ? 'bg-masters-green/10' : 'hover:bg-gray-50'}
-                  ${isLocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
-              >
+                  ${isLocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}>
                 <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors ${isSelected ? 'border-masters-green bg-masters-green' : 'border-gray-300'}`}>
                   {isSelected && <Check size={11} className="text-white" strokeWidth={3} />}
                 </div>
+                {golfer.headshot
+                  ? <img src={golfer.headshot} alt={golfer.name} className="w-8 h-8 rounded-full object-cover flex-shrink-0"
+                      onError={e => { e.target.style.display = 'none' }} />
+                  : <InitialsAvatar name={golfer.name} />
+                }
                 <div className="flex-1 min-w-0">
                   <p className={`text-sm font-medium ${isSelected ? 'text-masters-green' : 'text-gray-700'}`}>{golfer.name}</p>
                   {gs.isCut && <p className="text-xs text-gray-400">Missed Cut</p>}
                 </div>
                 {gs.totalScore !== undefined && (
-                  <div className="text-right">
-                    <p className={`text-sm font-bold ${gs.isCut ? 'text-gray-400' : scoreColor(gs.totalScore)}`}>{gs.isCut ? 'CUT' : scoreDisplay(gs.totalScore)}</p>
+                  <div className="text-right flex-shrink-0">
+                    <p className={`text-sm font-bold ${gs.isCut ? 'text-gray-400' : scoreColor(gs.totalScore)}`}>
+                      {gs.isCut ? 'CUT' : scoreDisplay(gs.totalScore)}
+                    </p>
                     {gs.position && <p className="text-xs text-gray-400">{gs.position}</p>}
                   </div>
                 )}
@@ -49,32 +92,47 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
   )
 }
 
-function EntryEditor({ entry, entryNumber, userId, onSaved, onCancel, golferScores, isLocked }) {
+function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, golferScores, isLocked, countingCount }) {
   const [name, setName] = useState(entry?.entryName || `My Team ${entryNumber}`)
   const [picks, setPicks] = useState(() => {
-    if (!entry?.golferIds) return {}
+    if (!entry?.golferIds || !groups.length) return {}
+    // Map existing golferIds back to group picks
     const p = {}
-    GOLFER_GROUPS.forEach((group, i) => { if (entry.golferIds[i]) p[group.id] = entry.golferIds[i] })
+    groups.forEach(group => {
+      const picksAllowed = group.picksPerGroup || 1
+      if (picksAllowed === 1) {
+        const found = entry.golferIds.find(id => group.golfers?.some(g => g.id === id))
+        if (found) p[group.id] = found
+      } else {
+        const found = entry.golferIds.filter(id => group.golfers?.some(g => g.id === id))
+        if (found.length) p[group.id] = found
+      }
+    })
     return p
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const totalPicks = Object.keys(picks).length
-  const complete = totalPicks === 7
+  const totalRequired = groups.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0)
+  const totalPicked = groups.reduce((sum, g) => {
+    const s = picks[g.id]
+    return sum + (Array.isArray(s) ? s.length : s ? 1 : 0)
+  }, 0)
+  const complete = totalPicked === totalRequired
 
   const handleSave = async () => {
-    if (!complete) return setError('Please select one golfer from each group')
+    if (!complete) return setError(`Please complete all picks (${totalPicked}/${totalRequired})`)
     setSaving(true)
     setError('')
-    const golferIds = GOLFER_GROUPS.map(g => picks[g.id]).filter(Boolean)
+    // Flatten all picks into a single golferIds array
+    const golferIds = groups.flatMap(g => {
+      const s = picks[g.id]
+      return Array.isArray(s) ? s : s ? [s] : []
+    })
     const entryId = entry?.id || `${userId}_${entryNumber}`
     try {
       await setDoc(doc(db, 'entries', entryId), {
-        userId,
-        entryName: name,
-        entryNumber,
-        golferIds,
+        userId, entryName: name, entryNumber, golferIds,
         hasPaid: entry?.hasPaid || false,
         updatedAt: serverTimestamp(),
         createdAt: entry?.createdAt || serverTimestamp(),
@@ -101,19 +159,30 @@ function EntryEditor({ entry, entryNumber, userId, onSaved, onCancel, golferScor
         </div>
       )}
       <div className="flex items-center justify-between mb-3">
-        <p className="text-sm font-semibold text-gray-600">Select 1 golfer per group</p>
-        <span className={`text-sm font-bold ${complete ? 'text-masters-green' : 'text-gray-400'}`}>{totalPicks}/7</span>
+        <p className="text-sm font-semibold text-gray-600">Select golfers from each group</p>
+        <span className={`text-sm font-bold ${complete ? 'text-masters-green' : 'text-gray-400'}`}>{totalPicked}/{totalRequired}</span>
       </div>
-      <div className="space-y-3 mb-4">
-        {GOLFER_GROUPS.map(group => (
-          <GolferGroup key={group.id} group={group} selected={picks[group.id]} onSelect={(gId, golferId) => setPicks(prev => ({ ...prev, [gId]: golferId }))} golferScores={golferScores} isLocked={isLocked} />
-        ))}
-      </div>
+      {groups.length === 0 ? (
+        <div className="text-center py-12 bg-white rounded-2xl border border-masters-light">
+          <p className="text-gray-400 font-medium">Groups not set up yet</p>
+          <p className="text-xs text-gray-400 mt-1">The admin needs to create groups before you can pick</p>
+        </div>
+      ) : (
+        <div className="space-y-3 mb-4">
+          {groups.map(group => (
+            <GolferGroup key={group.id} group={group}
+              selected={picks[group.id]}
+              onSelect={(gId, val) => setPicks(prev => ({ ...prev, [gId]: val }))}
+              golferScores={golferScores} isLocked={isLocked} />
+          ))}
+        </div>
+      )}
       {error && <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-3"><AlertCircle size={16} className="text-red-500" /><p className="text-sm text-red-600">{error}</p></div>}
       {!isLocked && (
         <div className="flex gap-2 sticky bottom-4">
           <button onClick={onCancel} className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-600 font-medium text-sm hover:bg-gray-50 transition-colors">Cancel</button>
-          <button onClick={handleSave} disabled={!complete || saving} className="flex-1 py-3 rounded-xl bg-masters-green text-white font-semibold text-sm uppercase tracking-wider hover:bg-masters-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
+          <button onClick={handleSave} disabled={!complete || saving}
+            className="flex-1 py-3 rounded-xl bg-masters-green text-white font-semibold text-sm uppercase tracking-wider hover:bg-masters-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
             {saving ? 'Saving...' : <><Save size={14} /><span>Save Team</span></>}
           </button>
         </div>
@@ -125,6 +194,7 @@ function EntryEditor({ entry, entryNumber, userId, onSaved, onCancel, golferScor
 export default function MyTeams() {
   const { user, profile } = useAuth()
   const [entries, setEntries] = useState([])
+  const [groups, setGroups] = useState([])
   const [golferScores, setGolferScores] = useState({})
   const [settings, setSettings] = useState({})
   const [editing, setEditing] = useState(null)
@@ -132,28 +202,29 @@ export default function MyTeams() {
 
   useEffect(() => {
     if (!user) return
-    const unsubEntries = onSnapshot(
-      collection(db, 'entries'),
-      (snap) => {
-        const myEntries = snap.docs
-          .filter(d => d.data().userId === user.uid)
-          .map(d => ({ id: d.id, ...d.data() }))
-        setEntries(myEntries)
-        setLoading(false)
-      }
-    )
-    const unsubScores = onSnapshot(collection(db, 'golferScores'), (snap) => {
+    const unsubEntries = onSnapshot(collection(db, 'entries'), snap => {
+      setEntries(snap.docs.filter(d => d.data().userId === user.uid).map(d => ({ id: d.id, ...d.data() })))
+      setLoading(false)
+    })
+    const unsubGroups = onSnapshot(doc(db, 'settings', 'groups'), snap => {
+      if (snap.exists()) setGroups(snap.data().groups || [])
+    })
+    const unsubScores = onSnapshot(collection(db, 'golferScores'), snap => {
       const s = {}
       snap.forEach(d => { s[d.id] = d.data() })
       setGolferScores(s)
     })
-    const unsubSettings = onSnapshot(doc(db, 'settings', 'tournament'), (snap) => {
+    const unsubSettings = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
       if (snap.exists()) setSettings(snap.data())
     })
-    return () => { unsubEntries(); unsubScores(); unsubSettings() }
+    return () => { unsubEntries(); unsubGroups(); unsubScores(); unsubSettings() }
   }, [user])
 
   const isLocked = settings.isLocked
+  const countingCount = settings.countingPlayers || 6
+
+  // Build a flat golfer map from groups for display
+  const allGolfers = groups.flatMap(g => g.golfers || [])
 
   const handleDelete = async (entryId) => {
     if (!confirm('Delete this team?')) return
@@ -167,10 +238,12 @@ export default function MyTeams() {
     return (
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-5">
-          <button onClick={() => setEditing(null)} className="p-2 rounded-xl hover:bg-gray-100"><X size={20} className="text-gray-500" /></button>
-          <h2 className="font-display text-xl text-masters-dark">{entry ? 'Edit' : 'Create'} Team {editing}</h2>
+          <button onClick={() => setEditing(null)} className="p-2 rounded-xl hover:bg-white/10"><X size={20} className="text-white/70" /></button>
+          <h2 className="font-display text-xl text-white">{entry ? 'Edit' : 'Create'} Team {editing}</h2>
         </div>
-        <EntryEditor entry={entry} entryNumber={editing} userId={user.uid} onSaved={() => setEditing(null)} onCancel={() => setEditing(null)} golferScores={golferScores} isLocked={isLocked} />
+        <EntryEditor entry={entry} entryNumber={editing} userId={user.uid} groups={groups}
+          onSaved={() => setEditing(null)} onCancel={() => setEditing(null)}
+          golferScores={golferScores} isLocked={isLocked} countingCount={countingCount} />
       </div>
     )
   }
@@ -178,10 +251,10 @@ export default function MyTeams() {
   return (
     <div className="max-w-2xl mx-auto">
       <div className="mb-6">
-        <h2 className="font-display text-2xl text-masters-dark">My Teams</h2>
-        <p className="text-gray-500 text-sm mt-1">
+        <h2 className="font-display text-2xl text-white">My Teams</h2>
+        <p className="text-white/50 text-sm mt-1">
           {profile?.firstName} {profile?.lastName} • {entries.length}/2 teams
-          {!profile?.hasPaid && <span className="text-orange-500 ml-2">• Payment pending</span>}
+          {!profile?.hasPaid && <span className="text-masters-gold ml-2">• Payment pending</span>}
         </p>
       </div>
       {isLocked && (
@@ -194,12 +267,16 @@ export default function MyTeams() {
         {[1, 2].map(num => {
           const entry = entries.find(e => e.entryNumber === num)
           if (entry) {
-            const golferDetails = (entry.golferIds || []).map(id => ({
-              id, name: ALL_GOLFERS.find(g => g.id === id)?.name || id,
-              score: golferScores[id]?.totalScore ?? 0,
-              isCut: golferScores[id]?.isCut || false,
-            })).sort((a, b) => a.score - b.score)
-            const countingScore = golferDetails.slice(0, 6).reduce((sum, g) => sum + g.score, 0)
+            const golferDetails = (entry.golferIds || []).map(id => {
+              const golfer = allGolfers.find(g => g.id === id)
+              return {
+                id, name: golfer?.name || id,
+                headshot: golfer?.headshot || '',
+                score: golferScores[id]?.totalScore ?? 0,
+                isCut: golferScores[id]?.isCut || false,
+              }
+            }).sort((a, b) => a.score - b.score)
+            const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => sum + g.score, 0)
             return (
               <div key={num} className="bg-white rounded-2xl border border-masters-light shadow-sm p-4">
                 <div className="flex items-start justify-between mb-3">
@@ -212,18 +289,22 @@ export default function MyTeams() {
                   </div>
                   <div className="text-right">
                     <p className={`text-2xl font-bold font-display ${scoreColor(countingScore)}`}>{scoreDisplay(countingScore)}</p>
-                    <p className="text-xs text-gray-400">Best 6</p>
+                    <p className="text-xs text-gray-400">Best {countingCount}</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-1 gap-1 mb-4">
                   {golferDetails.map((g, i) => (
-                    <div key={g.id} className={`flex items-center justify-between py-1.5 px-2 rounded-lg ${i < 6 ? 'bg-masters-cream' : 'opacity-50 bg-gray-50'}`}>
-                      <div className="flex items-center gap-2">
-                        {i < 6 ? <span className="w-4 h-4 rounded-full bg-masters-green text-white text-xs flex items-center justify-center font-bold">{i+1}</span>
-                          : <span className="w-4 h-4 rounded-full bg-gray-200 text-gray-400 text-xs flex items-center justify-center">✕</span>}
-                        <span className="text-sm text-gray-700">{g.name}</span>
-                      </div>
-                      <span className={`text-sm font-semibold ${g.isCut ? 'text-gray-400' : scoreColor(g.score)}`}>{g.isCut ? 'CUT' : scoreDisplay(g.score)}</span>
+                    <div key={g.id} className={`flex items-center gap-2 py-1.5 px-2 rounded-lg ${i < countingCount ? 'bg-masters-cream' : 'opacity-50 bg-gray-50'}`}>
+                      {g.headshot
+                        ? <img src={g.headshot} alt={g.name} className="w-6 h-6 rounded-full object-cover flex-shrink-0" onError={e => { e.target.style.display = 'none' }} />
+                        : <div className="w-6 h-6 rounded-full bg-masters-green/20 flex items-center justify-center flex-shrink-0">
+                            <span className="text-masters-green text-xs font-bold">{i < countingCount ? i + 1 : '✕'}</span>
+                          </div>
+                      }
+                      <span className="text-sm text-gray-700 flex-1">{g.name}</span>
+                      <span className={`text-sm font-semibold ${g.isCut ? 'text-gray-400' : scoreColor(g.score)}`}>
+                        {g.isCut ? 'CUT' : scoreDisplay(g.score)}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -243,26 +324,30 @@ export default function MyTeams() {
             )
           }
           return (
-            <button key={num} onClick={() => setEditing(num)} disabled={isLocked}
-              className="w-full bg-white rounded-2xl border-2 border-dashed border-masters-light p-6 text-center hover:border-masters-green hover:bg-masters-green/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed group">
-              <div className="w-10 h-10 rounded-full bg-masters-green/10 flex items-center justify-center mx-auto mb-2 group-hover:bg-masters-green/20 transition-colors">
-                <Plus size={20} className="text-masters-green" />
+            <button key={num} onClick={() => setEditing(num)} disabled={isLocked || groups.length === 0}
+              className="w-full bg-white/5 rounded-2xl border-2 border-dashed border-white/20 p-6 text-center hover:border-masters-gold hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed group">
+              <div className="w-10 h-10 rounded-full bg-masters-gold/20 flex items-center justify-center mx-auto mb-2 group-hover:bg-masters-gold/30 transition-colors">
+                <Plus size={20} className="text-masters-gold" />
               </div>
-              <p className="font-semibold text-masters-green">Create Team {num}</p>
-              <p className="text-xs text-gray-400 mt-1">Pick 1 golfer from each of the 7 groups</p>
+              <p className="font-semibold text-white">Create Team {num}</p>
+              <p className="text-xs text-white/40 mt-1">
+                {groups.length === 0 ? 'Groups not set up yet' : `Pick from ${groups.length} groups`}
+              </p>
             </button>
           )
         })}
       </div>
-      <div className="mt-6 p-4 bg-masters-cream rounded-2xl border border-masters-light">
-        <p className="text-xs font-semibold text-masters-dark uppercase tracking-wider mb-2">Scoring Rules</p>
-        <ul className="text-xs text-gray-600 space-y-1">
-          <li>• Select 1 golfer from each of the 7 groups</li>
-          <li>• Your score = best 6 of 7 golfers' scores relative to par</li>
-          <li>• Lower score is better (like real golf)</li>
-          <li>• Top 10% of entries win prize money</li>
-        </ul>
-      </div>
+      {groups.length > 0 && (
+        <div className="mt-6 p-4 bg-white/5 rounded-2xl border border-white/10">
+          <p className="text-xs font-semibold text-white/60 tracking-wider mb-2">Scoring Rules</p>
+          <ul className="text-xs text-white/40 space-y-1">
+            <li>• Pick golfers from each of the {groups.length} groups</li>
+            <li>• Your score = best {countingCount} golfers' scores relative to par</li>
+            <li>• Lower score is better (like real golf)</li>
+            <li>• Top 10% of entries win prize money</li>
+          </ul>
+        </div>
+      )}
     </div>
   )
 }
