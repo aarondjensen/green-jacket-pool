@@ -12,8 +12,14 @@ function GroupsTab() {
   const [loading, setLoading] = useState(true)
   const [saved, setSaved] = useState(false)
   const [expandedGroup, setExpandedGroup] = useState(null)
-  const [newGolferName, setNewGolferName] = useState({})
   const [editingNames, setEditingNames] = useState({})
+
+  // ESPN field
+  const [espnField, setEspnField] = useState([])
+  const [espnLoading, setEspnLoading] = useState(false)
+  const [espnError, setEspnError] = useState('')
+  const [fieldSearch, setFieldSearch] = useState({})
+  const [eventId, setEventId] = useState('401811938') // current tournament
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'settings', 'groups'), (snap) => {
@@ -23,6 +29,27 @@ function GroupsTab() {
     })
     return unsub
   }, [])
+
+  const fetchField = async () => {
+    setEspnLoading(true)
+    setEspnError('')
+    try {
+      const resp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`)
+      const data = await resp.json()
+      const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
+      const players = competitors
+        .map(p => ({
+          name: p.athlete?.displayName || '',
+          espnId: p.athlete?.id || '',
+        }))
+        .filter(p => p.name)
+        .sort((a, b) => a.name.localeCompare(b.name))
+      setEspnField(players)
+    } catch (err) {
+      setEspnError('Could not load field from ESPN. Check the event ID.')
+    }
+    setEspnLoading(false)
+  }
 
   const persist = async (updatedGroups) => {
     await setDoc(doc(db, 'settings', 'groups'), { groups: updatedGroups, updatedAt: serverTimestamp() })
@@ -51,15 +78,26 @@ function GroupsTab() {
     persist(updated)
   }
 
-  const addGolfer = (groupId) => {
-    const name = (newGolferName[groupId] || '').trim()
-    if (!name) return
+  const addGolferFromField = (groupId, player) => {
+    // Check not already in any group
+    const alreadyAssigned = groups.some(g => g.golfers?.some(gl => gl.name === player.name))
+    if (alreadyAssigned) return
     const updated = groups.map(g => {
       if (g.id !== groupId) return g
-      return { ...g, golfers: [...(g.golfers || []), { id: `${groupId}_${Date.now()}`, name }] }
+      return { ...g, golfers: [...(g.golfers || []), { id: `${groupId}_${player.espnId || Date.now()}`, name: player.name }] }
     })
     setGroups(updated)
-    setNewGolferName(prev => ({ ...prev, [groupId]: '' }))
+    persist(updated)
+  }
+
+  const addGolferManual = (groupId, name) => {
+    const trimmed = name.trim()
+    if (!trimmed) return
+    const updated = groups.map(g => {
+      if (g.id !== groupId) return g
+      return { ...g, golfers: [...(g.golfers || []), { id: `${groupId}_${Date.now()}`, name: trimmed }] }
+    })
+    setGroups(updated)
     persist(updated)
   }
 
@@ -72,13 +110,18 @@ function GroupsTab() {
     persist(updated)
   }
 
+  // All assigned golfer names across all groups
+  const assignedNames = new Set(groups.flatMap(g => (g.golfers || []).map(gl => gl.name)))
+
   const totalGolfers = groups.reduce((sum, g) => sum + (g.golfers?.length || 0), 0)
   const totalPicks = groups.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0)
+  const unassigned = espnField.filter(p => !assignedNames.has(p.name))
 
   if (loading) return <div className="flex items-center justify-center h-32"><div className="w-8 h-8 border-4 border-masters-green border-t-transparent rounded-full animate-spin" /></div>
 
   return (
     <div>
+      {/* Stats */}
       <div className="grid grid-cols-3 gap-3 mb-4">
         <div className="bg-white rounded-2xl p-3 text-center border border-masters-light shadow-sm">
           <p className="text-2xl font-bold font-display text-masters-green">{groups.length}</p>
@@ -86,33 +129,69 @@ function GroupsTab() {
         </div>
         <div className="bg-white rounded-2xl p-3 text-center border border-masters-light shadow-sm">
           <p className="text-2xl font-bold font-display text-masters-gold">{totalGolfers}</p>
-          <p className="text-xs text-gray-400 mt-0.5">Golfers</p>
+          <p className="text-xs text-gray-400 mt-0.5">Assigned</p>
         </div>
         <div className="bg-white rounded-2xl p-3 text-center border border-masters-light shadow-sm">
-          <p className="text-2xl font-bold font-display text-masters-dark">{totalPicks}</p>
-          <p className="text-xs text-gray-400 mt-0.5">Picks/Entry</p>
+          <p className="text-2xl font-bold font-display text-masters-dark">{espnField.length > 0 ? espnField.length - totalGolfers : totalPicks}</p>
+          <p className="text-xs text-gray-400 mt-0.5">{espnField.length > 0 ? 'Unassigned' : 'Picks/Entry'}</p>
         </div>
+      </div>
+
+      {/* ESPN Field Loader */}
+      <div className="bg-white rounded-2xl border border-masters-light p-4 mb-4">
+        <p className="text-sm font-semibold text-masters-dark mb-3">Load Tournament Field</p>
+        <div className="flex gap-2 mb-2">
+          <input
+            type="text"
+            value={eventId}
+            onChange={e => setEventId(e.target.value)}
+            className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 font-mono"
+            placeholder="ESPN Event ID"
+          />
+          <button onClick={fetchField} disabled={espnLoading}
+            className="px-4 py-2 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-60 flex items-center gap-1.5 flex-shrink-0">
+            <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
+            {espnLoading ? 'Loading...' : 'Load Field'}
+          </button>
+        </div>
+        {espnError && <p className="text-xs text-red-500 mt-1">{espnError}</p>}
+        {espnField.length > 0 && (
+          <p className="text-xs text-masters-green font-medium">
+            ✓ {espnField.length} players loaded • {unassigned.length} unassigned
+          </p>
+        )}
+        <p className="text-xs text-gray-400 mt-1">
+          Valspar 2026: 401811938 · Masters 2026: TBD
+        </p>
       </div>
 
       {saved && (
         <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-xl px-4 py-2.5 mb-4">
           <CheckCircle size={15} className="text-green-500" />
-          <p className="text-sm text-green-700 font-medium">Saved — changes are live instantly</p>
+          <p className="text-sm text-green-700 font-medium">Saved — live instantly</p>
         </div>
       )}
 
+      {/* Groups */}
       <div className="space-y-3 mb-4">
         {groups.length === 0 && (
           <div className="text-center py-12 bg-white rounded-2xl border border-masters-light">
             <p className="text-gray-400 font-medium mb-1">No groups yet</p>
-            <p className="text-xs text-gray-400">Click "Add Group" to get started</p>
+            <p className="text-xs text-gray-400">Load the field above, then add groups</p>
           </div>
         )}
 
         {groups.map((group, idx) => {
           const isExpanded = expandedGroup === group.id
+          const search = fieldSearch[group.id] || ''
+          const filteredField = espnField.filter(p =>
+            !assignedNames.has(p.name) &&
+            p.name.toLowerCase().includes(search.toLowerCase())
+          )
+
           return (
             <div key={group.id} className="bg-white rounded-2xl border border-masters-light shadow-sm overflow-hidden">
+              {/* Group header */}
               <div className="flex items-center gap-2 p-3 bg-masters-green/5">
                 <span className="text-xs font-bold text-masters-green/40 w-5 text-center flex-shrink-0">{idx + 1}</span>
                 <input
@@ -129,7 +208,7 @@ function GroupsTab() {
                   className="flex-1 text-sm font-bold text-masters-dark bg-transparent focus:outline-none focus:bg-white focus:px-2 focus:rounded-lg transition-all min-w-0"
                   placeholder="Group name..."
                 />
-                <span className="text-xs text-gray-400 flex-shrink-0">{group.golfers?.length || 0} golfers</span>
+                <span className="text-xs text-gray-400 flex-shrink-0">{group.golfers?.length || 0}</span>
                 <div className="flex items-center gap-1 bg-masters-green/10 rounded-lg px-2 py-1 flex-shrink-0">
                   <span className="text-xs text-masters-green font-medium">Pick</span>
                   <select value={group.picksPerGroup || 1}
@@ -150,9 +229,10 @@ function GroupsTab() {
 
               {isExpanded && (
                 <div className="p-3 pt-2">
+                  {/* Current golfers in group */}
                   <div className="space-y-1.5 mb-3">
                     {(group.golfers || []).length === 0 && (
-                      <p className="text-xs text-gray-400 text-center py-3">No golfers yet — add some below</p>
+                      <p className="text-xs text-gray-400 text-center py-2">No golfers yet</p>
                     )}
                     {(group.golfers || []).map((golfer, gIdx) => (
                       <div key={golfer.id} className="flex items-center gap-2 px-3 py-2 bg-masters-cream rounded-xl border border-masters-light group/golfer">
@@ -165,18 +245,57 @@ function GroupsTab() {
                       </div>
                     ))}
                   </div>
-                  <div className="flex gap-2">
-                    <input type="text"
-                      value={newGolferName[group.id] || ''}
-                      onChange={e => setNewGolferName(prev => ({ ...prev, [group.id]: e.target.value }))}
-                      onKeyDown={e => e.key === 'Enter' && addGolfer(group.id)}
-                      placeholder="Golfer name... (press Enter)"
-                      className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50" />
-                    <button onClick={() => addGolfer(group.id)} disabled={!newGolferName[group.id]?.trim()}
-                      className="px-3 py-2 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-40 flex items-center gap-1 flex-shrink-0">
-                      <Plus size={15} /> Add
-                    </button>
-                  </div>
+
+                  {/* Add from ESPN field */}
+                  {espnField.length > 0 ? (
+                    <div>
+                      <p className="text-xs font-semibold text-gray-500 mb-1.5">Add from field ({unassigned.length} available)</p>
+                      <div className="relative mb-2">
+                        <Search size={12} className="absolute left-2.5 top-2.5 text-gray-400" />
+                        <input
+                          type="text"
+                          value={search}
+                          onChange={e => setFieldSearch(prev => ({ ...prev, [group.id]: e.target.value }))}
+                          placeholder="Search players..."
+                          className="w-full pl-7 pr-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50"
+                        />
+                      </div>
+                      <div className="max-h-48 overflow-y-auto rounded-xl border border-gray-200 divide-y divide-gray-50">
+                        {filteredField.length === 0 && (
+                          <p className="text-xs text-gray-400 text-center py-3">
+                            {search ? 'No matches' : 'All players assigned'}
+                          </p>
+                        )}
+                        {filteredField.slice(0, 30).map(player => (
+                          <button key={player.espnId} onClick={() => addGolferFromField(group.id, player)}
+                            className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-masters-green/10 hover:text-masters-green transition-colors flex items-center justify-between group/player">
+                            <span>{player.name}</span>
+                            <Plus size={13} className="opacity-0 group-hover/player:opacity-100 text-masters-green" />
+                          </button>
+                        ))}
+                        {filteredField.length > 30 && (
+                          <p className="text-xs text-gray-400 text-center py-2">Search to narrow results</p>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input type="text"
+                        placeholder="Type name manually..."
+                        className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50"
+                        onKeyDown={e => { if (e.key === 'Enter') { addGolferManual(group.id, e.target.value); e.target.value = '' } }}
+                      />
+                      <button
+                        className="px-3 py-2 bg-masters-green text-white rounded-xl text-sm flex items-center gap-1 flex-shrink-0"
+                        onClick={e => {
+                          const input = e.target.closest('.flex').querySelector('input')
+                          addGolferManual(group.id, input.value)
+                          input.value = ''
+                        }}>
+                        <Plus size={15} />
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -185,33 +304,13 @@ function GroupsTab() {
       </div>
 
       <button onClick={addGroup}
-        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-dashed border-masters-green/30 text-masters-green font-semibold text-sm hover:border-masters-green hover:bg-masters-green/5 transition-colors mb-4">
+        className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-dashed border-masters-green/30 text-masters-green font-semibold text-sm hover:border-masters-green hover:bg-masters-green/5 transition-colors">
         <Plus size={18} /> Add Group
       </button>
-
-      <div className="bg-masters-cream rounded-2xl border border-masters-light p-4">
-        <p className="text-xs font-bold text-masters-dark tracking-wider mb-2">Tips</p>
-        <ul className="text-xs text-gray-500 space-y-1.5">
-          <li>• Click a group header to expand and add golfers</li>
-          <li>• Click any group name to rename it inline</li>
-          <li>• <strong>Pick 1</strong> or <strong>Pick 2</strong> sets how many golfers entrants choose from that group</li>
-          <li>• Hover over a golfer to reveal the remove button</li>
-          <li>• All changes save instantly — no redeployment needed</li>
-        </ul>
-      </div>
-
-      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mt-3">
-        <p className="text-xs font-bold text-amber-700 tracking-wider mb-2">⚠ Name Matching</p>
-        <ul className="text-xs text-amber-700 space-y-1.5">
-          <li>• Names must match your Google Sheet — scores are matched by last name</li>
-          <li>• Use plain letters for accents: <strong>Aberg</strong> not Åberg (ESPN strips accents automatically)</li>
-          <li>• For two players with same last name (e.g. Kim), use a consistent short form like <strong>SW Kim</strong> vs <strong>Tom Kim</strong> and tell your brother to match those in the sheet</li>
-          <li>• When in doubt, use whatever spelling your brother uses in the Google Sheet</li>
-        </ul>
-      </div>
     </div>
   )
 }
+
 
 // ─── LEADERBOARD TAB (read-only view of ESPN data) ────────────────────────────
 function LeaderboardTab() {
