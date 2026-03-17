@@ -30,6 +30,56 @@ function GroupsTab() {
     return unsub
   }, [])
 
+  const [pasteText, setPasteText] = useState('')
+  const [showPaste, setShowPaste] = useState(false)
+
+  const fetchFromDataGolf = async (url) => {
+    setEspnLoading(true)
+    setEspnError('')
+    try {
+      // Use a CORS proxy to fetch DataGolf
+      const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`
+      const resp = await fetch(proxyUrl)
+      const data = await resp.json()
+      const html = data.contents || ''
+
+      // Extract player names from DataGolf field page
+      // Names appear as "Last, First" in the player list
+      const namePattern = /([A-Z][a-zA-Z\u00C0-\u00FF'\-]+),\s([A-Z][a-zA-Z\u00C0-\u00FF'\-]+(?:\s[A-Z][a-zA-Z\u00C0-\u00FF'\-]+)?)/g
+      const matches = [...html.matchAll(namePattern)]
+
+      if (matches.length === 0) {
+        setEspnError('Could not parse players from DataGolf. Try the paste option.')
+        setEspnLoading(false)
+        return
+      }
+
+      // Convert "Last, First" → "First Last"
+      const seen = new Set()
+      const players = matches
+        .map(m => {
+          const last = m[1].trim()
+          const first = m[2].trim()
+          // Filter out obvious non-names
+          if (['Round', 'Page', 'Player', 'Tour', 'Golf', 'Data'].includes(last)) return null
+          return { name: `${first} ${last}`, espnId: `dg_${first}_${last}`, headshot: '' }
+        })
+        .filter(p => p && !seen.has(p.name) && seen.add(p.name))
+        .sort((a, b) => a.name.localeCompare(b.name))
+
+      if (players.length < 10) {
+        setEspnError('Too few players found. Try the paste option instead.')
+        setEspnLoading(false)
+        return
+      }
+
+      setEspnField(players)
+    } catch (err) {
+      setEspnError('Could not load from DataGolf. Try the paste option.')
+    }
+    setEspnLoading(false)
+  }
+
   const fetchField = async () => {
     setEspnLoading(true)
     setEspnError('')
@@ -37,6 +87,11 @@ function GroupsTab() {
       const resp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`)
       const data = await resp.json()
       const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
+      if (competitors.length === 0) {
+        setEspnError('No players found yet — tournament may not have started. Try DataGolf or paste manually.')
+        setEspnLoading(false)
+        return
+      }
       const players = competitors
         .map(p => ({
           name: p.athlete?.displayName || '',
@@ -47,9 +102,44 @@ function GroupsTab() {
         .sort((a, b) => a.name.localeCompare(b.name))
       setEspnField(players)
     } catch (err) {
-      setEspnError('Could not load field from ESPN. Check the event ID.')
+      setEspnError('Could not load from ESPN. Try DataGolf or paste manually.')
     }
     setEspnLoading(false)
+  }
+
+  const parseAndLoadPasted = () => {
+    if (!pasteText.trim()) return
+    // Parse names from pasted text — handles:
+    // - One name per line
+    // - Comma separated
+    // - Tab separated (copy from spreadsheet/web table)
+    // - "1. Scottie Scheffler" numbered lists
+    const lines = pasteText
+      .split(/[\n,\t]/)
+      .map(l => l
+        .replace(/^\d+[\.\)]\s*/, '') // remove "1. " or "1) "
+        .replace(/\(a\)/gi, '')       // remove amateur marker
+        .replace(/\*/g, '')           // remove asterisks
+        .replace(/\s+/g, ' ')
+        .trim()
+      )
+      .filter(l => l.length > 3 && l.includes(' ')) // must have first + last name
+      // Filter out obvious non-names (headers, course names, etc.)
+      .filter(l => !/^(player|name|pos|rank|score|course|par|purse|field)/i.test(l))
+
+    // Deduplicate
+    const unique = [...new Set(lines)]
+
+    const players = unique.map((name, i) => ({
+      name,
+      espnId: `manual_${i}`,
+      headshot: '', // no headshot for manual entries
+    }))
+
+    setEspnField(players)
+    setPasteText('')
+    setShowPaste(false)
+    setEspnError('')
   }
 
   const persist = async (updatedGroups) => {
@@ -138,31 +228,78 @@ function GroupsTab() {
         </div>
       </div>
 
-      {/* ESPN Field Loader */}
+      {/* Field Loader */}
       <div className="bg-white rounded-2xl border border-masters-light p-4 mb-4">
         <p className="text-sm font-semibold text-masters-dark mb-3">Load Tournament Field</p>
+
+        {/* DataGolf — works before tournament starts */}
         <div className="flex gap-2 mb-2">
-          <input
-            type="text"
-            value={eventId}
-            onChange={e => setEventId(e.target.value)}
-            className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 font-mono"
-            placeholder="ESPN Event ID"
-          />
-          <button onClick={fetchField} disabled={espnLoading}
-            className="px-4 py-2 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-60 flex items-center gap-1.5 flex-shrink-0">
+          <button onClick={() => fetchFromDataGolf('https://datagolf.com/fields/pga-tour')} disabled={espnLoading}
+            className="flex-1 py-2.5 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5">
             <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
-            {espnLoading ? 'Loading...' : 'Load Field'}
+            {espnLoading ? 'Loading...' : 'Load Current PGA Field (DataGolf)'}
           </button>
         </div>
-        {espnError && <p className="text-xs text-red-500 mt-1">{espnError}</p>}
+        <p className="text-xs text-gray-400 mb-3">Works before the tournament starts · always up to date</p>
+
+        {/* Divider */}
+        <div className="flex items-center gap-2 my-3">
+          <div className="flex-1 h-px bg-gray-100" />
+          <span className="text-xs text-gray-400">or load from ESPN once tournament is live (includes headshots)</span>
+          <div className="flex-1 h-px bg-gray-100" />
+        </div>
+
+        <div className="flex gap-2 mb-3">
+          <input type="text" value={eventId} onChange={e => setEventId(e.target.value)}
+            className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 font-mono"
+            placeholder="ESPN Event ID" />
+          <button onClick={fetchField} disabled={espnLoading}
+            className="px-4 py-2 bg-gray-100 text-gray-600 rounded-xl font-semibold text-sm hover:bg-gray-200 transition-colors disabled:opacity-60 flex items-center gap-1.5 flex-shrink-0">
+            <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
+            ESPN
+          </button>
+        </div>
+
+        {/* Divider */}
+        <div className="flex items-center gap-2 my-3">
+          <div className="flex-1 h-px bg-gray-100" />
+          <span className="text-xs text-gray-400">or</span>
+          <div className="flex-1 h-px bg-gray-100" />
+        </div>
+
+        {/* Paste field manually */}
+        <button onClick={() => setShowPaste(!showPaste)}
+          className="w-full text-sm text-masters-green font-semibold hover:underline text-left flex items-center gap-1.5">
+          <Plus size={14} /> Paste field manually
+        </button>
+
+        {showPaste && (
+          <div className="mt-2">
+            <p className="text-xs text-gray-400 mb-1.5">
+              Copy the player list from <a href="https://www.pgatour.com" target="_blank" rel="noreferrer" className="text-masters-green hover:underline">pgatour.com</a> or any source and paste below. One name per line, or comma/tab separated.
+            </p>
+            <textarea
+              value={pasteText}
+              onChange={e => setPasteText(e.target.value)}
+              rows={6}
+              className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 font-mono resize-none"
+              placeholder="One player per line, or comma separated..."
+            />
+            <button onClick={parseAndLoadPasted} disabled={!pasteText.trim()}
+              className="w-full mt-2 py-2.5 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-50">
+              Parse & Load Field
+            </button>
+          </div>
+        )}
+
+        {espnError && <p className="text-xs text-red-500 mt-2">{espnError}</p>}
         {espnField.length > 0 && (
-          <p className="text-xs text-masters-green font-medium">
+          <p className="text-xs text-masters-green font-medium mt-2">
             ✓ {espnField.length} players loaded • {unassigned.length} unassigned
           </p>
         )}
-        <p className="text-xs text-gray-400 mt-1">
-          Valspar 2026: 401811938 · Masters 2026: TBD
+        <p className="text-xs text-gray-400 mt-1.5">
+          ESPN IDs: Valspar 2026 = 401811938 · Masters 2026 = TBD
         </p>
       </div>
 
