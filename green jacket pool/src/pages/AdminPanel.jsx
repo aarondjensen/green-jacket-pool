@@ -910,10 +910,15 @@ function PayoutBreakdown({ form, setForm, entries }) {
               )
             })}
           </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className={`font-semibold ${Math.abs(splits.slice(0, numPaid).reduce((s,v)=>s+v,0) - 100) < 0.1 ? 'text-masters-green' : 'text-orange-500'}`}>
-              Total: {splits.slice(0, numPaid).reduce((s,v)=>s+(parseFloat(v)||0),0).toFixed(1)}% {Math.abs(splits.slice(0, numPaid).reduce((s,v)=>s+v,0) - 100) > 0.5 ? '(should equal 100%)' : '✓'}
+          <div className="flex items-center justify-between mt-3">
+            <span className={`text-xs font-semibold ${Math.abs(splits.slice(0, numPaid).reduce((s,v)=>s+v,0) - 100) < 0.5 ? 'text-masters-green' : 'text-orange-500'}`}>
+              Total: {splits.slice(0, numPaid).reduce((s,v)=>s+(parseFloat(v)||0),0).toFixed(1)}%
+              {Math.abs(splits.slice(0, numPaid).reduce((s,v)=>s+v,0) - 100) > 0.5 ? ' — adjust to reach 100%' : ' ✓'}
             </span>
+            <button onClick={addSplit}
+              className="flex items-center gap-1 text-xs font-semibold text-masters-green hover:text-masters-dark border border-masters-green/30 hover:border-masters-green px-2.5 py-1.5 rounded-lg transition-colors">
+              <Plus size={12} /> Add Paid Spot
+            </button>
           </div>
         </div>
       )}
