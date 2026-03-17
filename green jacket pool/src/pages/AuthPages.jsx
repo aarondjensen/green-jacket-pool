@@ -40,7 +40,7 @@ const AuthCard = ({ children }) => (
         THE GREEN JACKET POOL
       </h1>
       <p className="text-masters-gold text-xs font-semibold tracking-widest uppercase mt-1 drop-shadow">
-        The Masters 2026
+        The 2026 Edition
       </p>
     </div>
     <div className="bg-masters-dark/80 backdrop-blur-md rounded-2xl border border-white/10 shadow-2xl p-6">
