@@ -118,7 +118,13 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
     const s = picks[g.id]
     return sum + (Array.isArray(s) ? s.length : s ? 1 : 0)
   }, 0)
-  const complete = totalPicked === totalRequired
+  // complete when every group has the required number of picks
+  const complete = groups.length > 0 && groups.every(g => {
+    const s = picks[g.id]
+    const required = g.picksPerGroup || 1
+    const picked = Array.isArray(s) ? s.length : s ? 1 : 0
+    return picked >= required
+  })
 
   const handleSave = async () => {
     if (!complete) return setError(`Please complete all picks (${totalPicked}/${totalRequired})`)
