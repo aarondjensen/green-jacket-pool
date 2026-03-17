@@ -643,7 +643,7 @@ function ScoresTab() {
 }
 
 // ─── PAYMENTS TAB ─────────────────────────────────────────────────────────────
-function PaymentsTab({ profiles }) {
+function PaymentsTab({ profiles, entries }) {
   const [search, setSearch] = useState('')
   const paid = profiles.filter(p => p.hasPaid).length
 
@@ -677,23 +677,35 @@ function PaymentsTab({ profiles }) {
           className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
       </div>
       <div className="space-y-2">
-        {filtered.map(p => (
-          <div key={p.id} className={`flex items-center gap-3 p-3 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-100' : 'bg-white border-gray-100'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${p.hasPaid ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'}`}>
+        {filtered.map(p => {
+          const teamCount = entries.filter(e => e.userId === p.id).length
+          return (
+          <div key={p.id} className={`flex items-center gap-3 p-3 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-white border-gray-100'}`}>
+            <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${p.hasPaid ? 'bg-masters-green text-white' : 'bg-gray-100 text-gray-500'}`}>
               {p.firstName?.[0]}{p.lastName?.[0]}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-medium text-sm text-gray-800">{p.firstName} {p.lastName}</p>
+              <div className="flex items-center gap-2">
+                <p className="font-semibold text-sm text-gray-800">{p.firstName} {p.lastName}</p>
+                {teamCount > 0 && (
+                  <span className="text-xs bg-masters-green/10 text-masters-green font-medium px-1.5 py-0.5 rounded-full">
+                    {teamCount} {teamCount === 1 ? 'team' : 'teams'}
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-gray-400 truncate">{p.email}</p>
-              {p.paidAt && <p className="text-xs text-green-500">Paid {new Date(p.paidAt).toLocaleDateString()}</p>}
+              {p.paidAt && <p className="text-xs text-masters-green font-medium">Paid {new Date(p.paidAt).toLocaleDateString()}</p>}
             </div>
             <button onClick={() => togglePaid(p.id, !p.hasPaid)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex-shrink-0
-                ${p.hasPaid ? 'bg-green-100 text-green-600 hover:bg-red-100 hover:text-red-600' : 'bg-gray-100 text-gray-500 hover:bg-green-100 hover:text-green-600'}`}>
+                ${p.hasPaid
+                  ? 'bg-masters-green text-white hover:bg-red-100 hover:text-red-600'
+                  : 'bg-gray-100 text-gray-500 hover:bg-masters-green/10 hover:text-masters-green'}`}>
               {p.hasPaid ? <><CheckCircle size={12} /> Paid</> : <><XCircle size={12} /> Mark Paid</>}
             </button>
           </div>
-        ))}
+          )
+        })}
         {filtered.length === 0 && <p className="text-center text-gray-400 py-8 text-sm">No entrants yet</p>}
       </div>
     </div>
@@ -915,7 +927,7 @@ export default function AdminPanel() {
 
       {activeTab === 'Groups' && <GroupsTab />}
       {activeTab === 'Scores' && <ScoresTab />}
-      {activeTab === 'Payments' && <PaymentsTab profiles={profiles} />}
+      {activeTab === 'Payments' && <PaymentsTab profiles={profiles} entries={entries} />}
       {activeTab === 'Rosters' && <RostersTab entries={entries} />}
       {activeTab === 'Settings' && <SettingsTab settings={settings} />}
     </div>
