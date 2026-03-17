@@ -218,6 +218,22 @@ export default function Leaderboard() {
   const countingCount = settings.countingPlayers || 6
   const prizeCount = Math.max(1, Math.ceil(entries.length * ((settings.topPercentPaid || 10) / 100)))
 
+  // Payout amounts per rank
+  const payoutByRank = useMemo(() => {
+    const splits = settings.payoutSplits
+    const entryFee = parseFloat(settings.entryFee) || 0
+    const totalEntries = entries.length
+    const prizePool = entryFee * totalEntries
+    if (!splits || splits.length === 0 || prizePool === 0) return {}
+    const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
+    if (splitSum === 0) return {}
+    const map = {}
+    splits.forEach((pct, i) => {
+      map[i + 1] = Math.round(((parseFloat(pct) || 0) / splitSum) * prizePool)
+    })
+    return map
+  }, [settings, entries.length])
+
   // Compute full ranked leaderboard
   const rankedEntries = useMemo(() => {
     const computed = entries.map(entry => {
@@ -329,17 +345,24 @@ export default function Leaderboard() {
                   <div className="col-span-8 pl-2">
                     <div className="flex items-center gap-1.5">
                       <p className="font-bold text-masters-dark text-sm leading-tight truncate">{entry.entryName}</p>
-                      {inPrize && <Trophy size={10} className="text-masters-gold flex-shrink-0" />}
+                      {inPrize && payoutByRank[rankNum] && (
+                        <span className="text-xs font-bold text-masters-gold bg-masters-dark/80 px-1.5 py-0.5 rounded-full flex-shrink-0">
+                          ${payoutByRank[rankNum].toLocaleString()}
+                        </span>
+                      )}
+                      {inPrize && !payoutByRank[rankNum] && (
+                        <Trophy size={10} className="text-masters-gold flex-shrink-0" />
+                      )}
                     </div>
                     {settings.isActive ? (
-                    <p className="text-xs text-masters-dark/50 mt-0.5 truncate">
-                      {(entry.players || []).slice(0, countingCount).map(p =>
-                        `${p.lastName} (${fmtScore(p.totalScore)})`
-                      ).join(', ')}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-masters-dark/30 mt-0.5 italic">Picks hidden until tournament starts</p>
-                  )}
+                      <p className="text-xs text-masters-dark/50 mt-0.5 truncate">
+                        {(entry.players || []).slice(0, countingCount).map(p =>
+                          `${p.lastName} (${fmtScore(p.totalScore)})`
+                        ).join(', ')}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-masters-dark/30 mt-0.5 italic">Picks hidden until tournament starts</p>
+                    )}
                   </div>
 
                   <div className="col-span-3 flex items-center justify-center gap-1.5">
