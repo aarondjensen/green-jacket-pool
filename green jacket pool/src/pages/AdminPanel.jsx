@@ -3,6 +3,24 @@ import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, ge
 import { useAuth } from '../context/AuthContext'
 import { Save, CheckCircle, XCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, GripVertical, ChevronDown, ChevronUp } from 'lucide-react'
 
+
+// Initials avatar for players without headshots
+const InitialsAvatar = ({ name, size = 'sm' }) => {
+  const parts = (name || '').trim().split(' ')
+  const initials = parts.length >= 2
+    ? `${parts[0][0]}${parts[parts.length-1][0]}`
+    : (parts[0]?.[0] || '?')
+  const colors = ['#1a5c38','#2d6a4f','#1b4332','#40916c','#52b788']
+  const color = colors[(name?.charCodeAt(0) || 0) % colors.length]
+  const sz = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-7 h-7 text-xs'
+  return (
+    <div className={`${sz} rounded-full flex items-center justify-center flex-shrink-0 font-bold text-white uppercase`}
+      style={{ backgroundColor: color }}>
+      {initials.toUpperCase()}
+    </div>
+  )
+}
+
 const tabs = ['Groups', 'Scores', 'Payments', 'Rosters', 'Settings']
 
 
@@ -349,8 +367,10 @@ function GroupsTab() {
                     {(group.golfers || []).map((golfer, gIdx) => (
                       <div key={golfer.id} className="flex items-center gap-2 px-3 py-2 bg-masters-cream rounded-xl border border-masters-light group/golfer">
                         {golfer.headshot
-                          ? <img src={golfer.headshot} alt={golfer.name} className="w-7 h-7 rounded-full object-cover bg-gray-100 flex-shrink-0" onError={e => { e.target.style.display='none' }} />
-                          : <span className="text-xs text-gray-400 w-7 text-center flex-shrink-0">{gIdx + 1}</span>
+                          ? <img src={golfer.headshot} alt={golfer.name}
+                              className="w-7 h-7 rounded-full object-cover bg-gray-100 flex-shrink-0"
+                              onError={e => { e.target.style.display='none' }} />
+                          : <InitialsAvatar name={golfer.name} size="xs" />
                         }
                         <span className="flex-1 text-sm text-gray-700">{golfer.name}</span>
                         <button onClick={() => removeGolfer(group.id, golfer.id)}
@@ -384,9 +404,12 @@ function GroupsTab() {
                         {filteredField.slice(0, 30).map(player => (
                           <button key={player.espnId} onClick={() => addGolferFromField(group.id, player)}
                             className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-masters-green/10 hover:text-masters-green transition-colors flex items-center gap-2.5 group/player">
-                            <img src={player.headshot} alt={player.name}
-                              className="w-8 h-8 rounded-full object-cover bg-gray-100 flex-shrink-0"
-                              onError={e => { e.target.style.display='none' }} />
+                            {player.headshot
+                              ? <img src={player.headshot} alt={player.name}
+                                  className="w-8 h-8 rounded-full object-cover bg-gray-100 flex-shrink-0"
+                                  onError={e => { e.target.parentNode.replaceChild(Object.assign(document.createElement('div'), {className: 'w-8 h-8 rounded-full bg-masters-green flex items-center justify-center text-white text-xs font-bold flex-shrink-0', textContent: player.name.split(' ').map(p=>p[0]).join('').toUpperCase().slice(0,2)}), e.target) }} />
+                              : <InitialsAvatar name={player.name} size="sm" />
+                            }
                             <span className="flex-1 text-left">{player.name}</span>
                             <Plus size={13} className="opacity-0 group-hover/player:opacity-100 text-masters-green flex-shrink-0" />
                           </button>
@@ -502,6 +525,119 @@ function LeaderboardTab() {
           <p className="text-xs font-mono text-green-600">/documents/leaderboard/2026</p>
         </div>
       </div>
+    </div>
+  )
+}
+
+// ─── SCORES TAB ───────────────────────────────────────────────────────────────
+function ScoresTab() {
+  const [syncing, setSyncing] = useState(false)
+  const [syncResult, setSyncResult] = useState(null)
+  const [syncMeta, setSyncMeta] = useState(null)
+  const [rawScores, setRawScores] = useState([])
+  const [search, setSearch] = useState('')
+  const [autoSync, setAutoSync] = useState(false)
+
+  useEffect(() => {
+    const unsubMeta = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
+      if (snap.exists()) setSyncMeta(snap.data())
+    })
+    const unsubScores = onSnapshot(collection(db, 'golferScores'), snap => {
+      setRawScores(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.totalScore - b.totalScore))
+    })
+    return () => { unsubMeta(); unsubScores() }
+  }, [])
+
+  useEffect(() => {
+    if (!autoSync) return
+    const interval = setInterval(handleSync, 5 * 60 * 1000)
+    return () => clearInterval(interval)
+  }, [autoSync])
+
+  const handleSync = async () => {
+    setSyncing(true)
+    setSyncResult(null)
+    try {
+      const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID
+      const resp = await fetch(`https://us-central1-${projectId}.cloudfunctions.net/syncScores`, { method: 'POST' })
+      const data = await resp.json()
+      setSyncResult(data)
+    } catch (err) {
+      setSyncResult({ success: false, error: err.message })
+    }
+    setSyncing(false)
+  }
+
+  const fmtScore = (s) => { const n = Number(s); if (!n) return 'E'; return n > 0 ? `+${n}` : `${n}` }
+  const filtered = rawScores.filter(s => {
+    const q = search.toLowerCase()
+    return !q || s.fullName?.toLowerCase().includes(q)
+  })
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-masters-light p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <p className="font-semibold text-gray-800 text-sm">ESPN Score Sync</p>
+            <p className="text-xs text-gray-400 mt-0.5">Free ESPN API — no key needed</p>
+          </div>
+          {syncMeta?.lastSync && (
+            <span className="text-xs text-masters-green flex items-center gap-1">
+              <Clock size={11} /> {syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || 'synced'}
+            </span>
+          )}
+        </div>
+        <button onClick={handleSync} disabled={syncing}
+          className="w-full bg-masters-green text-white py-3 rounded-xl font-bold text-sm uppercase tracking-wider hover:bg-masters-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
+          <RefreshCw size={15} className={syncing ? 'animate-spin' : ''} />
+          {syncing ? 'Syncing from ESPN...' : 'Sync Scores Now'}
+        </button>
+        {syncResult && (
+          <div className={`mt-3 rounded-xl p-3 text-sm flex items-start gap-2 ${syncResult.success ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+            {syncResult.success
+              ? <><CheckCircle size={15} className="flex-shrink-0 mt-0.5" /><span>Updated {syncResult.updated} golfers</span></>
+              : <><AlertTriangle size={15} className="flex-shrink-0 mt-0.5" /><span>{syncResult.error}</span></>}
+          </div>
+        )}
+        <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
+          <div>
+            <p className="text-sm font-medium text-gray-700">Auto-sync every 5 min</p>
+            <p className="text-xs text-gray-400">Only while this page is open</p>
+          </div>
+          <button onClick={() => setAutoSync(!autoSync)}
+            className="w-12 h-6 rounded-full transition-colors relative"
+            style={{ backgroundColor: autoSync ? '#1a5c38' : '#e5e7eb' }}>
+            <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${autoSync ? 'translate-x-6' : 'translate-x-0.5'}`} />
+          </button>
+        </div>
+      </div>
+      {rawScores.length > 0 && (
+        <div className="bg-white rounded-2xl border border-masters-light overflow-hidden">
+          <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between">
+            <p className="font-semibold text-sm text-masters-dark">{rawScores.length} golfers synced</p>
+            <div className="relative">
+              <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
+              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search..."
+                className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-32" />
+            </div>
+          </div>
+          <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
+            {filtered.slice(0, 50).map(s => (
+              <div key={s.id} className="flex items-center px-4 py-2 gap-3">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-gray-700 truncate">{s.fullName}</p>
+                  {s.isCut && <span className="text-xs text-red-400 font-medium">CUT</span>}
+                </div>
+                <span className="text-xs text-gray-400">{s.position}</span>
+                <span className={`text-sm font-bold w-10 text-right ${s.isCut ? 'text-gray-400' : Number(s.totalScore) < 0 ? 'text-red-600' : Number(s.totalScore) > 0 ? 'text-blue-700' : 'text-gray-700'}`}>
+                  {fmtScore(s.totalScore)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
