@@ -813,16 +813,31 @@ function PaymentsTab({ profiles, entries }) {
 }
 
 // ─── ROSTERS TAB ──────────────────────────────────────────────────────────────
-function RostersTab({ entries }) {
+function RostersTab({ entries, profiles }) {
   const [search, setSearch] = useState('')
-  const [editingName, setEditingName] = useState({}) // entryId -> draft name
+  const [editingName, setEditingName] = useState({})
   const [saving, setSaving] = useState(null)
+  const [groups, setGroups] = useState([])
+
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, 'settings', 'groups'), snap => {
+      if (snap.exists()) setGroups(snap.data().groups || [])
+    })
+    return unsub
+  }, [])
+
+  const allGolfers = groups.flatMap(g => g.golfers || [])
+  const totalRequired = groups.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0)
+  const profileMap = {}
+  profiles.forEach(p => { profileMap[p.id] = p })
 
   const filtered = entries.filter(e => {
     const q = search.toLowerCase()
+    const prof = profileMap[e.userId]
     return !q || e.entryName?.toLowerCase().includes(q) ||
-      e.firstName?.toLowerCase().includes(q) ||
-      e.lastName?.toLowerCase().includes(q)
+      prof?.firstName?.toLowerCase().includes(q) ||
+      prof?.lastName?.toLowerCase().includes(q) ||
+      prof?.email?.toLowerCase().includes(q)
   })
 
   const saveEntryName = async (entryId, newName) => {
@@ -833,53 +848,65 @@ function RostersTab({ entries }) {
     setEditingName(prev => { const n = {...prev}; delete n[entryId]; return n })
   }
 
+  const fmtGolfer = (id) => {
+    const g = allGolfers.find(x => x.id === id)
+    if (!g) return null
+    const parts = g.name.trim().split(' ')
+    const last = parts[parts.length - 1]
+    const first = parts[0]?.[0] || ''
+    return `${first}. ${last}`
+  }
+
   return (
     <div>
-      <div className="relative mb-4">
+      <div className="relative mb-3">
         <Search size={14} className="absolute left-3 top-3 text-gray-400" />
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search entries..."
           className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
       </div>
       <div className="space-y-2">
         {filtered.map(entry => {
-          const hasName = entry.firstName || entry.lastName
+          const prof = profileMap[entry.userId] || {}
+          const hasProfile = prof.firstName || prof.lastName
+          const picks = entry.golferIds || []
+          const isIncomplete = totalRequired > 0 && picks.length < totalRequired
           const isDrafting = editingName[entry.id] !== undefined
           const draftVal = editingName[entry.id] ?? entry.entryName ?? ''
-          return (
-          <div key={entry.id} className={`bg-white rounded-xl border p-3 ${!hasName ? 'border-orange-200 bg-orange-50' : 'border-masters-light'}`}>
-            <div className="flex items-center gap-2 mb-1">
-              {/* Editable entry name */}
-              <input
-                value={isDrafting ? draftVal : (entry.entryName || '')}
-                onChange={e => setEditingName(prev => ({ ...prev, [entry.id]: e.target.value }))}
-                onFocus={() => { if (!isDrafting) setEditingName(prev => ({ ...prev, [entry.id]: entry.entryName || '' })) }}
-                onBlur={() => { if (isDrafting) saveEntryName(entry.id, draftVal) }}
-                onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }}
-                placeholder="Team name..."
-                className="flex-1 text-sm font-semibold text-gray-800 bg-transparent focus:outline-none focus:border-b focus:border-masters-green min-w-0 truncate"
-              />
-              {isDrafting && (
-                <button onClick={() => saveEntryName(entry.id, draftVal)}
-                  disabled={saving === entry.id}
-                  className="text-xs bg-masters-green text-white px-2 py-0.5 rounded-lg font-semibold flex-shrink-0">
-                  {saving === entry.id ? '...' : 'Save'}
-                </button>
-              )}
 
+          return (
+            <div key={entry.id} className={`bg-white rounded-xl border p-3 ${isIncomplete ? 'border-orange-300 bg-orange-50' : !hasProfile ? 'border-orange-200 bg-orange-50/50' : 'border-masters-light'}`}>
+              {/* Editable team name */}
+              <div className="flex items-center gap-2 mb-0.5">
+                <input
+                  value={isDrafting ? draftVal : (entry.entryName || '')}
+                  onChange={e => setEditingName(prev => ({ ...prev, [entry.id]: e.target.value }))}
+                  onFocus={() => { if (!isDrafting) setEditingName(prev => ({ ...prev, [entry.id]: entry.entryName || '' })) }}
+                  onBlur={() => { if (isDrafting) saveEntryName(entry.id, draftVal) }}
+                  onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }}
+                  placeholder="Team name..."
+                  className={`flex-1 text-sm font-bold bg-transparent focus:outline-none focus:border-b focus:border-masters-green min-w-0 truncate ${isIncomplete ? 'text-orange-700' : 'text-gray-800'}`}
+                />
+                {isIncomplete && (
+                  <span className="text-xs font-bold text-orange-500 flex-shrink-0">⚠ {picks.length}/{totalRequired}</span>
+                )}
+                {isDrafting && (
+                  <button onClick={() => saveEntryName(entry.id, draftVal)} disabled={saving === entry.id}
+                    className="text-xs bg-masters-green text-white px-2 py-0.5 rounded-lg font-semibold flex-shrink-0">
+                    {saving === entry.id ? '…' : 'Save'}
+                  </button>
+                )}
+              </div>
+              {/* User info */}
+              {hasProfile
+                ? <p className="text-xs text-gray-500">{prof.firstName} {prof.lastName}{prof.email ? ` · ${prof.email}` : ''}</p>
+                : <p className="text-xs text-orange-400 font-medium">⚠ No profile · uid: {entry.userId?.slice(0,8)}…</p>
+              }
+              {/* Golfer picks */}
+              {picks.length > 0
+                ? <p className="text-xs text-gray-400 mt-1 leading-relaxed">{picks.map(id => fmtGolfer(id)).filter(Boolean).join(' · ')}</p>
+                : <p className="text-xs text-orange-400 mt-1 font-medium">No picks made yet</p>
+              }
             </div>
-            {hasName
-              ? <p className="text-xs text-gray-400">{entry.firstName} {entry.lastName}</p>
-              : <p className="text-xs text-orange-400 font-medium">⚠ No name — profile incomplete</p>
-            }
-            <div className="flex items-center gap-3 mt-1">
-              <p className="text-xs text-gray-400">{entry.golferIds?.length || 0} picks</p>
-              {entry.userId && (
-                <p className="text-xs text-gray-300 font-mono truncate max-w-32" title={entry.userId}>
-                  uid: {entry.userId.slice(0, 8)}…
-                </p>
-              )}
-            </div>
-          </div>
           )
         })}
         {filtered.length === 0 && <p className="text-center text-gray-400 py-8 text-sm">No entries yet</p>}
@@ -887,6 +914,7 @@ function RostersTab({ entries }) {
     </div>
   )
 }
+
 
 // ─── PAYOUT BREAKDOWN ─────────────────────────────────────────────────────────
 function PayoutBreakdown({ form, setForm, entries }) {
@@ -1189,7 +1217,7 @@ export default function AdminPanel() {
       {activeTab === 'Groups' && <GroupsTab />}
       {activeTab === 'Scores' && <ScoresTab />}
       {activeTab === 'Payments' && <PaymentsTab profiles={profiles} entries={entries} />}
-      {activeTab === 'Rosters' && <RostersTab entries={entries} />}
+      {activeTab === 'Rosters' && <RostersTab entries={entries} profiles={profiles} />}
       {activeTab === 'Settings' && <SettingsTab settings={settings} entries={entries} />}
     </div>
   )
