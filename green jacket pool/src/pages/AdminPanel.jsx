@@ -744,21 +744,21 @@ function PaymentsTab({ profiles, entries }) {
               <img src="/favicon-96x96.png" alt="past winner"
                 className={`w-6 h-6 transition-all ${p.isPastWinner ? 'opacity-100' : 'opacity-15 grayscale hover:opacity-50 hover:grayscale-0'}`} />
             </button>
-            {/* Name */}
+            {/* Name + inline date */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <p className="font-semibold text-sm text-gray-800 truncate">{p.firstName} {p.lastName}</p>
                 {teamCount > 0 && (
-                  <span className="text-xs bg-masters-green/10 text-masters-green font-medium px-1.5 py-0.5 rounded-full flex-shrink-0">
-                    {teamCount}t
+                  <span className="text-xs bg-masters-green/10 text-masters-green font-bold px-1.5 py-0.5 rounded-full flex-shrink-0">
+                    {teamCount}
                   </span>
                 )}
+                {p.hasPaid && p.paidAt && (
+                  <span className="text-xs text-gray-400 flex-shrink-0">{new Date(p.paidAt).toLocaleDateString()}</span>
+                )}
               </div>
-              {p.hasPaid && p.paidAt && (
-                <p className="text-xs text-gray-400">{new Date(p.paidAt).toLocaleDateString()}</p>
-              )}
             </div>
-            {/* Combined payment method selector — selecting implies paid */}
+            {/* Combined payment method selector */}
             <select
               value={p.paymentType || ''}
               onChange={e => setPaymentMethod(p.id, e.target.value)}
@@ -766,7 +766,7 @@ function PaymentsTab({ profiles, entries }) {
                 ${p.hasPaid
                   ? 'bg-masters-green text-white border-masters-green'
                   : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
-              <option value="">{p.hasPaid ? '✓ Paid' : 'Unpaid'}</option>
+              <option value="">{p.hasPaid ? p.paymentType || '✓' : 'Unpaid'}</option>
               {PAYMENT_TYPES.map(t => (
                 <option key={t} value={t}>{t}</option>
               ))}
