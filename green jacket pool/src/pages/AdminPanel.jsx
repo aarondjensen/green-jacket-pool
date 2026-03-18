@@ -338,26 +338,33 @@ function GroupsTab() {
 
               {isExpanded && (
                 <div className="p-3 pt-2">
-                  {/* Current golfers in group */}
-                  <div className="space-y-1.5 mb-3">
+                  {/* Current golfers — horizontal scroll */}
+                  <div className="mb-3">
                     {(group.golfers || []).length === 0 && (
-                      <p className="text-xs text-gray-400 text-center py-2">No golfers yet</p>
+                      <p className="text-xs text-gray-400 text-center py-3">No golfers yet</p>
                     )}
-                    {(group.golfers || []).map((golfer, gIdx) => (
-                      <div key={golfer.id} className="flex items-center gap-2 px-3 py-2 bg-masters-cream rounded-xl border border-masters-light group/golfer">
-                        {golfer.headshot
-                          ? <img src={golfer.headshot} alt={golfer.name}
-                              className="w-7 h-7 rounded-full object-cover bg-gray-100 flex-shrink-0"
-                              onError={e => { e.target.style.display='none' }} />
-                          : <InitialsAvatar name={golfer.name} size="xs" />
-                        }
-                        <span className="flex-1 text-sm text-gray-700">{golfer.name}</span>
-                        <button onClick={() => removeGolfer(group.id, golfer.id)}
-                          className="opacity-0 group-hover/golfer:opacity-100 p-1 rounded text-red-300 hover:text-red-500 transition-all">
-                          <X size={13} />
-                        </button>
+                    {(group.golfers || []).length > 0 && (
+                      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+                        {(group.golfers || []).map((golfer) => {
+                          const lastName = golfer.name.split(' ').slice(-1)[0]
+                          return (
+                            <div key={golfer.id} className="flex flex-col items-center gap-1 flex-shrink-0 relative group/golfer">
+                              {golfer.headshot
+                                ? <img src={golfer.headshot} alt={golfer.name}
+                                    className="w-10 h-10 rounded-full object-cover bg-gray-100 border-2 border-white shadow-sm"
+                                    onError={e => { e.target.style.display='none' }} />
+                                : <InitialsAvatar name={golfer.name} size="sm" />
+                              }
+                              <span className="text-xs text-gray-600 text-center leading-tight max-w-12 truncate">{lastName}</span>
+                              <button onClick={() => removeGolfer(group.id, golfer.id)}
+                                className="absolute -top-1 -right-1 w-4 h-4 bg-red-400 hover:bg-red-500 rounded-full text-white items-center justify-center opacity-0 group-hover/golfer:opacity-100 transition-all hidden group-hover/golfer:flex">
+                                <X size={9} />
+                              </button>
+                            </div>
+                          )
+                        })}
                       </div>
-                    ))}
+                    )}
                   </div>
 
                   {/* Add from ESPN field */}
