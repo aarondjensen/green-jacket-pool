@@ -9,7 +9,7 @@ import {
   OAuthProvider,
   signInWithPopup,
 } from 'firebase/auth'
-import { auth, db, doc, getDoc, setDoc, serverTimestamp } from '../lib/firebase'
+import { auth, db, doc, getDoc, setDoc, serverTimestamp, onSnapshot } from '../lib/firebase'
 
 const AuthContext = createContext({})
 
@@ -17,6 +17,8 @@ const actionCodeSettings = {
   url: `${window.location.origin}/verify`,
   handleCodeInApp: true,
 }
+// Note: add your domain to Firebase Console → Authentication → Settings →
+// Authorized domains AND make sure /verify path is reachable
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
@@ -26,13 +28,24 @@ export const AuthProvider = ({ children }) => {
   const [pendingSocialUser, setPendingSocialUser] = useState(null)
 
   useEffect(() => {
+    let profileUnsub = null
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser)
-      if (firebaseUser) await loadProfile(firebaseUser)
-      else setProfile(null)
+      // Clean up previous profile listener
+      if (profileUnsub) { profileUnsub(); profileUnsub = null }
+      if (firebaseUser) {
+        // Real-time profile listener — updates instantly when admin changes payment status etc.
+        const ref = doc(db, 'profiles', firebaseUser.uid)
+        profileUnsub = onSnapshot(ref, snap => {
+          if (snap.exists()) setProfile({ id: snap.id, ...snap.data() })
+          else setProfile(null)
+        })
+      } else {
+        setProfile(null)
+      }
       setLoading(false)
     })
-    return unsub
+    return () => { unsub(); if (profileUnsub) profileUnsub() }
   }, [])
 
   const loadProfile = async (firebaseUser) => {

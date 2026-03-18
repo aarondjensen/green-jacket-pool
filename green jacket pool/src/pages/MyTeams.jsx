@@ -46,25 +46,25 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
       </div>
       {/* Horizontal golfer scroll */}
       <div className="px-3 py-3">
-        <div className="flex justify-between pb-1">
+        <div className="grid grid-cols-3 gap-y-3 gap-x-2 pb-1">
           {(group.golfers || []).map(golfer => {
             const gs = golferScores[golfer.id] || {}
             const isSelected = selectedArr.includes(golfer.id)
             const lastName = golfer.name.split(' ').slice(-1)[0]
             return (
               <button key={golfer.id} disabled={isLocked} onClick={() => handleSelect(golfer.id)}
-                className={`flex flex-col items-center gap-1 flex-1 transition-all ${isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
+                className={`flex flex-col items-center gap-1 transition-all ${isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
                 <div className="relative p-1">
                   {golfer.headshot
                     ? <img src={golfer.headshot} alt={golfer.name}
-                        className="w-12 h-12 rounded-full object-cover shadow-sm transition-all"
+                        className="w-16 h-16 rounded-full object-cover shadow-sm transition-all"
                         style={{
                           border: isSelected ? '3px solid #1a5c38' : '2px solid #e5e7eb',
                           outline: isSelected ? '2px solid #1a5c38' : 'none',
                           outlineOffset: '2px'
                         }}
                         onError={e => { e.target.style.display = 'none' }} />
-                    : <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-sm transition-all"
+                    : <div className="w-16 h-16 rounded-full flex items-center justify-center font-bold text-white text-lg transition-all"
                         style={{
                           backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c','#52b788'][(golfer.name?.charCodeAt(0)||0)%5],
                           border: isSelected ? '3px solid #1a5c38' : '2px solid #e5e7eb',
@@ -80,7 +80,7 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
                     </div>
                   )}
                 </div>
-                <span className={`text-xs font-medium text-center leading-tight max-w-14 truncate ${isSelected ? 'text-masters-green' : 'text-gray-600'}`}>
+                <span className={`text-sm font-semibold text-center leading-tight max-w-20 truncate ${isSelected ? 'text-masters-green' : 'text-gray-600'}`}>
                   {lastName}
                 </span>
                 {gs.totalScore !== undefined && (
@@ -285,15 +285,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
         </div>
       )}
       {error && <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-3"><AlertCircle size={16} className="text-red-500" /><p className="text-sm text-red-600">{error}</p></div>}
-      {!isLocked && (
-        <div className="sticky bottom-4">
 
-          <button onClick={handleSave} disabled={!complete || saving}
-            className="w-full py-3 rounded-xl bg-masters-green text-white font-semibold text-sm uppercase tracking-wider hover:bg-masters-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
-            {saving ? 'Saving...' : <><Save size={14} /><span>Save Team</span></>}
-          </button>
-        </div>
-      )}
     </div>
   )
 }
@@ -392,6 +384,13 @@ export default function MyTeams() {
     await deleteDoc(doc(db, 'entries', entryId))
   }
 
+  // Auto-open team 1 editor for new users
+  useEffect(() => {
+    if (!loading && entries.length === 0 && groups.length > 0 && editing === null) {
+      setEditing(1)
+    }
+  }, [loading, entries.length, groups.length])
+
   if (loading) return <div className="flex items-center justify-center h-64"><div className="w-10 h-10 border-4 border-masters-green border-t-transparent rounded-full animate-spin" /></div>
 
   if (editing !== null) {
@@ -405,13 +404,33 @@ export default function MyTeams() {
     )
   }
 
+  const [refreshing, setRefreshing] = useState(false)
+  const [touchStart, setTouchStart] = useState(null)
+
+  const handleTouchStart = (e) => setTouchStart(e.touches[0].clientY)
+  const handleTouchEnd = async (e) => {
+    if (!touchStart) return
+    const diff = e.changedTouches[0].clientY - touchStart
+    if (diff > 80) {
+      setRefreshing(true)
+      await new Promise(r => setTimeout(r, 800))
+      setRefreshing(false)
+    }
+    setTouchStart(null)
+  }
+
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-2xl mx-auto" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+      {refreshing && (
+        <div className="flex justify-center py-3">
+          <div className="w-5 h-5 border-2 border-masters-gold border-t-transparent rounded-full animate-spin" />
+        </div>
+      )}
       <div className="mb-6">
         <h2 className="font-display text-2xl text-white">My Teams</h2>
         <p className="text-white/50 text-sm mt-1">
           {profile?.firstName} {profile?.lastName} • {entries.length}/2 teams
-          {!profile?.hasPaid && <span className="text-masters-gold ml-2">• Payment pending</span>}
+          {!profile?.hasPaid && <span className="text-masters-gold ml-2">• Unpaid</span>}
         </p>
       </div>
       {isLocked && (
