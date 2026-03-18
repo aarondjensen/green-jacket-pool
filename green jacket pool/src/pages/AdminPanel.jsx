@@ -32,6 +32,7 @@ function GroupsTab() {
   const [expandedGroup, setExpandedGroup] = useState(null)
   const [editingNames, setEditingNames] = useState({})
   const [editingGroupGolfers, setEditingGroupGolfers] = useState(null)
+  const [showGroupSearch, setShowGroupSearch] = useState(null)
 
   // ESPN field
   const [espnField, setEspnField] = useState([])
@@ -381,9 +382,9 @@ function GroupsTab() {
                         {/* Green + add button in edit mode */}
                         {editingGroupGolfers === group.id && (
                           <div className="flex flex-col items-center gap-1 flex-shrink-0">
-                            <button onClick={() => setExpandedGroup(group.id)}
-                              className="w-10 h-10 rounded-full bg-masters-green/10 border-2 border-dashed border-masters-green/40 flex items-center justify-center hover:bg-masters-green/20 transition-colors">
-                              <Plus size={16} className="text-masters-green" />
+                            <button onClick={() => setShowGroupSearch(s => s === group.id ? null : group.id)}
+                              className={`w-10 h-10 rounded-full border-2 border-dashed flex items-center justify-center transition-colors ${showGroupSearch === group.id ? 'bg-masters-green border-masters-green' : 'bg-masters-green/10 border-masters-green/40 hover:bg-masters-green/20'}`}>
+                              <Plus size={16} className={showGroupSearch === group.id ? 'text-white' : 'text-masters-green'} />
                             </button>
                             <span className="text-xs text-masters-green font-medium">Add</span>
                           </div>
@@ -392,8 +393,8 @@ function GroupsTab() {
                     )}
                   </div>
 
-                  {/* Add from ESPN field */}
-                  {espnField.length > 0 ? (
+                  {/* Add from ESPN field — shows when + is tapped in edit mode, or always when expanded */}
+                  {(showGroupSearch === group.id || (isExpanded && espnField.length > 0 && editingGroupGolfers !== group.id)) && espnField.length > 0 ? (
                     <div>
                       <p className="text-xs font-semibold text-gray-500 mb-1.5">Add from field ({unassigned.length} available)</p>
                       <div className="relative mb-2">
@@ -429,6 +430,10 @@ function GroupsTab() {
                           <p className="text-xs text-gray-400 text-center py-2">Search to narrow results</p>
                         )}
                       </div>
+                    </div>
+                  ) : showGroupSearch === group.id && espnField.length === 0 ? (
+                    <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                      <p className="text-xs text-amber-600 font-medium">Load the field first using the button at the bottom of this page, then tap + to add players.</p>
                     </div>
                   ) : null}
                 </div>
