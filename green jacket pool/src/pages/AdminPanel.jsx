@@ -687,6 +687,10 @@ function PaymentsTab({ profiles, entries }) {
     return !q || p.firstName?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q) || p.email?.toLowerCase().includes(q)
   })
 
+  const togglePastWinner = async (profileId, isPastWinner) => {
+    await setDoc(doc(db, 'profiles', profileId), { isPastWinner }, { merge: true })
+  }
+
   const togglePaid = async (profileId, hasPaid) => {
     await updateDoc(doc(db, 'profiles', profileId), {
       hasPaid,
@@ -731,13 +735,20 @@ function PaymentsTab({ profiles, entries }) {
               <p className="text-xs text-gray-400 truncate">{p.email}</p>
               {p.paidAt && <p className="text-xs text-masters-green font-medium">Paid {new Date(p.paidAt).toLocaleDateString()}</p>}
             </div>
-            <button onClick={() => togglePaid(p.id, !p.hasPaid)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex-shrink-0
-                ${p.hasPaid
-                  ? 'bg-masters-green text-white hover:bg-red-100 hover:text-red-600'
-                  : 'bg-gray-100 text-gray-500 hover:bg-masters-green/10 hover:text-masters-green'}`}>
-              {p.hasPaid ? <><CheckCircle size={12} /> Paid</> : <><XCircle size={12} /> Mark Paid</>}
-            </button>
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              <button onClick={() => togglePastWinner(p.id, !p.isPastWinner)}
+                title={p.isPastWinner ? 'Remove past winner' : 'Mark as past winner'}
+                className={`p-1.5 rounded-lg text-sm transition-colors flex-shrink-0 ${p.isPastWinner ? 'bg-masters-green/10 text-masters-green' : 'bg-gray-50 text-gray-300 hover:text-masters-green hover:bg-masters-green/10'}`}>
+                🏌️
+              </button>
+              <button onClick={() => togglePaid(p.id, !p.hasPaid)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex-shrink-0
+                  ${p.hasPaid
+                    ? 'bg-masters-green text-white hover:bg-red-100 hover:text-red-600'
+                    : 'bg-gray-100 text-gray-500 hover:bg-masters-green/10 hover:text-masters-green'}`}>
+                {p.hasPaid ? <><CheckCircle size={12} /> Paid</> : <><XCircle size={12} /> Mark Paid</>}
+              </button>
+            </div>
           </div>
           )
         })}

@@ -151,6 +151,11 @@ function TeamCard({ entry, onClose, countingCount, settings }) {
   )
 }
 
+// Small green jacket icon for past winners
+const GreenJacket = () => (
+  <img src="/favicon-96x96.png" alt="Past Winner" className="w-4 h-4 flex-shrink-0" />
+)
+
 // ─── Main Leaderboard ─────────────────────────────────────────────────────────
 export default function Leaderboard() {
   const { user } = useAuth()
@@ -160,6 +165,7 @@ export default function Leaderboard() {
   const [settings, setSettings] = useState({})
   const [syncMeta, setSyncMeta] = useState(null)
   const [favorites, setFavorites] = useState(new Set())
+  const [profileMap, setProfileMap] = useState({})
   const [search, setSearch] = useState('')
   const [selectedEntry, setSelectedEntry] = useState(null)
   const [showSearch, setShowSearch] = useState(false)
@@ -170,6 +176,11 @@ export default function Leaderboard() {
     const unsubEntries = onSnapshot(collection(db, 'entries'), snap => {
       setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() })))
       setLoading(false)
+    })
+    const unsubProfiles = onSnapshot(collection(db, 'profiles'), snap => {
+      const map = {}
+      snap.forEach(d => { map[d.id] = d.data() })
+      setProfileMap(map)
     })
     const unsubScores = onSnapshot(collection(db, 'golferScores'), snap => {
       setRawScores(snap.docs.map(d => ({ id: d.id, ...d.data() })))
@@ -183,7 +194,7 @@ export default function Leaderboard() {
     const unsubSync = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
       if (snap.exists()) setSyncMeta(snap.data())
     })
-    return () => { unsubEntries(); unsubScores(); unsubGroups(); unsubSettings(); unsubSync() }
+    return () => { unsubEntries(); unsubScores(); unsubGroups(); unsubSettings(); unsubSync(); unsubProfiles() }
   }, [])
 
   useEffect(() => {
@@ -380,7 +391,10 @@ export default function Leaderboard() {
                       <Star size={13} className={isFav ? 'fill-masters-green' : ''} />
                     </button>
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold text-masters-dark text-sm leading-tight truncate">{entry.entryName}</p>
+                      <div className="flex items-center gap-1 leading-tight">
+                        <p className="font-bold text-masters-dark text-sm truncate">{entry.entryName}</p>
+                        {profileMap[entry.userId]?.isPastWinner && <GreenJacket />}
+                      </div>
                       {settings.isActive ? (
                         <p className="text-xs text-masters-dark/50 mt-0.5 truncate">
                           {(entry.players || []).slice(0, countingCount).map(p =>
