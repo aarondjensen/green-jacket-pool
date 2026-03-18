@@ -329,7 +329,12 @@ function GroupsTab() {
                     {[1,2,3].map(n => <option key={n} value={n}>P{n}</option>)}
                   </select>
                 )}
-                <button onClick={() => setEditingGroupGolfers(editingGroupGolfers === group.id ? null : group.id)}
+                <button onClick={() => {
+                    const entering = editingGroupGolfers !== group.id
+                    setEditingGroupGolfers(entering ? group.id : null)
+                    if (entering) setExpandedGroup(group.id)
+                    else setExpandedGroup(null)
+                  }}
                   className={`text-xs font-semibold px-2 py-1 rounded-lg transition-colors flex-shrink-0 ${editingGroupGolfers === group.id ? 'bg-masters-green text-white' : 'bg-gray-100 text-gray-500 hover:bg-masters-green/10 hover:text-masters-green'}`}>
                   Edit
                 </button>
@@ -351,12 +356,12 @@ function GroupsTab() {
                       <p className="text-xs text-gray-400 text-center py-3">No golfers yet</p>
                     )}
                     {(group.golfers || []).length > 0 && (
-                      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+                      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide pt-2 px-1">
                         {(group.golfers || []).map((golfer) => {
                           const lastName = golfer.name.split(' ').slice(-1)[0]
                           const isEditMode = editingGroupGolfers === group.id
                           return (
-                            <div key={golfer.id} className="flex flex-col items-center gap-1 flex-shrink-0 relative">
+                            <div key={golfer.id} className="flex flex-col items-center gap-1 flex-shrink-0 relative" style={{overflow: 'visible'}}>
                               {golfer.headshot
                                 ? <img src={golfer.headshot} alt={golfer.name}
                                     className={`w-10 h-10 rounded-full object-cover bg-gray-100 border-2 shadow-sm ${isEditMode ? 'border-red-200 opacity-80' : 'border-white'}`}
