@@ -286,10 +286,10 @@ function GroupsTab() {
         </div>
       )}
 
-      {/* Groups — 2 column grid, expanded groups span full width */}
-      <div className="grid grid-cols-2 gap-3 mb-4">
+      {/* Groups — single column stack */}
+      <div className="flex flex-col gap-3 mb-4">
         {groups.length === 0 && (
-          <div className="col-span-2 text-center py-12 bg-white rounded-2xl border border-masters-light">
+          <div className="text-center py-12 bg-white rounded-2xl border border-masters-light">
             <p className="text-gray-400 font-medium mb-1">No groups yet</p>
             <p className="text-xs text-gray-400">Add a group to get started</p>
           </div>
@@ -304,7 +304,7 @@ function GroupsTab() {
           )
 
           return (
-            <div key={group.id} className={`bg-white rounded-2xl border border-masters-light shadow-sm overflow-hidden flex flex-col ${isExpanded ? 'col-span-2' : ''}`}>
+            <div key={group.id} className={"bg-white rounded-2xl border border-masters-light shadow-sm overflow-hidden"}>
               {/* Group header */}
               <div className="flex items-center gap-1.5 p-2.5 bg-masters-green/5 border-b border-masters-light">
                 <input
@@ -357,7 +357,7 @@ function GroupsTab() {
                               }
                               <span className="text-xs text-gray-600 text-center leading-tight max-w-12 truncate">{lastName}</span>
                               <button onClick={() => removeGolfer(group.id, golfer.id)}
-                                className="absolute -top-1 -right-1 w-4 h-4 bg-red-400 hover:bg-red-500 rounded-full text-white items-center justify-center opacity-0 group-hover/golfer:opacity-100 transition-all hidden group-hover/golfer:flex">
+                                className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-400 hover:bg-red-500 rounded-full text-white flex items-center justify-center shadow-sm">
                                 <X size={9} />
                               </button>
                             </div>
@@ -406,22 +406,7 @@ function GroupsTab() {
                       </div>
                     </div>
                   ) : (
-                    <div className="flex gap-2">
-                      <input type="text"
-                        placeholder="Type name manually..."
-                        className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50"
-                        onKeyDown={e => { if (e.key === 'Enter') { addGolferManual(group.id, e.target.value); e.target.value = '' } }}
-                      />
-                      <button
-                        className="px-3 py-2 bg-masters-green text-white rounded-xl text-sm flex items-center gap-1 flex-shrink-0"
-                        onClick={e => {
-                          const input = e.target.closest('.flex').querySelector('input')
-                          addGolferManual(group.id, input.value)
-                          input.value = ''
-                        }}>
-                        <Plus size={15} />
-                      </button>
-                    </div>
+                    <p className="text-xs text-gray-400 text-center py-2">Load a field above to add golfers</p>
                   )}
                 </div>
               )}
