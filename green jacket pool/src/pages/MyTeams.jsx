@@ -213,6 +213,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
 export default function MyTeams() {
   const { user, profile } = useAuth()
   const [entries, setEntries] = useState([])
+  const [allEntries, setAllEntries] = useState([])
   const [groups, setGroups] = useState([])
   const [golferScores, setGolferScores] = useState({})
   const [settings, setSettings] = useState({})
@@ -222,7 +223,9 @@ export default function MyTeams() {
   useEffect(() => {
     if (!user) return
     const unsubEntries = onSnapshot(collection(db, 'entries'), snap => {
-      setEntries(snap.docs.filter(d => d.data().userId === user.uid).map(d => ({ id: d.id, ...d.data() })))
+      const all = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      setAllEntries(all)
+      setEntries(all.filter(d => d.userId === user.uid))
       setLoading(false)
     })
     const unsubGroups = onSnapshot(doc(db, 'settings', 'groups'), snap => {
@@ -244,6 +247,56 @@ export default function MyTeams() {
 
   // Build a flat golfer map from groups for display
   const allGolfers = groups.flatMap(g => g.golfers || [])
+
+  // Compute rank for a given entry across all entries
+  const getEntryRank = (entryId) => {
+    try {
+    if (!entryId || !allEntries.length || !groups.length) return null
+    const normalizeName = (name) =>
+      (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/gi, '').toLowerCase().trim()
+
+    const scoreMap = {}
+    Object.values(golferScores).forEach(s => {
+      if (s.normalizedFullName) scoreMap[s.normalizedFullName] = s
+      if (s.normalizedLastName) scoreMap[s.normalizedLastName] = s
+    })
+
+    const findScore = (name) => {
+      const norm = normalizeName(name)
+      if (scoreMap[norm]) return scoreMap[norm]
+      const last = norm.split(' ').slice(-1)[0]
+      if (scoreMap[last]) return scoreMap[last]
+      for (const [key, val] of Object.entries(scoreMap)) {
+        if (key.includes(norm) || norm.includes(key)) return val
+      }
+      return null
+    }
+
+    const computeScore = (golferIds) => {
+      const allG = groups.flatMap(g => g.golfers || [])
+      const scores = (golferIds || []).map(id => {
+        const g = allG.find(x => x.id === id)
+        if (!g) return 0
+        return findScore(g.name)?.totalScore ?? 0
+      }).sort((a, b) => a - b)
+      return scores.slice(0, countingCount).reduce((s, v) => s + v, 0)
+    }
+
+    const scored = allEntries.map(e => ({ id: e.id, score: computeScore(e.golferIds) }))
+      .sort((a, b) => a.score - b.score)
+
+    let rank = 1
+    const ranked = scored.map((e, i) => {
+      if (i > 0 && e.score !== scored[i-1].score) rank = i + 1
+      return { ...e, rank }
+    })
+
+    const found = ranked.find(e => e.id === entryId)
+    if (!found) return null
+    const tieCount = ranked.filter(e => e.rank === found.rank).length
+    return tieCount > 1 ? `T${found.rank}` : `${found.rank}`
+    } catch (e) { return null }
+  }
 
   const handleDelete = async (entryId) => {
     if (!confirm('Delete this team?')) return
@@ -302,7 +355,16 @@ export default function MyTeams() {
                 <div className="flex items-start justify-between mb-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="bg-masters-green text-white text-xs font-bold px-1.5 py-0.5 rounded-full flex-shrink-0">T{num}</span>
+                      {(() => {
+                        const rank = getEntryRank(entry.id)
+                        return rank ? (
+                          <span className="bg-masters-green text-white text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0">
+                            {rank}
+                          </span>
+                        ) : (
+                          <span className="bg-masters-green/40 text-white text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0">–</span>
+                        )
+                      })()}
                       {isLocked && <Lock size={10} className="text-amber-500 flex-shrink-0" />}
                     </div>
                     <h3 className="font-display text-sm text-masters-dark font-bold leading-tight truncate">{entry.entryName}</h3>
