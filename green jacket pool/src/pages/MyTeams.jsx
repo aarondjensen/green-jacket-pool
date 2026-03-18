@@ -18,18 +18,16 @@ const InitialsAvatar = ({ name }) => {
 }
 
 function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
-  const [open, setOpen] = useState(true)
   const picksAllowed = group.picksPerGroup || 1
-  // selected is an array for multi-pick groups, string for single
   const selectedArr = Array.isArray(selected) ? selected : (selected ? [selected] : [])
-  const selectedGolfers = (group.golfers || []).filter(g => selectedArr.includes(g.id))
+  const groupComplete = selectedArr.length >= picksAllowed
 
   const handleSelect = (golferId) => {
     if (isLocked) return
     if (picksAllowed === 1) {
-      onSelect(group.id, golferId)
+      // Toggle off if already selected, otherwise select
+      onSelect(group.id, selectedArr.includes(golferId) ? '' : golferId)
     } else {
-      // Multi-pick: toggle
       const newSelected = selectedArr.includes(golferId)
         ? selectedArr.filter(id => id !== golferId)
         : selectedArr.length < picksAllowed ? [...selectedArr, golferId] : selectedArr
@@ -37,61 +35,55 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
     }
   }
 
-  const groupComplete = selectedArr.length >= picksAllowed
-
   return (
     <div className={`bg-white rounded-2xl shadow-sm overflow-hidden border-2 transition-colors ${groupComplete ? 'border-masters-green/40' : 'border-orange-300'}`}>
-      <button className={`w-full flex items-center justify-between p-4 transition-colors ${groupComplete ? 'bg-masters-green/5 hover:bg-masters-green/10' : 'bg-orange-50 hover:bg-orange-100'}`} onClick={() => setOpen(!open)}>
-        <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
-          <span className={`font-bold text-sm ${groupComplete ? 'text-masters-green' : 'text-orange-600'}`}>{group.name}</span>
-          {selectedGolfers.map(g => (
-            <span key={g.id} className="bg-masters-green text-white text-xs px-2 py-0.5 rounded-full font-medium">
-              ✓ {g.name.split(' ').pop()}
-            </span>
-          ))}
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${groupComplete ? 'bg-masters-green/10 text-masters-green' : 'bg-orange-100 text-orange-600'}`}>
-            {selectedArr.length}/{picksAllowed}
-          </span>
-          {open ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
-        </div>
-      </button>
-      {open && (
-        <div className="divide-y divide-gray-50">
+      {/* Header */}
+      <div className={`flex items-center justify-between px-3 py-2.5 ${groupComplete ? 'bg-masters-green/5' : 'bg-orange-50'}`}>
+        <span className={`font-bold text-sm ${groupComplete ? 'text-masters-green' : 'text-orange-600'}`}>{group.name}</span>
+        <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${groupComplete ? 'bg-masters-green/10 text-masters-green' : 'bg-orange-100 text-orange-600'}`}>
+          {selectedArr.length}/{picksAllowed}
+        </span>
+      </div>
+      {/* Horizontal golfer scroll */}
+      <div className="px-3 py-3">
+        <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-hide">
           {(group.golfers || []).map(golfer => {
             const gs = golferScores[golfer.id] || {}
             const isSelected = selectedArr.includes(golfer.id)
+            const lastName = golfer.name.split(' ').slice(-1)[0]
             return (
               <button key={golfer.id} disabled={isLocked} onClick={() => handleSelect(golfer.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left
-                  ${isSelected ? 'bg-masters-green/10' : 'hover:bg-gray-50'}
-                  ${isLocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}>
-                <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors ${isSelected ? 'border-masters-green bg-masters-green' : 'border-gray-300'}`}>
-                  {isSelected && <Check size={11} className="text-white" strokeWidth={3} />}
+                className={`flex flex-col items-center gap-1 flex-shrink-0 transition-all ${isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
+                <div className="relative">
+                  {golfer.headshot
+                    ? <img src={golfer.headshot} alt={golfer.name}
+                        className={`w-12 h-12 rounded-full object-cover border-3 shadow-sm transition-all ${isSelected ? 'border-masters-green ring-2 ring-masters-green ring-offset-1' : 'border-white'}`}
+                        style={{borderWidth: isSelected ? '3px' : '2px', borderColor: isSelected ? '#1a5c38' : '#e5e7eb'}}
+                        onError={e => { e.target.style.display = 'none' }} />
+                    : <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-sm transition-all ${isSelected ? 'ring-2 ring-masters-green ring-offset-1' : ''}`}
+                        style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c','#52b788'][(golfer.name?.charCodeAt(0)||0)%5]}}>
+                        {golfer.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
+                      </div>
+                  }
+                  {isSelected && (
+                    <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 bg-masters-green rounded-full flex items-center justify-center shadow">
+                      <Check size={11} className="text-white" strokeWidth={3} />
+                    </div>
+                  )}
                 </div>
-                {golfer.headshot
-                  ? <img src={golfer.headshot} alt={golfer.name} className="w-8 h-8 rounded-full object-cover flex-shrink-0"
-                      onError={e => { e.target.style.display = 'none' }} />
-                  : <InitialsAvatar name={golfer.name} />
-                }
-                <div className="flex-1 min-w-0">
-                  <p className={`text-sm font-medium ${isSelected ? 'text-masters-green' : 'text-gray-700'}`}>{golfer.name}</p>
-                  {gs.isCut && <p className="text-xs text-gray-400">Missed Cut</p>}
-                </div>
+                <span className={`text-xs font-medium text-center leading-tight max-w-14 truncate ${isSelected ? 'text-masters-green' : 'text-gray-600'}`}>
+                  {lastName}
+                </span>
                 {gs.totalScore !== undefined && (
-                  <div className="text-right flex-shrink-0">
-                    <p className={`text-sm font-bold ${gs.isCut ? 'text-gray-400' : scoreColor(gs.totalScore)}`}>
-                      {gs.isCut ? 'CUT' : scoreDisplay(gs.totalScore)}
-                    </p>
-                    {gs.position && <p className="text-xs text-gray-400">{gs.position}</p>}
-                  </div>
+                  <span className={`text-xs font-bold leading-none ${gs.isCut ? 'text-gray-400' : scoreColor(gs.totalScore)}`}>
+                    {gs.isCut ? 'CUT' : scoreDisplay(gs.totalScore)}
+                  </span>
                 )}
               </button>
             )
           })}
         </div>
-      )}
+      </div>
     </div>
   )
 }
