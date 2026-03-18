@@ -312,10 +312,12 @@ export default function Leaderboard() {
           {/* Column headers */}
           <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest">
             <div className="col-span-1 text-center">Pos</div>
-            <div className="col-span-8 pl-2">Team</div>
-            <div className="col-span-3 flex items-center justify-center gap-1.5">
+            <div className="col-span-8 pl-2 flex items-center gap-1.5">
+              <span>Team</span>
+            </div>
+            <div className="col-span-3 flex items-center justify-end gap-1.5 pr-1">
               <span>Total</span>
-              <button onClick={() => setShowSearch(s => !s)} className="text-white/40 hover:text-white/80 transition-colors ml-1">
+              <button onClick={() => setShowSearch(s => !s)} className="text-white/40 hover:text-white/80 transition-colors">
                 <Search size={12} />
               </button>
             </div>
@@ -372,24 +374,26 @@ export default function Leaderboard() {
                     ) : null}
                   </div>
 
-                  <div className="col-span-8 pl-2">
-                    <p className="font-bold text-masters-dark text-sm leading-tight truncate">{entry.entryName}</p>
-                    {settings.isActive ? (
-                      <p className="text-xs text-masters-dark/50 mt-0.5 truncate">
-                        {(entry.players || []).slice(0, countingCount).map(p =>
-                          `${p.lastName} (${fmtScore(p.totalScore)})`
-                        ).join(', ')}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-masters-dark/30 mt-0.5 italic">Picks hidden until tournament starts</p>
-                    )}
-                  </div>
-
-                  <div className="col-span-3 flex items-center justify-center gap-1.5">
+                  <div className="col-span-8 pl-1 flex items-center gap-1.5 min-w-0">
                     <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
-                      className={`p-1 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
+                      className={`p-0.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
                       <Star size={13} className={isFav ? 'fill-masters-green' : ''} />
                     </button>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-masters-dark text-sm leading-tight truncate">{entry.entryName}</p>
+                      {settings.isActive ? (
+                        <p className="text-xs text-masters-dark/50 mt-0.5 truncate">
+                          {(entry.players || []).slice(0, countingCount).map(p =>
+                            `${p.lastName} (${fmtScore(p.totalScore)})`
+                          ).join(', ')}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-masters-dark/30 mt-0.5 italic">Picks hidden until tournament starts</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="col-span-3 flex items-center justify-end pr-2">
                     <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
                       {fmtScore(entry.score)}
                     </span>
