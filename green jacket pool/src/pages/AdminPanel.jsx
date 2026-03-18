@@ -831,15 +831,6 @@ function RostersTab({ entries, profiles }) {
   const profileMap = {}
   profiles.forEach(p => { profileMap[p.id] = p })
 
-  const filtered = entries.filter(e => {
-    const q = search.toLowerCase()
-    const prof = profileMap[e.userId]
-    return !q || e.entryName?.toLowerCase().includes(q) ||
-      prof?.firstName?.toLowerCase().includes(q) ||
-      prof?.lastName?.toLowerCase().includes(q) ||
-      prof?.email?.toLowerCase().includes(q)
-  })
-
   const saveEntryName = async (entryId, newName) => {
     if (!newName?.trim()) return
     setSaving(entryId)
@@ -851,17 +842,26 @@ function RostersTab({ entries, profiles }) {
   const fmtGolfer = (id) => {
     const g = allGolfers.find(x => x.id === id)
     if (!g) return null
-    const parts = g.name.trim().split(' ')
-    const last = parts[parts.length - 1]
-    const first = parts[0]?.[0] || ''
-    return `${first}. ${last}`
+    return g.name.trim().split(' ').slice(-1)[0] // last name only
   }
+
+  const filtered = entries.filter(e => {
+    const q = search.toLowerCase()
+    if (!q) return true
+    const prof = profileMap[e.userId]
+    const golferNames = (e.golferIds || []).map(id => fmtGolfer(id)).filter(Boolean).join(' ').toLowerCase()
+    return e.entryName?.toLowerCase().includes(q) ||
+      prof?.firstName?.toLowerCase().includes(q) ||
+      prof?.lastName?.toLowerCase().includes(q) ||
+      prof?.email?.toLowerCase().includes(q) ||
+      golferNames.includes(q)
+  })
 
   return (
     <div>
       <div className="relative mb-3">
         <Search size={14} className="absolute left-3 top-3 text-gray-400" />
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search entries..."
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, or golfer..."
           className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
       </div>
       <div className="space-y-2">
@@ -872,11 +872,14 @@ function RostersTab({ entries, profiles }) {
           const isIncomplete = totalRequired > 0 && picks.length < totalRequired
           const isDrafting = editingName[entry.id] !== undefined
           const draftVal = editingName[entry.id] ?? entry.entryName ?? ''
+          const userLabel = hasProfile
+            ? [prof.firstName, prof.lastName].filter(Boolean).join(' ') + (prof.email ? ` · ${prof.email}` : '')
+            : null
 
           return (
             <div key={entry.id} className={`bg-white rounded-xl border p-3 ${isIncomplete ? 'border-orange-300 bg-orange-50' : !hasProfile ? 'border-orange-200 bg-orange-50/50' : 'border-masters-light'}`}>
-              {/* Editable team name */}
-              <div className="flex items-center gap-2 mb-0.5">
+              {/* Team name + user inline */}
+              <div className="flex items-start gap-2 mb-1">
                 <input
                   value={isDrafting ? draftVal : (entry.entryName || '')}
                   onChange={e => setEditingName(prev => ({ ...prev, [entry.id]: e.target.value }))}
@@ -884,8 +887,13 @@ function RostersTab({ entries, profiles }) {
                   onBlur={() => { if (isDrafting) saveEntryName(entry.id, draftVal) }}
                   onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }}
                   placeholder="Team name..."
-                  className={`flex-1 text-sm font-bold bg-transparent focus:outline-none focus:border-b focus:border-masters-green min-w-0 truncate ${isIncomplete ? 'text-orange-700' : 'text-gray-800'}`}
+                  className={`text-sm font-bold bg-transparent focus:outline-none focus:border-b focus:border-masters-green min-w-0 truncate w-28 flex-shrink-0 ${isIncomplete ? 'text-orange-700' : 'text-gray-800'}`}
                 />
+                <span className="text-gray-300 flex-shrink-0 text-sm">·</span>
+                {userLabel
+                  ? <p className="text-xs text-gray-500 truncate flex-1 mt-0.5">{userLabel}</p>
+                  : <p className="text-xs text-orange-400 font-medium mt-0.5 flex-1">⚠ No profile · uid: {entry.userId?.slice(0,8)}…</p>
+                }
                 {isIncomplete && (
                   <span className="text-xs font-bold text-orange-500 flex-shrink-0">⚠ {picks.length}/{totalRequired}</span>
                 )}
@@ -896,15 +904,10 @@ function RostersTab({ entries, profiles }) {
                   </button>
                 )}
               </div>
-              {/* User info */}
-              {hasProfile
-                ? <p className="text-xs text-gray-500">{prof.firstName} {prof.lastName}{prof.email ? ` · ${prof.email}` : ''}</p>
-                : <p className="text-xs text-orange-400 font-medium">⚠ No profile · uid: {entry.userId?.slice(0,8)}…</p>
-              }
-              {/* Golfer picks */}
+              {/* Golfer picks — last names only */}
               {picks.length > 0
-                ? <p className="text-xs text-gray-400 mt-1 leading-relaxed">{picks.map(id => fmtGolfer(id)).filter(Boolean).join(' · ')}</p>
-                : <p className="text-xs text-orange-400 mt-1 font-medium">No picks made yet</p>
+                ? <p className="text-xs text-gray-400 leading-relaxed">{picks.map(id => fmtGolfer(id)).filter(Boolean).join(' · ')}</p>
+                : <p className="text-xs text-orange-400 font-medium">No picks made yet</p>
               }
             </div>
           )
