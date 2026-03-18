@@ -323,12 +323,10 @@ export default function Leaderboard() {
           {/* Column headers */}
           <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest">
             <div className="col-span-1 text-center">Pos</div>
-            <div className="col-span-8 pl-2 flex items-center gap-1.5">
-              <span>Team</span>
-            </div>
-            <div className="col-span-3 flex items-center justify-center gap-1.5">
+            <div className="col-span-8 pl-2">Team</div>
+            <div className="col-span-3 flex items-center justify-center relative">
               <span>Total</span>
-              <button onClick={() => setShowSearch(s => !s)} className="text-white/40 hover:text-white/80 transition-colors">
+              <button onClick={() => setShowSearch(s => !s)} className="absolute right-0 text-white/40 hover:text-white/80 transition-colors">
                 <Search size={12} />
               </button>
             </div>
