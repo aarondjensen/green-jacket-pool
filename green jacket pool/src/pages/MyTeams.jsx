@@ -205,11 +205,25 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
 
       {/* Sticky team header */}
       <div className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
-        <div className="flex items-center justify-between mb-2">
-          <p className="font-display text-lg text-white font-bold truncate">{name || 'My Team'}</p>
-          <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ml-2 ${complete ? 'bg-masters-green/20 text-masters-gold' : 'bg-orange-500/20 text-orange-300'}`}>
+        <div className="flex items-center gap-2 mb-2">
+          {/* Inline editable team name */}
+          <input
+            value={name}
+            onChange={e => setName(e.target.value)}
+            onBlur={() => autoSave(picks, name)}
+            disabled={isLocked}
+            className="flex-1 bg-transparent text-white font-display text-lg font-bold focus:outline-none border-b border-transparent focus:border-white/30 transition-colors truncate min-w-0"
+            placeholder="Team name..."
+            maxLength={40}
+          />
+          <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${complete ? 'bg-masters-green/20 text-masters-gold' : 'bg-orange-500/20 text-orange-300'}`}>
             {totalPicked}/{totalRequired}
           </span>
+          {/* Done / close button */}
+          <button onClick={onCancel}
+            className="flex-shrink-0 bg-white/10 hover:bg-white/20 text-white/70 hover:text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1">
+            <X size={12} /> Done
+          </button>
         </div>
         {/* Selected players row */}
         <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5 min-h-12">
@@ -273,10 +287,10 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
       )}
       {error && <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-3"><AlertCircle size={16} className="text-red-500" /><p className="text-sm text-red-600">{error}</p></div>}
       {!isLocked && (
-        <div className="flex gap-2 sticky bottom-4">
-          <button onClick={onCancel} className="flex-1 py-3 rounded-xl border-2 border-gray-300 text-gray-600 font-semibold text-sm hover:bg-gray-100 hover:border-gray-400 transition-colors">Cancel</button>
+        <div className="sticky bottom-4">
+
           <button onClick={handleSave} disabled={!complete || saving}
-            className="flex-1 py-3 rounded-xl bg-masters-green text-white font-semibold text-sm uppercase tracking-wider hover:bg-masters-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
+            className="w-full py-3 rounded-xl bg-masters-green text-white font-semibold text-sm uppercase tracking-wider hover:bg-masters-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
             {saving ? 'Saving...' : <><Save size={14} /><span>Save Team</span></>}
           </button>
         </div>
@@ -384,10 +398,6 @@ export default function MyTeams() {
     const entry = entries.find(e => e.entryNumber === editing)
     return (
       <div className="max-w-2xl mx-auto">
-        <div className="flex items-center gap-3 mb-4">
-          <button onClick={() => setEditing(null)} className="p-2 rounded-xl hover:bg-white/10 flex-shrink-0"><X size={20} className="text-white/70" /></button>
-          <h2 className="font-display text-lg text-white truncate">{entry ? `Edit ${entry.entryName || 'Team ' + editing}` : 'Create Team'}</h2>
-        </div>
         <EntryEditor entry={entry} entryNumber={editing} userId={user.uid} groups={groups}
           onSaved={() => setEditing(null)} onCancel={() => setEditing(null)}
           golferScores={golferScores} isLocked={isLocked} countingCount={countingCount} profile={profile} />
