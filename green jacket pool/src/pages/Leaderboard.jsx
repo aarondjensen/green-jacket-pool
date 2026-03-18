@@ -218,51 +218,6 @@ export default function Leaderboard() {
   const countingCount = settings.countingPlayers || 6
   const prizeCount = Math.max(1, Math.ceil(entries.length * ((settings.topPercentPaid || 10) / 100)))
 
-  // Payout amounts per rank — handles ties by splitting equally
-  const payoutByRank = useMemo(() => {
-    const splits = settings.payoutSplits
-    const entryFee = parseFloat(settings.entryFee) || 0
-    const totalEntries = entries.length
-    const prizePool = entryFee * totalEntries
-    if (!splits || splits.length === 0 || prizePool === 0) return {}
-    const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
-    if (splitSum === 0) return {}
-
-    // First build base amounts per position
-    const baseAmounts = {}
-    splits.forEach((pct, i) => {
-      baseAmounts[i + 1] = ((parseFloat(pct) || 0) / splitSum) * prizePool
-    })
-
-    // Find ties in rankedEntries and split their combined prize equally
-    const rankGroups = {}
-    rankedEntries.forEach(e => {
-      const r = parseInt(e.rank)
-      if (!rankGroups[r]) rankGroups[r] = []
-      rankGroups[r].push(r)
-    })
-
-    const map = {}
-    Object.entries(rankGroups).forEach(([rank, group]) => {
-      const r = parseInt(rank)
-      const tieCount = group.length
-      if (tieCount === 1) {
-        if (baseAmounts[r]) map[r] = Math.round(baseAmounts[r])
-      } else {
-        // Sum all prizes for the tied positions and split equally
-        let combined = 0
-        for (let i = 0; i < tieCount; i++) {
-          combined += baseAmounts[r + i] || 0
-        }
-        const split = Math.round(combined / tieCount)
-        for (let i = 0; i < tieCount; i++) {
-          map[r] = split
-        }
-      }
-    })
-    return map
-  }, [settings, entries.length, rankedEntries])
-
   // Compute full ranked leaderboard
   const rankedEntries = useMemo(() => {
     const computed = entries.map(entry => {
@@ -277,6 +232,44 @@ export default function Leaderboard() {
       return { ...e, rank }
     })
   }, [entries, groups, scoreMap, countingCount])
+
+  // Payout amounts per rank — handles ties by splitting equally
+  const payoutByRank = useMemo(() => {
+    const splits = settings.payoutSplits
+    const entryFee = parseFloat(settings.entryFee) || 0
+    const totalEntries = entries.length
+    const prizePool = entryFee * totalEntries
+    if (!splits || splits.length === 0 || prizePool === 0) return {}
+    const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
+    if (splitSum === 0) return {}
+
+    // Base amounts per position
+    const baseAmounts = {}
+    splits.forEach((pct, i) => {
+      baseAmounts[i + 1] = ((parseFloat(pct) || 0) / splitSum) * prizePool
+    })
+
+    // Find ties and split combined prize equally
+    const rankGroups = {}
+    rankedEntries.forEach(e => {
+      const r = parseInt(e.rank)
+      if (!rankGroups[r]) rankGroups[r] = 0
+      rankGroups[r]++
+    })
+
+    const map = {}
+    Object.entries(rankGroups).forEach(([rank, tieCount]) => {
+      const r = parseInt(rank)
+      if (tieCount === 1) {
+        if (baseAmounts[r]) map[r] = Math.round(baseAmounts[r])
+      } else {
+        let combined = 0
+        for (let i = 0; i < tieCount; i++) combined += baseAmounts[r + i] || 0
+        map[r] = Math.round(combined / tieCount)
+      }
+    })
+    return map
+  }, [settings, entries.length, rankedEntries])
 
   const toggleFavorite = async (entryId) => {
     if (!user) return
