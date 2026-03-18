@@ -334,10 +334,10 @@ function GroupsTab() {
                     const entering = editingGroupGolfers !== group.id
                     setEditingGroupGolfers(entering ? group.id : null)
                     if (entering) setExpandedGroup(group.id)
-                    else setExpandedGroup(null)
+                    else { setExpandedGroup(null); setShowGroupSearch(null) }
                   }}
-                  className={`text-xs font-semibold px-2 py-1 rounded-lg transition-colors flex-shrink-0 ${editingGroupGolfers === group.id ? 'bg-masters-green text-white' : 'bg-gray-100 text-gray-500 hover:bg-masters-green/10 hover:text-masters-green'}`}>
-                  Edit
+                  className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors flex-shrink-0 ${editingGroupGolfers === group.id ? 'bg-masters-green text-white' : 'bg-gray-100 text-gray-500 hover:bg-masters-green/10 hover:text-masters-green'}`}>
+                  {editingGroupGolfers === group.id ? 'Done' : 'Edit'}
                 </button>
                 <button onClick={() => setExpandedGroup(isExpanded ? null : group.id)}
                   className="p-1 rounded-lg hover:bg-masters-green/10 text-masters-green transition-colors flex-shrink-0">
@@ -865,9 +865,7 @@ function RostersTab({ entries }) {
                   {saving === entry.id ? '...' : 'Save'}
                 </button>
               )}
-              <span className="text-xs bg-masters-green/10 text-masters-green font-semibold px-2 py-0.5 rounded-full flex-shrink-0">
-                T{entry.entryNumber}
-              </span>
+
             </div>
             {hasName
               ? <p className="text-xs text-gray-400">{entry.firstName} {entry.lastName}</p>
