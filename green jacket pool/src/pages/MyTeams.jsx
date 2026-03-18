@@ -54,19 +54,28 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
             return (
               <button key={golfer.id} disabled={isLocked} onClick={() => handleSelect(golfer.id)}
                 className={`flex flex-col items-center gap-1 flex-shrink-0 transition-all ${isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
-                <div className="relative">
+                <div className="relative p-1">
                   {golfer.headshot
                     ? <img src={golfer.headshot} alt={golfer.name}
-                        className={`w-12 h-12 rounded-full object-cover border-3 shadow-sm transition-all ${isSelected ? 'border-masters-green ring-2 ring-masters-green ring-offset-1' : 'border-white'}`}
-                        style={{borderWidth: isSelected ? '3px' : '2px', borderColor: isSelected ? '#1a5c38' : '#e5e7eb'}}
+                        className="w-12 h-12 rounded-full object-cover shadow-sm transition-all"
+                        style={{
+                          border: isSelected ? '3px solid #1a5c38' : '2px solid #e5e7eb',
+                          outline: isSelected ? '2px solid #1a5c38' : 'none',
+                          outlineOffset: '2px'
+                        }}
                         onError={e => { e.target.style.display = 'none' }} />
-                    : <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-sm transition-all ${isSelected ? 'ring-2 ring-masters-green ring-offset-1' : ''}`}
-                        style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c','#52b788'][(golfer.name?.charCodeAt(0)||0)%5]}}>
+                    : <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-sm transition-all"
+                        style={{
+                          backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c','#52b788'][(golfer.name?.charCodeAt(0)||0)%5],
+                          border: isSelected ? '3px solid #1a5c38' : '2px solid #e5e7eb',
+                          outline: isSelected ? '2px solid #1a5c38' : 'none',
+                          outlineOffset: '2px'
+                        }}>
                         {golfer.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
                       </div>
                   }
                   {isSelected && (
-                    <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 bg-masters-green rounded-full flex items-center justify-center shadow">
+                    <div className="absolute bottom-0 right-0 w-5 h-5 bg-masters-green rounded-full flex items-center justify-center shadow">
                       <Check size={11} className="text-white" strokeWidth={3} />
                     </div>
                   )}
