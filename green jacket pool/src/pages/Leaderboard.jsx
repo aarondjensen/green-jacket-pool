@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { db, doc, collection, onSnapshot, setDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
-import { Search, Star, X, Clock, Trophy, Users } from 'lucide-react'
+import { Search, Star, X, Clock, Users } from 'lucide-react'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const fmtScore = (score) => {
@@ -363,11 +363,9 @@ export default function Leaderboard() {
                       {rankNum <= 3 ? ['🏆','🥈','🥉'][rankNum - 1] : entry.rank}
                     </span>
                     {inPrize && payoutByRank[rankNum] ? (
-                      <span className="text-xs font-bold text-masters-gold leading-none" style={{fontSize:'9px'}}>
+                      <span className="text-xs font-bold text-masters-green leading-none" style={{fontSize:'9px'}}>
                         ${payoutByRank[rankNum].toLocaleString()}
                       </span>
-                    ) : inPrize ? (
-                      <Trophy size={9} className="text-masters-gold" />
                     ) : null}
                   </div>
 
