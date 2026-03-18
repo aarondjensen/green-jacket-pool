@@ -322,11 +322,13 @@ function GroupsTab() {
                   className="flex-1 text-xs font-bold text-masters-dark bg-transparent focus:outline-none focus:bg-white focus:px-1.5 focus:rounded-lg transition-all min-w-0"
                   placeholder="Group name..."
                 />
-                <select value={group.picksPerGroup || 1}
-                  onChange={e => saveGroupField(group.id, 'picksPerGroup', parseInt(e.target.value))}
-                  className="text-xs font-bold text-masters-green bg-masters-green/10 rounded-lg px-1.5 py-1 focus:outline-none cursor-pointer flex-shrink-0">
-                  {[1,2,3].map(n => <option key={n} value={n}>P{n}</option>)}
-                </select>
+                {editingGroupGolfers === group.id && (
+                  <select value={group.picksPerGroup || 1}
+                    onChange={e => saveGroupField(group.id, 'picksPerGroup', parseInt(e.target.value))}
+                    className="text-xs font-bold text-masters-green bg-masters-green/10 rounded-lg px-1.5 py-1 focus:outline-none cursor-pointer flex-shrink-0">
+                    {[1,2,3].map(n => <option key={n} value={n}>P{n}</option>)}
+                  </select>
+                )}
                 <button onClick={() => setEditingGroupGolfers(editingGroupGolfers === group.id ? null : group.id)}
                   className={`text-xs font-semibold px-2 py-1 rounded-lg transition-colors flex-shrink-0 ${editingGroupGolfers === group.id ? 'bg-masters-green text-white' : 'bg-gray-100 text-gray-500 hover:bg-masters-green/10 hover:text-masters-green'}`}>
                   Edit
@@ -423,9 +425,7 @@ function GroupsTab() {
                         )}
                       </div>
                     </div>
-                  ) : (
-                    <p className="text-xs text-gray-400 text-center py-2">Load a field above to add golfers</p>
-                  )}
+                  ) : null}
                 </div>
               )}
             </div>
@@ -1143,11 +1143,13 @@ export default function AdminPanel() {
         </div>
       </div>
 
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-5 overflow-x-auto scrollbar-hide">
+      <div className="flex gap-1 bg-masters-dark/40 rounded-xl p-1 mb-5 overflow-x-auto scrollbar-hide border border-white/10">
         {tabs.map(tab => (
           <button key={tab} onClick={() => setActiveTab(tab)}
-            className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap px-1
-              ${activeTab === tab ? 'bg-white text-masters-green shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap px-1
+              ${activeTab === tab
+                ? 'bg-masters-green text-white shadow-md'
+                : 'text-white/40 hover:text-white/70'}`}>
             {tab}
           </button>
         ))}
