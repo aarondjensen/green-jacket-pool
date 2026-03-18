@@ -703,8 +703,14 @@ function PaymentsTab({ profiles, entries }) {
     })
   }
 
-  const setPaymentType = async (profileId, paymentType) => {
-    await setDoc(doc(db, 'profiles', profileId), { paymentType }, { merge: true })
+  const setPaymentMethod = async (profileId, method) => {
+    // Selecting a method marks as paid; selecting blank marks as unpaid
+    const hasPaid = method !== ''
+    await setDoc(doc(db, 'profiles', profileId), {
+      paymentType: method,
+      hasPaid,
+      paidAt: hasPaid ? (new Date().toISOString()) : null
+    }, { merge: true })
   }
 
   return (
@@ -732,52 +738,39 @@ function PaymentsTab({ profiles, entries }) {
         {filtered.map(p => {
           const teamCount = entries.filter(e => e.userId === p.id).length
           return (
-          <div key={p.id} className={`flex items-center gap-3 p-3 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-white border-gray-100'}`}>
-            {/* Past winner jacket icon */}
-            <button onClick={() => togglePastWinner(p.id, !p.isPastWinner)}
-              title={p.isPastWinner ? 'Remove past winner' : 'Mark as past winner'}
-              className="flex-shrink-0 transition-all">
+          <div key={p.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-white border-gray-100'}`}>
+            {/* Past winner jacket */}
+            <button onClick={() => togglePastWinner(p.id, !p.isPastWinner)} className="flex-shrink-0">
               <img src="/favicon-96x96.png" alt="past winner"
-                className={`w-7 h-7 transition-all ${p.isPastWinner ? 'opacity-100' : 'opacity-15 grayscale hover:opacity-50 hover:grayscale-0'}`} />
+                className={`w-6 h-6 transition-all ${p.isPastWinner ? 'opacity-100' : 'opacity-15 grayscale hover:opacity-50 hover:grayscale-0'}`} />
             </button>
-            {/* Initials avatar */}
-            <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${p.hasPaid ? 'bg-masters-green text-white' : 'bg-gray-100 text-gray-500'}`}>
-              {p.firstName?.[0]}{p.lastName?.[0]}
-            </div>
-            {/* Name + info */}
+            {/* Name */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <p className="font-semibold text-sm text-gray-800">{p.firstName} {p.lastName}</p>
+                <p className="font-semibold text-sm text-gray-800 truncate">{p.firstName} {p.lastName}</p>
                 {teamCount > 0 && (
-                  <span className="text-xs bg-masters-green/10 text-masters-green font-medium px-1.5 py-0.5 rounded-full">
-                    {teamCount} {teamCount === 1 ? 'team' : 'teams'}
+                  <span className="text-xs bg-masters-green/10 text-masters-green font-medium px-1.5 py-0.5 rounded-full flex-shrink-0">
+                    {teamCount}t
                   </span>
                 )}
               </div>
-              <p className="text-xs text-gray-400 truncate">{p.email}</p>
-            </div>
-            {/* Payment controls */}
-            <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-              <button onClick={() => togglePaid(p.id, !p.hasPaid)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors
-                  ${p.hasPaid
-                    ? 'bg-masters-green text-white hover:bg-red-100 hover:text-red-600'
-                    : 'bg-gray-100 text-gray-500 hover:bg-masters-green/10 hover:text-masters-green'}`}>
-                {p.hasPaid ? <><CheckCircle size={12} /> Paid</> : <><XCircle size={12} /> Mark Paid</>}
-              </button>
-              {p.hasPaid && (
-                <div className="flex flex-col items-end gap-1">
-                  {p.paidAt && <p className="text-xs text-gray-400">{new Date(p.paidAt).toLocaleDateString()}</p>}
-                  <select
-                    value={p.paymentType || ''}
-                    onChange={e => setPaymentType(p.id, e.target.value)}
-                    className="text-xs border border-gray-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-masters-green text-gray-600 bg-white">
-                    <option value="">Method...</option>
-                    {PAYMENT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </div>
+              {p.hasPaid && p.paidAt && (
+                <p className="text-xs text-gray-400">{new Date(p.paidAt).toLocaleDateString()}</p>
               )}
             </div>
+            {/* Combined payment method selector — selecting implies paid */}
+            <select
+              value={p.paymentType || ''}
+              onChange={e => setPaymentMethod(p.id, e.target.value)}
+              className={`text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-masters-green flex-shrink-0 font-semibold border transition-colors
+                ${p.hasPaid
+                  ? 'bg-masters-green text-white border-masters-green'
+                  : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
+              <option value="">{p.hasPaid ? '✓ Paid' : 'Unpaid'}</option>
+              {PAYMENT_TYPES.map(t => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
           </div>
           )
         })}
