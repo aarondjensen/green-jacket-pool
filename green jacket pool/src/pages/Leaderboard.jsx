@@ -360,10 +360,13 @@ export default function Leaderboard() {
                 >
                   <div className="col-span-1 flex flex-col items-center justify-center gap-0.5">
                     <span className={`text-sm font-bold leading-none ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
-                      {rankNum <= 3 ? ['🏆','🥈','🥉'][rankNum - 1] : entry.rank}
+                      {(() => {
+                        const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
+                        return tieCount > 1 ? `T${rankNum}` : `${rankNum}`
+                      })()}
                     </span>
                     {inPrize && payoutByRank[rankNum] ? (
-                      <span className="text-xs font-bold text-masters-green leading-none" style={{fontSize:'9px'}}>
+                      <span className="font-bold text-masters-green leading-none" style={{fontSize:'9px'}}>
                         ${payoutByRank[rankNum].toLocaleString()}
                       </span>
                     ) : null}
