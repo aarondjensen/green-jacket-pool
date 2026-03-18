@@ -678,11 +678,16 @@ function ScoresTab() {
 }
 
 // ─── PAYMENTS TAB ─────────────────────────────────────────────────────────────
+const PAYMENT_TYPES = ['Venmo', 'PayPal', 'Cash', 'Other']
+
 function PaymentsTab({ profiles, entries }) {
   const [search, setSearch] = useState('')
+  const [unpaidFilter, setUnpaidFilter] = useState(false)
   const paid = profiles.filter(p => p.hasPaid).length
+  const unpaidCount = profiles.length - paid
 
   const filtered = profiles.filter(p => {
+    if (unpaidFilter && p.hasPaid) return false
     const q = search.toLowerCase()
     return !q || p.firstName?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q) || p.email?.toLowerCase().includes(q)
   })
@@ -698,6 +703,10 @@ function PaymentsTab({ profiles, entries }) {
     })
   }
 
+  const setPaymentType = async (profileId, paymentType) => {
+    await setDoc(doc(db, 'profiles', profileId), { paymentType }, { merge: true })
+  }
+
   return (
     <div>
       <div className="grid grid-cols-2 gap-3 mb-4">
@@ -705,10 +714,14 @@ function PaymentsTab({ profiles, entries }) {
           <p className="text-2xl font-bold text-green-600">{paid}</p>
           <p className="text-xs text-green-600 font-medium">Paid</p>
         </div>
-        <div className="bg-orange-50 rounded-2xl p-3 text-center border border-orange-100">
-          <p className="text-2xl font-bold text-orange-500">{profiles.length - paid}</p>
-          <p className="text-xs text-orange-500 font-medium">Unpaid</p>
-        </div>
+        <button
+          onClick={() => setUnpaidFilter(f => !f)}
+          className={`rounded-2xl p-3 text-center border transition-all ${unpaidFilter ? 'bg-orange-500 border-orange-500 shadow-md' : 'bg-orange-50 border-orange-100 hover:bg-orange-100'}`}>
+          <p className={`text-2xl font-bold ${unpaidFilter ? 'text-white' : 'text-orange-500'}`}>{unpaidCount}</p>
+          <p className={`text-xs font-medium ${unpaidFilter ? 'text-white' : 'text-orange-500'}`}>
+            {unpaidFilter ? '✕ Unpaid (filtered)' : 'Unpaid'}
+          </p>
+        </button>
       </div>
       <div className="relative mb-4">
         <Search size={14} className="absolute left-3 top-3 text-gray-400" />
@@ -720,18 +733,20 @@ function PaymentsTab({ profiles, entries }) {
           const teamCount = entries.filter(e => e.userId === p.id).length
           return (
           <div key={p.id} className={`flex items-center gap-3 p-3 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-white border-gray-100'}`}>
-            {/* Past winner jacket icon — dimmed by default, full color when active */}
+            {/* Past winner jacket icon */}
             <button onClick={() => togglePastWinner(p.id, !p.isPastWinner)}
               title={p.isPastWinner ? 'Remove past winner' : 'Mark as past winner'}
               className="flex-shrink-0 transition-all">
               <img src="/favicon-96x96.png" alt="past winner"
                 className={`w-7 h-7 transition-all ${p.isPastWinner ? 'opacity-100' : 'opacity-15 grayscale hover:opacity-50 hover:grayscale-0'}`} />
             </button>
+            {/* Initials avatar */}
             <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${p.hasPaid ? 'bg-masters-green text-white' : 'bg-gray-100 text-gray-500'}`}>
               {p.firstName?.[0]}{p.lastName?.[0]}
             </div>
+            {/* Name + info */}
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <p className="font-semibold text-sm text-gray-800">{p.firstName} {p.lastName}</p>
                 {teamCount > 0 && (
                   <span className="text-xs bg-masters-green/10 text-masters-green font-medium px-1.5 py-0.5 rounded-full">
@@ -740,19 +755,37 @@ function PaymentsTab({ profiles, entries }) {
                 )}
               </div>
               <p className="text-xs text-gray-400 truncate">{p.email}</p>
-              {p.paidAt && <p className="text-xs text-masters-green font-medium">Paid {new Date(p.paidAt).toLocaleDateString()}</p>}
             </div>
-            <button onClick={() => togglePaid(p.id, !p.hasPaid)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex-shrink-0
-                ${p.hasPaid
-                  ? 'bg-masters-green text-white hover:bg-red-100 hover:text-red-600'
-                  : 'bg-gray-100 text-gray-500 hover:bg-masters-green/10 hover:text-masters-green'}`}>
-              {p.hasPaid ? <><CheckCircle size={12} /> Paid</> : <><XCircle size={12} /> Mark Paid</>}
-            </button>
+            {/* Payment controls */}
+            <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+              <button onClick={() => togglePaid(p.id, !p.hasPaid)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors
+                  ${p.hasPaid
+                    ? 'bg-masters-green text-white hover:bg-red-100 hover:text-red-600'
+                    : 'bg-gray-100 text-gray-500 hover:bg-masters-green/10 hover:text-masters-green'}`}>
+                {p.hasPaid ? <><CheckCircle size={12} /> Paid</> : <><XCircle size={12} /> Mark Paid</>}
+              </button>
+              {p.hasPaid && (
+                <div className="flex flex-col items-end gap-1">
+                  {p.paidAt && <p className="text-xs text-gray-400">{new Date(p.paidAt).toLocaleDateString()}</p>}
+                  <select
+                    value={p.paymentType || ''}
+                    onChange={e => setPaymentType(p.id, e.target.value)}
+                    className="text-xs border border-gray-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-masters-green text-gray-600 bg-white">
+                    <option value="">Method...</option>
+                    {PAYMENT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+              )}
+            </div>
           </div>
           )
         })}
-        {filtered.length === 0 && <p className="text-center text-gray-400 py-8 text-sm">No entrants yet</p>}
+        {filtered.length === 0 && (
+          <p className="text-center text-gray-400 py-8 text-sm">
+            {unpaidFilter ? 'Everyone has paid! 🎉' : 'No entrants yet'}
+          </p>
+        )}
       </div>
     </div>
   )
