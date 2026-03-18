@@ -715,19 +715,22 @@ function PaymentsTab({ profiles, entries }) {
 
   return (
     <div>
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <div className="bg-green-50 rounded-2xl p-3 text-center border border-green-100">
-          <p className="text-2xl font-bold text-green-600">{paid}</p>
-          <p className="text-xs text-green-600 font-medium">Paid</p>
+      {/* Compact payment summary bar */}
+      <div className="bg-white rounded-xl border border-masters-light p-3 mb-4">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-bold text-masters-dark">{paid}/{profiles.length} paid</span>
+            <span className="text-xs text-gray-400">{profiles.length > 0 ? Math.round((paid/profiles.length)*100) : 0}%</span>
+          </div>
+          <button onClick={() => setUnpaidFilter(f => !f)}
+            className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors ${unpaidFilter ? 'bg-orange-500 text-white' : 'bg-orange-50 text-orange-500 hover:bg-orange-100'}`}>
+            {unpaidFilter ? '✕ Unpaid' : `${unpaidCount} unpaid`}
+          </button>
         </div>
-        <button
-          onClick={() => setUnpaidFilter(f => !f)}
-          className={`rounded-2xl p-3 text-center border transition-all ${unpaidFilter ? 'bg-orange-500 border-orange-500 shadow-md' : 'bg-orange-50 border-orange-100 hover:bg-orange-100'}`}>
-          <p className={`text-2xl font-bold ${unpaidFilter ? 'text-white' : 'text-orange-500'}`}>{unpaidCount}</p>
-          <p className={`text-xs font-medium ${unpaidFilter ? 'text-white' : 'text-orange-500'}`}>
-            {unpaidFilter ? '✕ Unpaid (filtered)' : 'Unpaid'}
-          </p>
-        </button>
+        <div className="w-full bg-gray-100 rounded-full h-2">
+          <div className="bg-masters-green h-2 rounded-full transition-all"
+            style={{width: `${profiles.length > 0 ? (paid/profiles.length)*100 : 0}%`}} />
+        </div>
       </div>
       <div className="relative mb-4">
         <Search size={14} className="absolute left-3 top-3 text-gray-400" />
