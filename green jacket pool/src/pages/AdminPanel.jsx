@@ -805,6 +805,8 @@ function PaymentsTab({ profiles, entries }) {
 // ─── ROSTERS TAB ──────────────────────────────────────────────────────────────
 function RostersTab({ entries }) {
   const [search, setSearch] = useState('')
+  const [editingName, setEditingName] = useState({}) // entryId -> draft name
+  const [saving, setSaving] = useState(null)
 
   const filtered = entries.filter(e => {
     const q = search.toLowerCase()
@@ -813,13 +815,16 @@ function RostersTab({ entries }) {
       e.lastName?.toLowerCase().includes(q)
   })
 
+  const saveEntryName = async (entryId, newName) => {
+    if (!newName?.trim()) return
+    setSaving(entryId)
+    await setDoc(doc(db, 'entries', entryId), { entryName: newName.trim() }, { merge: true })
+    setSaving(null)
+    setEditingName(prev => { const n = {...prev}; delete n[entryId]; return n })
+  }
+
   return (
     <div>
-      <div className="bg-masters-cream rounded-2xl p-4 border border-masters-light mb-4">
-        <p className="text-xs text-gray-500">
-          Rosters are built by entrants when they sign up. Once the tournament starts, lock rosters in Settings to prevent changes.
-        </p>
-      </div>
       <div className="relative mb-4">
         <Search size={14} className="absolute left-3 top-3 text-gray-400" />
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search entries..."
@@ -828,12 +833,30 @@ function RostersTab({ entries }) {
       <div className="space-y-2">
         {filtered.map(entry => {
           const hasName = entry.firstName || entry.lastName
+          const isDrafting = editingName[entry.id] !== undefined
+          const draftVal = editingName[entry.id] ?? entry.entryName ?? ''
           return (
           <div key={entry.id} className={`bg-white rounded-xl border p-3 ${!hasName ? 'border-orange-200 bg-orange-50' : 'border-masters-light'}`}>
-            <div className="flex items-center justify-between mb-1">
-              <p className="font-medium text-sm text-gray-800">{entry.entryName || <span className="text-gray-400 italic">No team name</span>}</p>
-              <span className="text-xs bg-masters-green/10 text-masters-green font-semibold px-2 py-0.5 rounded-full">
-                Team {entry.entryNumber}
+            <div className="flex items-center gap-2 mb-1">
+              {/* Editable entry name */}
+              <input
+                value={isDrafting ? draftVal : (entry.entryName || '')}
+                onChange={e => setEditingName(prev => ({ ...prev, [entry.id]: e.target.value }))}
+                onFocus={() => { if (!isDrafting) setEditingName(prev => ({ ...prev, [entry.id]: entry.entryName || '' })) }}
+                onBlur={() => { if (isDrafting) saveEntryName(entry.id, draftVal) }}
+                onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }}
+                placeholder="Team name..."
+                className="flex-1 text-sm font-semibold text-gray-800 bg-transparent focus:outline-none focus:border-b focus:border-masters-green min-w-0 truncate"
+              />
+              {isDrafting && (
+                <button onClick={() => saveEntryName(entry.id, draftVal)}
+                  disabled={saving === entry.id}
+                  className="text-xs bg-masters-green text-white px-2 py-0.5 rounded-lg font-semibold flex-shrink-0">
+                  {saving === entry.id ? '...' : 'Save'}
+                </button>
+              )}
+              <span className="text-xs bg-masters-green/10 text-masters-green font-semibold px-2 py-0.5 rounded-full flex-shrink-0">
+                T{entry.entryNumber}
               </span>
             </div>
             {hasName

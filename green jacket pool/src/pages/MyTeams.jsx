@@ -46,14 +46,14 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
       </div>
       {/* Horizontal golfer scroll */}
       <div className="px-3 py-3">
-        <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-hide">
+        <div className="flex justify-between pb-1">
           {(group.golfers || []).map(golfer => {
             const gs = golferScores[golfer.id] || {}
             const isSelected = selectedArr.includes(golfer.id)
             const lastName = golfer.name.split(' ').slice(-1)[0]
             return (
               <button key={golfer.id} disabled={isLocked} onClick={() => handleSelect(golfer.id)}
-                className={`flex flex-col items-center gap-1 flex-shrink-0 transition-all ${isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
+                className={`flex flex-col items-center gap-1 flex-1 transition-all ${isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
                 <div className="relative p-1">
                   {golfer.headshot
                     ? <img src={golfer.headshot} alt={golfer.name}
@@ -228,9 +228,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
         </div>
         {/* Selected players row */}
         <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5 min-h-12">
-          {selectedGolfers.length === 0 && (
-            <p className="text-xs text-white/30 self-center">Your picks will appear here as you select</p>
-          )}
+
           {selectedGolfers.map(golfer => (
             <div key={golfer.id} className="flex flex-col items-center gap-0.5 flex-shrink-0">
               {golfer.headshot
@@ -389,6 +387,7 @@ export default function MyTeams() {
   }
 
   const handleDelete = async (entryId) => {
+    if (isLocked) return
     if (!confirm('Delete this team?')) return
     await deleteDoc(doc(db, 'entries', entryId))
   }
