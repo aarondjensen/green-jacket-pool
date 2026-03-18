@@ -205,8 +205,8 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
 
       {/* Sticky team header */}
       <div className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
+        {/* Row 1: team name | save button | counter */}
         <div className="flex items-center gap-2 mb-2">
-          {/* Inline editable team name */}
           <input
             value={name}
             onChange={e => setName(e.target.value)}
@@ -216,17 +216,18 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
             placeholder="Team name..."
             maxLength={40}
           />
-          {/* Done button — gold, wide */}
-          <button onClick={onCancel}
-            className="flex-shrink-0 bg-masters-gold hover:bg-masters-gold/80 text-masters-dark font-bold text-xs px-5 py-1.5 rounded-lg transition-colors">
-            Done
-          </button>
-          {/* Pick counter */}
+          {!isLocked && (
+            <button onClick={handleSave} disabled={!complete || saving}
+              className={`flex-1 py-1.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-1.5
+                ${complete ? 'bg-masters-gold text-masters-dark hover:bg-masters-gold/80' : 'bg-white/10 text-white/30 cursor-not-allowed'}`}>
+              {saving ? 'Saving…' : complete ? <><Save size={13} /> Save Team</> : 'Save Team'}
+            </button>
+          )}
           <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${complete ? 'bg-masters-green/20 text-masters-gold' : 'bg-orange-500/20 text-orange-300'}`}>
             {totalPicked}/{totalRequired}
           </span>
         </div>
-        {/* Selected players row */}
+        {/* Row 2: selected players */}
         <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5 min-h-12">
 
           {selectedGolfers.map(golfer => (
