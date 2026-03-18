@@ -216,14 +216,15 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
             placeholder="Team name..."
             maxLength={40}
           />
+          {/* Done button — gold, wide */}
+          <button onClick={onCancel}
+            className="flex-shrink-0 bg-masters-gold hover:bg-masters-gold/80 text-masters-dark font-bold text-xs px-5 py-1.5 rounded-lg transition-colors">
+            Done
+          </button>
+          {/* Pick counter */}
           <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${complete ? 'bg-masters-green/20 text-masters-gold' : 'bg-orange-500/20 text-orange-300'}`}>
             {totalPicked}/{totalRequired}
           </span>
-          {/* Done / close button */}
-          <button onClick={onCancel}
-            className="flex-shrink-0 bg-white/10 hover:bg-white/20 text-white/70 hover:text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1">
-            <X size={12} /> Done
-          </button>
         </div>
         {/* Selected players row */}
         <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5 min-h-12">
