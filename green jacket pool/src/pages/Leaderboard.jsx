@@ -341,12 +341,12 @@ export default function Leaderboard() {
             const isFav = favorites.has(entry.id)
             const rankNum = parseInt(entry.rank)
             const inPrize = rankNum <= prizeCount
-            const isLastFav = idx === favEntries.length - 1 && favEntries.length > 0 && otherEntries.length > 0
+            const isFirstNonFav = idx === favEntries.length && favEntries.length > 0
             const isEven = idx % 2 === 0
 
             return (
               <div key={entry.id}>
-                {isLastFav && (
+                {isFirstNonFav && (
                   <div className="flex items-center gap-2 px-3 py-1.5 bg-masters-dark/10 border-y border-masters-board-border">
                     <div className="flex-1 h-px bg-masters-board-border" />
                     <span className="text-xs font-bold text-masters-dark/40 tracking-widest">All Teams</span>
