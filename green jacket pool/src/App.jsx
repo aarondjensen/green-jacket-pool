@@ -24,8 +24,8 @@ function Layout({ children }) {
   const navigate = useNavigate()
 
   const navItems = [
-    { to: '/my-teams', label: 'My Teams', icon: Users },
-    { to: '/', label: 'Leaderboard', icon: Trophy },
+    { to: '/', label: 'My Teams', icon: Users },
+    { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
     { to: '/stats', label: 'Stats', icon: BarChart2 },
   ]
 
@@ -101,7 +101,8 @@ function AppRoutes() {
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route path="/register" element={user ? <Navigate to="/" replace /> : <RegisterPage />} />
       <Route path="/verify" element={<VerifyPage />} />
-      <Route path="/" element={<ProtectedRoute><Layout><Leaderboard /></Layout></ProtectedRoute>} />
+      <Route path="/" element={<ProtectedRoute><Layout><MyTeams /></Layout></ProtectedRoute>} />
+      <Route path="/leaderboard" element={<ProtectedRoute><Layout><Leaderboard /></Layout></ProtectedRoute>} />
       <Route path="/my-teams" element={<ProtectedRoute><Layout><MyTeams /></Layout></ProtectedRoute>} />
       <Route path="/stats" element={<ProtectedRoute><Layout><Stats /></Layout></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute><Layout><AdminPanel /></Layout></ProtectedRoute>} />

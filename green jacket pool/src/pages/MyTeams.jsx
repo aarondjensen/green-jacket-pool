@@ -44,7 +44,7 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
           {selectedArr.length}/{picksAllowed}
         </span>
       </div>
-      {/* Horizontal golfer scroll */}
+      {/* 3-column golfer grid */}
       <div className="px-3 py-3">
         <div className="grid grid-cols-3 gap-y-3 gap-x-2 pb-1">
           {(group.golfers || []).map(golfer => {
@@ -394,17 +394,6 @@ export default function MyTeams() {
 
   if (loading) return <div className="flex items-center justify-center h-64"><div className="w-10 h-10 border-4 border-masters-green border-t-transparent rounded-full animate-spin" /></div>
 
-  if (editing !== null) {
-    const entry = entries.find(e => e.entryNumber === editing)
-    return (
-      <div className="max-w-2xl mx-auto">
-        <EntryEditor entry={entry} entryNumber={editing} userId={user.uid} groups={groups}
-          onSaved={() => setEditing(null)} onCancel={() => setEditing(null)}
-          golferScores={golferScores} isLocked={isLocked} countingCount={countingCount} profile={profile} />
-      </div>
-    )
-  }
-
   const [refreshing, setRefreshing] = useState(false)
   const [touchStart, setTouchStart] = useState(null)
 
@@ -418,6 +407,17 @@ export default function MyTeams() {
       setRefreshing(false)
     }
     setTouchStart(null)
+  }
+
+  if (editing !== null) {
+    const entry = entries.find(e => e.entryNumber === editing)
+    return (
+      <div className="max-w-2xl mx-auto">
+        <EntryEditor entry={entry} entryNumber={editing} userId={user.uid} groups={groups}
+          onSaved={() => setEditing(null)} onCancel={() => setEditing(null)}
+          golferScores={golferScores} isLocked={isLocked} countingCount={countingCount} profile={profile} />
+      </div>
+    )
   }
 
   return (
