@@ -186,33 +186,67 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
     setSaving(false)
   }
 
+  // Build flat list of all selected golfers in order
+  const selectedGolfers = groups.flatMap(g => {
+    const sel = picks[g.id]
+    const ids = Array.isArray(sel) ? sel : sel ? [sel] : []
+    return ids.map(id => g.golfers?.find(gl => gl.id === id)).filter(Boolean)
+  })
+
   return (
     <div className="relative">
       {/* Toast notification */}
       {toast && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-masters-dark/90 backdrop-blur text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 pointer-events-none">
-          <span className="w-2 h-2 rounded-full bg-masters-gold flex-shrink-0" />
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-masters-gold text-masters-dark text-sm font-bold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 pointer-events-none">
+          <span className="w-2 h-2 rounded-full bg-masters-dark/40 flex-shrink-0" />
           {toast} · Auto-saved
         </div>
       )}
-      <div className="mb-4">
-        <label className="block text-xs font-semibold text-masters-dark tracking-wider mb-1.5">Team Name</label>
-        <input type="text" value={name} onChange={e => setName(e.target.value)} disabled={isLocked}
-          className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-gray-800 bg-gray-50"
-          placeholder="Give your team a name..." maxLength={40} />
+
+      {/* Sticky team header */}
+      <div className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
+        <div className="flex items-center justify-between mb-2">
+          <p className="font-display text-lg text-white font-bold truncate">{name || 'My Team'}</p>
+          <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ml-2 ${complete ? 'bg-masters-green/20 text-masters-gold' : 'bg-orange-500/20 text-orange-300'}`}>
+            {totalPicked}/{totalRequired}
+          </span>
+        </div>
+        {/* Selected players row */}
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5 min-h-12">
+          {selectedGolfers.length === 0 && (
+            <p className="text-xs text-white/30 self-center">Your picks will appear here as you select</p>
+          )}
+          {selectedGolfers.map(golfer => (
+            <div key={golfer.id} className="flex flex-col items-center gap-0.5 flex-shrink-0">
+              {golfer.headshot
+                ? <img src={golfer.headshot} alt={golfer.name}
+                    className="w-9 h-9 rounded-full object-cover border-2 border-masters-gold/60"
+                    onError={e => e.target.style.display='none'} />
+                : <div className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-masters-gold/60"
+                    style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(golfer.name?.charCodeAt(0)||0)%4]}}>
+                    {golfer.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
+                  </div>
+              }
+              <span className="text-white/70 text-xs leading-none">{golfer.name.split(' ').slice(-1)[0]}</span>
+            </div>
+          ))}
+          {/* Empty slots */}
+          {Array.from({ length: Math.max(0, totalRequired - selectedGolfers.length) }).map((_, i) => (
+            <div key={i} className="flex flex-col items-center gap-0.5 flex-shrink-0">
+              <div className="w-9 h-9 rounded-full border-2 border-dashed border-white/20" />
+              <span className="text-white/20 text-xs leading-none">·</span>
+            </div>
+          ))}
+        </div>
       </div>
+
       {isLocked && (
         <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-4">
           <Lock size={16} className="text-amber-500" />
           <p className="text-sm text-amber-700 font-medium">Tournament has started — roster locked</p>
         </div>
       )}
-      <div className={`flex items-center justify-between mb-3 px-4 py-3 rounded-xl ${complete ? 'bg-masters-green/10' : 'bg-orange-50 border border-orange-200'}`}>
-        <p className={`text-sm font-semibold ${complete ? 'text-masters-green' : 'text-orange-600'}`}>
-          {complete ? '✓ All picks complete' : 'Select one golfer from each group'}
-        </p>
-        <span className={`text-sm font-bold ${complete ? 'text-masters-green' : 'text-orange-500'}`}>{totalPicked}/{totalRequired}</span>
-      </div>
+
       {groups.length === 0 ? (
         <div className="text-center py-12 bg-white rounded-2xl border border-masters-light">
           <p className="text-gray-400 font-medium">Groups not set up yet</p>
@@ -352,7 +386,7 @@ export default function MyTeams() {
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-4">
           <button onClick={() => setEditing(null)} className="p-2 rounded-xl hover:bg-white/10 flex-shrink-0"><X size={20} className="text-white/70" /></button>
-          <h2 className="font-display text-lg text-white truncate">{entry ? 'Edit' : 'Create'} Team {editing}</h2>
+          <h2 className="font-display text-lg text-white truncate">{entry ? `Edit ${entry.entryName || 'Team ' + editing}` : 'Create Team'}</h2>
         </div>
         <EntryEditor entry={entry} entryNumber={editing} userId={user.uid} groups={groups}
           onSaved={() => setEditing(null)} onCancel={() => setEditing(null)}
