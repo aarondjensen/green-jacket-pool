@@ -315,7 +315,7 @@ export default function Leaderboard() {
             <div className="col-span-8 pl-2 flex items-center gap-1.5">
               <span>Team</span>
             </div>
-            <div className="col-span-3 flex items-center justify-end gap-1.5 pr-1">
+            <div className="col-span-3 flex items-center justify-center gap-1.5">
               <span>Total</span>
               <button onClick={() => setShowSearch(s => !s)} className="text-white/40 hover:text-white/80 transition-colors">
                 <Search size={12} />
@@ -393,7 +393,7 @@ export default function Leaderboard() {
                     </div>
                   </div>
 
-                  <div className="col-span-3 flex items-center justify-end pr-2">
+                  <div className="col-span-3 flex items-center justify-center">
                     <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
                       {fmtScore(entry.score)}
                     </span>
