@@ -31,6 +31,7 @@ function GroupsTab() {
   const [saved, setSaved] = useState(false)
   const [expandedGroup, setExpandedGroup] = useState(null)
   const [editingNames, setEditingNames] = useState({})
+  const [editingGroupGolfers, setEditingGroupGolfers] = useState(null)
 
   // ESPN field
   const [espnField, setEspnField] = useState([])
@@ -326,6 +327,10 @@ function GroupsTab() {
                   className="text-xs font-bold text-masters-green bg-masters-green/10 rounded-lg px-1.5 py-1 focus:outline-none cursor-pointer flex-shrink-0">
                   {[1,2,3].map(n => <option key={n} value={n}>P{n}</option>)}
                 </select>
+                <button onClick={() => setEditingGroupGolfers(editingGroupGolfers === group.id ? null : group.id)}
+                  className={`text-xs font-semibold px-2 py-1 rounded-lg transition-colors flex-shrink-0 ${editingGroupGolfers === group.id ? 'bg-masters-green text-white' : 'bg-gray-100 text-gray-500 hover:bg-masters-green/10 hover:text-masters-green'}`}>
+                  Edit
+                </button>
                 <button onClick={() => setExpandedGroup(isExpanded ? null : group.id)}
                   className="p-1 rounded-lg hover:bg-masters-green/10 text-masters-green transition-colors flex-shrink-0">
                   {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -347,22 +352,35 @@ function GroupsTab() {
                       <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
                         {(group.golfers || []).map((golfer) => {
                           const lastName = golfer.name.split(' ').slice(-1)[0]
+                          const isEditMode = editingGroupGolfers === group.id
                           return (
-                            <div key={golfer.id} className="flex flex-col items-center gap-1 flex-shrink-0 relative group/golfer">
+                            <div key={golfer.id} className="flex flex-col items-center gap-1 flex-shrink-0 relative">
                               {golfer.headshot
                                 ? <img src={golfer.headshot} alt={golfer.name}
-                                    className="w-10 h-10 rounded-full object-cover bg-gray-100 border-2 border-white shadow-sm"
+                                    className={`w-10 h-10 rounded-full object-cover bg-gray-100 border-2 shadow-sm ${isEditMode ? 'border-red-200 opacity-80' : 'border-white'}`}
                                     onError={e => { e.target.style.display='none' }} />
                                 : <InitialsAvatar name={golfer.name} size="sm" />
                               }
                               <span className="text-xs text-gray-600 text-center leading-tight max-w-12 truncate">{lastName}</span>
-                              <button onClick={() => removeGolfer(group.id, golfer.id)}
-                                className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-400 hover:bg-red-500 rounded-full text-white flex items-center justify-center shadow-sm">
-                                <X size={9} />
-                              </button>
+                              {isEditMode && (
+                                <button onClick={() => removeGolfer(group.id, golfer.id)}
+                                  className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-400 hover:bg-red-500 rounded-full text-white flex items-center justify-center shadow-sm">
+                                  <X size={9} />
+                                </button>
+                              )}
                             </div>
                           )
                         })}
+                        {/* Green + add button in edit mode */}
+                        {editingGroupGolfers === group.id && (
+                          <div className="flex flex-col items-center gap-1 flex-shrink-0">
+                            <button onClick={() => setExpandedGroup(group.id)}
+                              className="w-10 h-10 rounded-full bg-masters-green/10 border-2 border-dashed border-masters-green/40 flex items-center justify-center hover:bg-masters-green/20 transition-colors">
+                              <Plus size={16} className="text-masters-green" />
+                            </button>
+                            <span className="text-xs text-masters-green font-medium">Add</span>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
