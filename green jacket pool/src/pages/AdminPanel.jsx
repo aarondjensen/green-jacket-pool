@@ -721,6 +721,8 @@ function PaymentsTab({ profiles, entries }) {
           <div className="flex items-center gap-3">
             <span className="text-sm font-bold text-masters-dark">{paid}/{profiles.length} paid</span>
             <span className="text-xs text-gray-400">{profiles.length > 0 ? Math.round((paid/profiles.length)*100) : 0}%</span>
+            <span className="text-xs text-gray-300">·</span>
+            <span className="text-xs text-gray-400">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>
           </div>
           <button onClick={() => setUnpaidFilter(f => !f)}
             className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors ${unpaidFilter ? 'bg-orange-500 text-white' : 'bg-orange-50 text-orange-500 hover:bg-orange-100'}`}>
@@ -750,7 +752,10 @@ function PaymentsTab({ profiles, entries }) {
             {/* Name + inline date */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <p className="font-semibold text-sm text-gray-800 truncate">{p.firstName} {p.lastName}</p>
+                {(p.firstName || p.lastName)
+                  ? <p className="font-semibold text-sm text-gray-800 truncate">{p.firstName} {p.lastName}</p>
+                  : <p className="text-sm text-orange-400 font-medium truncate">⚠ {p.email || 'No name/email'}</p>
+                }
                 {teamCount > 0 && (
                   <span className="text-xs bg-masters-green/10 text-masters-green font-bold px-1.5 py-0.5 rounded-full flex-shrink-0">
                     {teamCount}
@@ -811,18 +816,31 @@ function RostersTab({ entries }) {
           className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
       </div>
       <div className="space-y-2">
-        {filtered.map(entry => (
-          <div key={entry.id} className="bg-white rounded-xl border border-masters-light p-3">
+        {filtered.map(entry => {
+          const hasName = entry.firstName || entry.lastName
+          return (
+          <div key={entry.id} className={`bg-white rounded-xl border p-3 ${!hasName ? 'border-orange-200 bg-orange-50' : 'border-masters-light'}`}>
             <div className="flex items-center justify-between mb-1">
-              <p className="font-medium text-sm text-gray-800">{entry.entryName}</p>
+              <p className="font-medium text-sm text-gray-800">{entry.entryName || <span className="text-gray-400 italic">No team name</span>}</p>
               <span className="text-xs bg-masters-green/10 text-masters-green font-semibold px-2 py-0.5 rounded-full">
                 Team {entry.entryNumber}
               </span>
             </div>
-            <p className="text-xs text-gray-400">{entry.firstName} {entry.lastName}</p>
-            <p className="text-xs text-gray-400 mt-1">{entry.golferIds?.length || 0} picks made</p>
+            {hasName
+              ? <p className="text-xs text-gray-400">{entry.firstName} {entry.lastName}</p>
+              : <p className="text-xs text-orange-400 font-medium">⚠ No name — profile incomplete</p>
+            }
+            <div className="flex items-center gap-3 mt-1">
+              <p className="text-xs text-gray-400">{entry.golferIds?.length || 0} picks</p>
+              {entry.userId && (
+                <p className="text-xs text-gray-300 font-mono truncate max-w-32" title={entry.userId}>
+                  uid: {entry.userId.slice(0, 8)}…
+                </p>
+              )}
+            </div>
           </div>
-        ))}
+          )
+        })}
         {filtered.length === 0 && <p className="text-center text-gray-400 py-8 text-sm">No entries yet</p>}
       </div>
     </div>
@@ -1106,12 +1124,13 @@ export default function AdminPanel() {
   return (
     <div className="max-w-2xl mx-auto">
       <div className="mb-5">
-        <h2 className="font-display text-2xl text-white">Admin Panel</h2>
-        <p className="text-white/50 text-sm mt-1">
-          {entries.length} entries • {profiles.filter(p => p.hasPaid).length}/{profiles.length} paid
-          {settings.isLocked && <span className="text-amber-500 ml-2">• Locked</span>}
-          {settings.isActive && <span className="text-green-500 ml-2">• Live</span>}
-        </p>
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-2xl text-white">Admin Panel</h2>
+          <div className="flex items-center gap-2">
+            {settings.isLocked && <span className="text-xs font-semibold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full">Locked</span>}
+            {settings.isActive && <span className="text-xs font-semibold text-green-400 bg-green-400/10 px-2 py-0.5 rounded-full">Live</span>}
+          </div>
+        </div>
       </div>
 
       <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-5 overflow-x-auto scrollbar-hide">
