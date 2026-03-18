@@ -286,7 +286,7 @@ function GroupsTab() {
         </div>
       )}
 
-      {/* Groups — 2 column grid */}
+      {/* Groups — 2 column grid, expanded groups span full width */}
       <div className="grid grid-cols-2 gap-3 mb-4">
         {groups.length === 0 && (
           <div className="col-span-2 text-center py-12 bg-white rounded-2xl border border-masters-light">
@@ -304,7 +304,7 @@ function GroupsTab() {
           )
 
           return (
-            <div key={group.id} className="bg-white rounded-2xl border border-masters-light shadow-sm overflow-hidden flex flex-col">
+            <div key={group.id} className={`bg-white rounded-2xl border border-masters-light shadow-sm overflow-hidden flex flex-col ${isExpanded ? 'col-span-2' : ''}`}>
               {/* Group header */}
               <div className="flex items-center gap-1.5 p-2.5 bg-masters-green/5 border-b border-masters-light">
                 <input

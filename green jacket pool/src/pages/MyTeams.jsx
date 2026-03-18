@@ -123,6 +123,30 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [toast, setToast] = useState('')
+
+  const showToast = (msg) => {
+    setToast(msg)
+    setTimeout(() => setToast(''), 2500)
+  }
+
+  const autoSave = async (newPicks, newName) => {
+    const currentName = newName !== undefined ? newName : name
+    const allPicks = groups.flatMap(g => {
+      const s = newPicks[g.id]
+      return Array.isArray(s) ? s : s ? [s] : []
+    })
+    if (allPicks.length === 0) return
+    const entryId = entry?.id || `${userId}_${entryNumber}`
+    try {
+      await setDoc(doc(db, 'entries', entryId), {
+        userId, entryName: currentName, entryNumber, golferIds: allPicks,
+        hasPaid: entry?.hasPaid || false,
+        updatedAt: serverTimestamp(),
+        createdAt: entry?.createdAt || serverTimestamp(),
+      }, { merge: true })
+    } catch (e) { console.error('Auto-save failed', e) }
+  }
 
   const totalRequired = groups.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0)
   const totalPicked = groups.reduce((sum, g) => {
@@ -162,7 +186,14 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
   }
 
   return (
-    <div>
+    <div className="relative">
+      {/* Toast notification */}
+      {toast && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-masters-dark/90 backdrop-blur text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 pointer-events-none">
+          <span className="w-2 h-2 rounded-full bg-masters-gold flex-shrink-0" />
+          {toast} · Auto-saved
+        </div>
+      )}
       <div className="mb-4">
         <label className="block text-xs font-semibold text-masters-dark tracking-wider mb-1.5">Team Name</label>
         <input type="text" value={name} onChange={e => setName(e.target.value)} disabled={isLocked}
@@ -191,7 +222,16 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
           {groups.map(group => (
             <GolferGroup key={group.id} group={group}
               selected={picks[group.id]}
-              onSelect={(gId, val) => setPicks(prev => ({ ...prev, [gId]: val }))}
+              onSelect={(gId, val) => {
+                const newPicks = { ...picks, [gId]: val }
+                setPicks(newPicks)
+                const g = groups.find(x => x.id === gId)
+                const golferName = Array.isArray(val)
+                  ? g?.golfers?.find(gl => gl.id === val[val.length-1])?.name
+                  : g?.golfers?.find(gl => gl.id === val)?.name
+                if (golferName) showToast(`${golferName.split(' ').pop()} selected`)
+                autoSave(newPicks)
+              }}
               golferScores={golferScores} isLocked={isLocked} />
           ))}
         </div>
@@ -199,7 +239,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
       {error && <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-3"><AlertCircle size={16} className="text-red-500" /><p className="text-sm text-red-600">{error}</p></div>}
       {!isLocked && (
         <div className="flex gap-2 sticky bottom-4">
-          <button onClick={onCancel} className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-600 font-medium text-sm hover:bg-gray-50 transition-colors">Cancel</button>
+          <button onClick={onCancel} className="flex-1 py-3 rounded-xl border-2 border-gray-300 text-gray-600 font-semibold text-sm hover:bg-gray-100 hover:border-gray-400 transition-colors">Cancel</button>
           <button onClick={handleSave} disabled={!complete || saving}
             className="flex-1 py-3 rounded-xl bg-masters-green text-white font-semibold text-sm uppercase tracking-wider hover:bg-masters-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
             {saving ? 'Saving...' : <><Save size={14} /><span>Save Team</span></>}
