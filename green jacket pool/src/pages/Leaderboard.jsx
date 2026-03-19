@@ -323,24 +323,23 @@ export default function Leaderboard() {
         </div>
       ) : (
         <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
-          {/* Column headers */}
+          {/* Column headers — Pos | Total | Team (with inline search) */}
           <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest">
-            <div className="col-span-1 text-center">Pos</div>
-            <div className="col-span-8 pl-2">Team</div>
-            <div className="col-span-3 flex items-center justify-center relative">
-              <span>Total</span>
-              <button onClick={() => setShowSearch(s => !s)} className="absolute right-0 text-white/40 hover:text-white/80 transition-colors">
+            <div className="col-span-1 text-center flex-shrink-0">Pos</div>
+            <div className="col-span-3 flex items-center justify-center flex-shrink-0">Total</div>
+            <div className="col-span-8 flex items-center gap-1.5 pl-1 min-w-0">
+              {!showSearch && <span>Team</span>}
+              <button onClick={() => setShowSearch(s => !s)}
+                className={`flex items-center gap-1 transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/40 hover:text-white/80'}`}>
                 <Search size={12} />
               </button>
+              {showSearch && (
+                <input value={search} onChange={e => setSearch(e.target.value)} autoFocus
+                  placeholder="Search..."
+                  className="flex-1 min-w-0 bg-transparent border-b border-white/30 text-white placeholder-white/30 focus:outline-none focus:border-masters-gold/70 text-xs py-0.5" />
+              )}
             </div>
           </div>
-          {showSearch && (
-            <div className="bg-masters-dark px-3 pb-2.5 pt-1">
-              <input value={search} onChange={e => setSearch(e.target.value)} autoFocus
-                placeholder="Search teams or players..."
-                className="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/10 text-white placeholder-white/30 focus:outline-none focus:ring-1 focus:ring-masters-gold/50 text-sm" />
-            </div>
-          )}
 
           {favEntries.length > 0 && (
             <div className="flex items-center gap-2 px-3 py-1.5 bg-masters-gold/10 border-b border-masters-board-border">
@@ -372,7 +371,7 @@ export default function Leaderboard() {
                     ${isEven ? 'bg-white/60' : 'bg-masters-board'}
                     ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}
                 >
-                  <div className="col-span-1 flex flex-col items-center justify-center gap-0.5">
+                  <div className="col-span-1 flex flex-col items-center justify-center gap-0.5 flex-shrink-0">
                     <span className={`text-sm font-bold leading-none ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
                       {(() => {
                         const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
@@ -384,6 +383,12 @@ export default function Leaderboard() {
                         ${payoutByRank[rankNum].toLocaleString()}
                       </span>
                     ) : null}
+                  </div>
+
+                  <div className="col-span-3 flex items-center justify-center flex-shrink-0">
+                    <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
+                      {fmtScore(entry.score)}
+                    </span>
                   </div>
 
                   <div className="col-span-8 pl-1 flex items-center gap-1.5 min-w-0">
@@ -406,12 +411,6 @@ export default function Leaderboard() {
                         <p className="text-xs text-masters-dark/30 mt-0.5 italic">Picks hidden until tournament starts</p>
                       )}
                     </div>
-                  </div>
-
-                  <div className="col-span-3 flex items-center justify-center">
-                    <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
-                      {fmtScore(entry.score)}
-                    </span>
                   </div>
                 </div>
               </div>
