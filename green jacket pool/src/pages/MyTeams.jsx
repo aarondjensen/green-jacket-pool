@@ -456,18 +456,18 @@ export default function MyTeams() {
           <div className="w-5 h-5 border-2 border-masters-gold border-t-transparent rounded-full animate-spin" />
         </div>
       )}
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex items-center gap-2 flex-wrap">
         <h2 className="font-display text-2xl text-white">My Teams</h2>
         {profile?.hasPaid
           ? <span className="bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">✓ Paid</span>
           : <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">Unpaid</span>}
+        {isLocked && (
+          <span className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-2.5 py-1 rounded-full">
+            <Lock size={11} className="text-amber-500 flex-shrink-0" />
+            Tournament in progress
+          </span>
+        )}
       </div>
-      {isLocked && (
-        <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 mb-4">
-          <Lock size={16} className="text-amber-500" />
-          <p className="text-sm text-amber-700 font-medium">Tournament in progress — rosters are locked</p>
-        </div>
-      )}
       <div className="flex flex-col gap-4">
         {[1, 2].map(num => {
           const entry = entries.find(e => e.entryNumber === num)
@@ -521,9 +521,11 @@ export default function MyTeams() {
                             {g.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
                           </div>
                       }
-                      <span className="text-sm text-gray-700 font-semibold text-center truncate w-full leading-tight">{g.name.split(' ').pop()}</span>
-                      <span className={`text-xs font-bold leading-none ${g.isCut || g.isWD ? 'text-gray-400' : scoreColor(g.score)}`}>
-                        {g.isCut ? 'CUT' : g.isWD ? 'WD' : scoreDisplay(g.score)}
+                      <span className="flex items-center justify-center gap-1 w-full leading-tight">
+                        <span className="text-sm text-gray-700 font-semibold truncate leading-tight">{g.name.split(' ').pop()}</span>
+                        <span className={`text-xs font-bold flex-shrink-0 ${g.isCut || g.isWD ? 'text-gray-400' : scoreColor(g.score)}`}>
+                          {g.isCut ? 'CUT' : g.isWD ? 'WD' : scoreDisplay(g.score)}
+                        </span>
                       </span>
                       {!g.isCut && !g.isWD && g.thru && g.thru !== '-' && (
                         <span className="text-xs text-gray-400 leading-none">
