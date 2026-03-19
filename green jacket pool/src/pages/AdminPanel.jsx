@@ -667,8 +667,7 @@ function ScoresTab() {
     try {
       const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID
       const resp = await fetch(
-        `https://us-central1-${projectId}.cloudfunctions.net/syncScores?eventId=${espnEventId}`,
-        { method: 'POST' }
+        `https://us-central1-${projectId}.cloudfunctions.net/syncScores?eventId=${espnEventId}`
       )
       const data = await resp.json()
       setSyncResult(data)
@@ -1203,14 +1202,14 @@ function PayoutBreakdown({ form, setForm, entries }) {
         <div>
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-bold text-gray-500 tracking-wider">Payout Breakdown</p>
-            <p className="text-xs text-gray-400">Adjust % splits below</p>
+            <p className="text-xs text-gray-400">Edit % or $ — both update together</p>
           </div>
           <div className="space-y-2 mb-3">
             {splits.map((pct, i) => {
               const amount = splitSum > 0 ? Math.round(((parseFloat(pct)||0) / splitSum) * prizePool) : 0
               return (
-                <div key={i} className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-masters-dark w-8 flex-shrink-0">{ordinal(i + 1)}</span>
+                <div key={i} className="flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-masters-dark w-7 flex-shrink-0">{ordinal(i + 1)}</span>
                   <div className="flex-1 bg-gray-100 rounded-full h-2 relative overflow-hidden">
                     <div className="h-2 rounded-full bg-masters-green transition-all"
                       style={{ width: `${splitSum > 0 ? (pct / splitSum) * 100 : 0}%` }} />
@@ -1218,13 +1217,23 @@ function PayoutBreakdown({ form, setForm, entries }) {
                   <input type="number" value={pct === 0 ? '' : pct} min="0" max="100"
                     placeholder="0"
                     onChange={e => updateSplit(i, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                    className="w-12 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
+                  <span className="text-xs text-gray-400 flex-shrink-0">%</span>
+                  <span className="text-xs text-gray-300 flex-shrink-0">/</span>
+                  <span className="text-xs text-gray-400 flex-shrink-0">$</span>
+                  <input type="number" value={amount === 0 ? '' : amount} min="0"
+                    placeholder="0"
+                    onChange={e => {
+                      // Convert $ amount back to % and update
+                      const dollarVal = parseFloat(e.target.value) || 0
+                      if (prizePool > 0) {
+                        const newPct = (dollarVal / prizePool) * splitSum
+                        updateSplit(i, Math.round(newPct * 10) / 10)
+                      }
+                    }}
                     className="w-14 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
-                  <span className="text-xs text-gray-500 w-4 flex-shrink-0">%</span>
-                  <span className="text-xs font-bold text-masters-dark w-16 text-right flex-shrink-0">
-                    ${amount.toLocaleString()}
-                  </span>
                   {splits.length > 1 && (
-                    <button onClick={() => removeSplit(i)} className="text-red-300 hover:text-red-500 flex-shrink-0">
+                    <button onClick={() => removeSplit(i)} className="text-red-300 hover:text-red-500 flex-shrink-0 ml-0.5">
                       <X size={12} />
                     </button>
                   )}
@@ -1297,15 +1306,14 @@ function SettingsTab({ settings, entries }) {
   }
 
   const Toggle = ({ field, label, desc, activeColor = '#1a5c38' }) => (
-    <div className="flex items-start justify-between py-3 border-b border-gray-50 last:border-0 gap-4">
-      <div className="min-w-0 flex-1">
+    <div style={{display:'flex', alignItems:'flex-start', justifyContent:'space-between', padding:'12px 0', borderBottom:'1px solid #f9fafb', gap:'12px', width:'100%', boxSizing:'border-box'}}>
+      <div style={{minWidth:0, flex:1}}>
         <p className="text-sm font-medium text-gray-700">{label}</p>
         {desc && <p className="text-xs text-gray-400 mt-0.5">{desc}</p>}
       </div>
       <button onClick={() => handleToggle(field, activeColor)}
-        className="w-12 h-6 rounded-full transition-colors relative flex-shrink-0 mt-0.5"
-        style={{ backgroundColor: form[field] ? activeColor : '#e5e7eb' }}>
-        <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${form[field] ? 'translate-x-6' : 'translate-x-0.5'}`} />
+        style={{width:'48px', height:'24px', borderRadius:'9999px', backgroundColor: form[field] ? activeColor : '#e5e7eb', position:'relative', flexShrink:0, marginTop:'2px', border:'none', cursor:'pointer', transition:'background-color 0.2s'}}>
+        <span style={{position:'absolute', top:'2px', width:'20px', height:'20px', backgroundColor:'white', borderRadius:'9999px', boxShadow:'0 1px 3px rgba(0,0,0,0.2)', transition:'transform 0.2s', transform: form[field] ? 'translateX(26px)' : 'translateX(2px)', display:'block'}} />
       </button>
     </div>
   )
@@ -1313,10 +1321,11 @@ function SettingsTab({ settings, entries }) {
   return (
     <div className="space-y-4">
       {/* Tournament status */}
-      <div className="bg-white rounded-2xl border border-masters-light p-4 overflow-hidden">
+      <div className="bg-white rounded-2xl border border-masters-light p-4" style={{overflow:'hidden', boxSizing:'border-box'}}>
         <p className="text-xs font-bold text-gray-500 tracking-wider mb-1">Tournament Status</p>
-        {saving && <p className="text-xs text-masters-green mb-1">Saving…</p>}
-        {saved && <p className="text-xs text-masters-green mb-1">✓ Saved</p>}
+        {(saving || saved) && (
+          <p className="text-xs text-masters-green mb-2">{saved ? '✓ Saved' : 'Saving…'}</p>
+        )}
         <Toggle field="isActive" label="Tournament Active" desc="Reveals picks, stats, and scores to all users" />
         <Toggle field="isLocked" label="Lock Rosters" desc="Prevents entrants from changing picks" activeColor="#f59e0b" />
       </div>

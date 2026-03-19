@@ -8,9 +8,17 @@ const db = admin.firestore()
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Max-Age': '3600',
 }
-function handleOptions(res) { res.set(cors).status(204).send('') }
+function handleOptions(res) {
+  res.set(cors).status(204).send('')
+}
+function setCors(res) {
+  res.set('Access-Control-Allow-Origin', '*')
+  res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+  res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+}
 
 const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
@@ -148,7 +156,7 @@ function normalizeName(name) {
 
 // ── SYNC SCORES ────────────────────────────────────────────────────────────────
 exports.syncScores = functions.https.onRequest(async (req, res) => {
-  res.set(cors)
+  setCors(res)
   if (req.method === 'OPTIONS') return handleOptions(res)
   try {
     // Use provided eventId, or auto-discover current event
@@ -229,7 +237,7 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
 
 // ── GET FIELD — auto-discovers event, enriches headshots from multiple events ──
 exports.getField = functions.https.onRequest(async (req, res) => {
-  res.set(cors)
+  setCors(res)
   if (req.method === 'OPTIONS') return handleOptions(res)
   try {
     // Use provided eventId or auto-discover
