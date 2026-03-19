@@ -818,6 +818,7 @@ function RostersTab({ entries, profiles }) {
   const [editingName, setEditingName] = useState({})
   const [saving, setSaving] = useState(null)
   const [groups, setGroups] = useState([])
+  const [incompleteOnly, setIncompleteOnly] = useState(false)
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'settings', 'groups'), snap => {
@@ -829,6 +830,9 @@ function RostersTab({ entries, profiles }) {
   const allGolfers = groups.flatMap(g => g.golfers || [])
   const totalRequired = groups.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0)
   const profileMap = {}
+  const incompleteCount = totalRequired > 0
+    ? entries.filter(e => (e.golferIds || []).length < totalRequired).length
+    : 0
   profiles.forEach(p => { profileMap[p.id] = p })
 
   const saveEntryName = async (entryId, newName) => {
