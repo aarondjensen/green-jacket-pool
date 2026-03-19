@@ -267,8 +267,15 @@ exports.syncScoresScheduled = functions.pubsub
     const hour = new Date().getHours()
     if (hour < 8 || hour >= 20) return null
     try {
-      // Always auto-discover — no hardcoded ID needed
-      const eventId = await getCurrentEventId()
+      // Check liveScoring gate — bail if disabled in admin panel
+      const tournamentSnap = await db.collection('settings').doc('tournament').get()
+      const tournamentSettings = tournamentSnap.exists ? tournamentSnap.data() : {}
+      if (!tournamentSettings.liveScoring) {
+        console.log('Live scoring disabled — skipping scheduled sync')
+        return null
+      }
+      // Use admin-selected event ID, fall back to auto-discover
+      let eventId = tournamentSettings.espnEventId || await getCurrentEventId()
       if (!eventId) return null
 
       const url = `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`

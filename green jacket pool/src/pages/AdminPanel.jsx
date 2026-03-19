@@ -584,6 +584,21 @@ function LeaderboardTab() {
   )
 }
 
+// Known PGA Tour events — keeps the selector useful all season
+// espnId is the ESPN event ID used for leaderboard API calls
+const PGA_EVENTS_2026 = [
+  { id: '401811938', name: 'Valspar Championship',       dates: 'Mar 19–23' },
+  { id: '401811940', name: 'Texas Children\'s Houston Open', dates: 'Mar 26–30' },
+  { id: '401811942', name: 'The Masters',                dates: 'Apr 10–13' },
+  { id: '401811944', name: 'RBC Heritage',               dates: 'Apr 17–20' },
+  { id: '401811946', name: 'Zurich Classic',             dates: 'Apr 24–27' },
+  { id: '401811948', name: 'Wells Fargo Championship',   dates: 'May 1–4'   },
+  { id: '401811950', name: 'PGA Championship',           dates: 'May 15–18' },
+  { id: '401811952', name: 'Charles Schwab Challenge',   dates: 'May 22–25' },
+  { id: '401811954', name: 'the Memorial Tournament',    dates: 'May 29–Jun 1' },
+  { id: '401811956', name: 'U.S. Open',                  dates: 'Jun 12–15' },
+]
+
 // ─── SCORES TAB ───────────────────────────────────────────────────────────────
 function ScoresTab() {
   const [syncing, setSyncing] = useState(false)
@@ -593,6 +608,15 @@ function ScoresTab() {
   const [search, setSearch] = useState('')
   const [autoSync, setAutoSync] = useState(false)
 
+  // Settings persisted to Firestore
+  const [espnEventId, setEspnEventId] = useState('401811938')
+  const [liveScoring, setLiveScoring] = useState(false)
+  const [settingsSaving, setSettingsSaving] = useState(false)
+
+  // Field sync
+  const [fieldSyncing, setFieldSyncing] = useState(false)
+  const [fieldResult, setFieldResult] = useState(null)
+
   useEffect(() => {
     const unsubMeta = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
       if (snap.exists()) setSyncMeta(snap.data())
@@ -600,21 +624,52 @@ function ScoresTab() {
     const unsubScores = onSnapshot(collection(db, 'golferScores'), snap => {
       setRawScores(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.totalScore - b.totalScore))
     })
-    return () => { unsubMeta(); unsubScores() }
+    const unsubTournament = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
+      if (snap.exists()) {
+        const d = snap.data()
+        if (d.espnEventId) setEspnEventId(d.espnEventId)
+        if (d.liveScoring !== undefined) setLiveScoring(d.liveScoring)
+      }
+    })
+    return () => { unsubMeta(); unsubScores(); unsubTournament() }
   }, [])
 
   useEffect(() => {
-    if (!autoSync) return
+    if (!autoSync || !liveScoring) return
     const interval = setInterval(handleSync, 5 * 60 * 1000)
     return () => clearInterval(interval)
-  }, [autoSync])
+  }, [autoSync, liveScoring, espnEventId])
+
+  const saveScoringSettings = async (newEventId, newLiveScoring) => {
+    setSettingsSaving(true)
+    await setDoc(doc(db, 'settings', 'tournament'), {
+      espnEventId: newEventId,
+      liveScoring: newLiveScoring,
+    }, { merge: true })
+    setSettingsSaving(false)
+  }
+
+  const handleEventChange = (id) => {
+    setEspnEventId(id)
+    saveScoringSettings(id, liveScoring)
+  }
+
+  const handleLiveScoringToggle = () => {
+    const next = !liveScoring
+    setLiveScoring(next)
+    saveScoringSettings(espnEventId, next)
+  }
 
   const handleSync = async () => {
+    if (!liveScoring) return
     setSyncing(true)
     setSyncResult(null)
     try {
       const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID
-      const resp = await fetch(`https://us-central1-${projectId}.cloudfunctions.net/syncScores`, { method: 'POST' })
+      const resp = await fetch(
+        `https://us-central1-${projectId}.cloudfunctions.net/syncScores?eventId=${espnEventId}`,
+        { method: 'POST' }
+      )
       const data = await resp.json()
       setSyncResult(data)
     } catch (err) {
@@ -623,6 +678,27 @@ function ScoresTab() {
     setSyncing(false)
   }
 
+  const handleFieldSync = async () => {
+    setFieldSyncing(true)
+    setFieldResult(null)
+    try {
+      const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID
+      const resp = await fetch(
+        `https://us-central1-${projectId}.cloudfunctions.net/getField?eventId=${espnEventId}`
+      )
+      const data = await resp.json()
+      if (data.success) {
+        setFieldResult({ success: true, count: data.players?.length || 0, source: data.source, tournament: data.tournament })
+      } else {
+        setFieldResult({ success: false, error: data.error })
+      }
+    } catch (err) {
+      setFieldResult({ success: false, error: err.message })
+    }
+    setFieldSyncing(false)
+  }
+
+  const selectedEvent = PGA_EVENTS_2026.find(e => e.id === espnEventId)
   const fmtScore = (s) => { const n = Number(s); if (!n) return 'E'; return n > 0 ? `+${n}` : `${n}` }
   const filtered = rawScores.filter(s => {
     const q = search.toLowerCase()
@@ -631,42 +707,114 @@ function ScoresTab() {
 
   return (
     <div className="space-y-4">
+
+      {/* ── 1. Tournament selector ── */}
       <div className="bg-white rounded-2xl border border-masters-light p-4">
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <p className="font-semibold text-gray-800 text-sm">ESPN Score Sync</p>
-            <p className="text-xs text-gray-400 mt-0.5">Free ESPN API — no key needed</p>
-          </div>
-          {syncMeta?.lastSync && (
-            <span className="text-xs text-masters-green flex items-center gap-1">
-              <Clock size={11} /> {syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || 'synced'}
-            </span>
-          )}
+        <p className="text-xs font-bold text-gray-500 tracking-wider mb-3">Active Tournament</p>
+        <div className="space-y-2">
+          {PGA_EVENTS_2026.map(event => (
+            <button key={event.id} onClick={() => handleEventChange(event.id)}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left transition-all
+                ${espnEventId === event.id
+                  ? 'border-masters-green bg-masters-green/5 ring-1 ring-masters-green/30'
+                  : 'border-gray-100 hover:border-masters-green/30 hover:bg-gray-50'}`}>
+              <div className="flex items-center gap-2.5">
+                <div className={`w-2 h-2 rounded-full flex-shrink-0 ${espnEventId === event.id ? 'bg-masters-green' : 'bg-gray-200'}`} />
+                <div>
+                  <p className={`text-sm font-semibold ${espnEventId === event.id ? 'text-masters-dark' : 'text-gray-600'}`}>
+                    {event.name}
+                  </p>
+                  <p className="text-xs text-gray-400">{event.dates}</p>
+                </div>
+              </div>
+              {espnEventId === event.id && (
+                <span className="text-xs font-bold text-masters-green flex-shrink-0">Active</span>
+              )}
+            </button>
+          ))}
         </div>
-        <button onClick={handleSync} disabled={syncing}
-          className="w-full bg-masters-green text-white py-3 rounded-xl font-bold text-sm uppercase tracking-wider hover:bg-masters-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
-          <RefreshCw size={15} className={syncing ? 'animate-spin' : ''} />
-          {syncing ? 'Syncing from ESPN...' : 'Sync Scores Now'}
-        </button>
-        {syncResult && (
-          <div className={`mt-3 rounded-xl p-3 text-sm flex items-start gap-2 ${syncResult.success ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-            {syncResult.success
-              ? <><CheckCircle size={15} className="flex-shrink-0 mt-0.5" /><span>Updated {syncResult.updated} golfers</span></>
-              : <><AlertTriangle size={15} className="flex-shrink-0 mt-0.5" /><span>{syncResult.error}</span></>}
-          </div>
-        )}
-        <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
+        <p className="text-xs text-gray-400 mt-3">ESPN ID: <span className="font-mono">{espnEventId}</span>
+          {settingsSaving && <span className="ml-2 text-masters-green">saving…</span>}
+        </p>
+      </div>
+
+      {/* ── 2. Live scoring toggle ── */}
+      <div className="bg-white rounded-2xl border border-masters-light p-4">
+        <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-gray-700">Auto-sync every 5 min</p>
-            <p className="text-xs text-gray-400">Only while this page is open</p>
+            <p className="text-sm font-semibold text-gray-800">Live Scoring</p>
+            <p className="text-xs text-gray-400 mt-0.5">
+              {liveScoring ? 'Score syncs are enabled — scheduled function is active' : 'Disabled — no API calls will be made'}
+            </p>
           </div>
-          <button onClick={() => setAutoSync(!autoSync)}
-            className="w-12 h-6 rounded-full transition-colors relative"
-            style={{ backgroundColor: autoSync ? '#1a5c38' : '#e5e7eb' }}>
-            <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${autoSync ? 'translate-x-6' : 'translate-x-0.5'}`} />
+          <button onClick={handleLiveScoringToggle}
+            className="w-12 h-6 rounded-full transition-colors relative flex-shrink-0 ml-4"
+            style={{ backgroundColor: liveScoring ? '#1a5c38' : '#e5e7eb' }}>
+            <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${liveScoring ? 'translate-x-6' : 'translate-x-0.5'}`} />
           </button>
         </div>
       </div>
+
+      {/* ── 3. Field sync + score sync ── */}
+      <div className="bg-white rounded-2xl border border-masters-light p-4 space-y-3">
+        <p className="text-xs font-bold text-gray-500 tracking-wider">Actions</p>
+
+        {/* DataGolf field sync */}
+        <div>
+          <button onClick={handleFieldSync} disabled={fieldSyncing}
+            className="w-full bg-gray-800 text-white py-2.5 rounded-xl font-bold text-sm hover:bg-gray-900 transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
+            <RefreshCw size={14} className={fieldSyncing ? 'animate-spin' : ''} />
+            {fieldSyncing ? 'Fetching field…' : 'Sync Tournament Field'}
+          </button>
+          <p className="text-xs text-gray-400 mt-1.5">Pulls player list + headshots for the selected tournament</p>
+          {fieldResult && (
+            <div className={`mt-2 rounded-xl p-2.5 text-xs flex items-start gap-2 ${fieldResult.success ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+              {fieldResult.success
+                ? <><CheckCircle size={13} className="flex-shrink-0 mt-0.5" /><span>{fieldResult.count} players loaded from {fieldResult.source}{fieldResult.tournament ? ` · ${fieldResult.tournament}` : ''}</span></>
+                : <><AlertTriangle size={13} className="flex-shrink-0 mt-0.5" /><span>{fieldResult.error}</span></>}
+            </div>
+          )}
+        </div>
+
+        <div className="border-t border-gray-100 pt-3">
+          {/* Score sync */}
+          <button onClick={handleSync} disabled={syncing || !liveScoring}
+            className={`w-full py-2.5 rounded-xl font-bold text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 disabled:opacity-50
+              ${liveScoring ? 'bg-masters-green text-white hover:bg-masters-dark' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}>
+            <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
+            {syncing ? 'Syncing…' : 'Sync Scores Now'}
+          </button>
+          {!liveScoring && (
+            <p className="text-xs text-center text-gray-400 mt-1.5">Enable Live Scoring above to sync</p>
+          )}
+          {syncResult && (
+            <div className={`mt-2 rounded-xl p-2.5 text-xs flex items-start gap-2 ${syncResult.success ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+              {syncResult.success
+                ? <><CheckCircle size={13} className="flex-shrink-0 mt-0.5" /><span>Updated {syncResult.updated} golfers · event {syncResult.eventId}</span></>
+                : <><AlertTriangle size={13} className="flex-shrink-0 mt-0.5" /><span>{syncResult.error}</span></>}
+            </div>
+          )}
+          <div className="flex items-center justify-between mt-3">
+            <div>
+              <p className="text-sm font-medium text-gray-700">Auto-sync every 5 min</p>
+              <p className="text-xs text-gray-400">Only while this page is open{!liveScoring ? ' · requires Live Scoring' : ''}</p>
+            </div>
+            <button onClick={() => setAutoSync(!autoSync)} disabled={!liveScoring}
+              className="w-12 h-6 rounded-full transition-colors relative disabled:opacity-40"
+              style={{ backgroundColor: autoSync && liveScoring ? '#1a5c38' : '#e5e7eb' }}>
+              <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${autoSync && liveScoring ? 'translate-x-6' : 'translate-x-0.5'}`} />
+            </button>
+          </div>
+          {syncMeta?.lastSync && (
+            <p className="text-xs text-gray-400 mt-2 flex items-center gap-1">
+              <Clock size={11} /> Last synced: {syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || '—'}
+              {syncMeta.eventId && <span className="ml-1 font-mono">· {syncMeta.eventId}</span>}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* ── 4. Scores list ── */}
       {rawScores.length > 0 && (
         <div className="bg-white rounded-2xl border border-masters-light overflow-hidden">
           <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between">
@@ -684,7 +832,7 @@ function ScoresTab() {
                   <p className="text-sm text-gray-700 truncate">{s.fullName}</p>
                   {s.isCut && <span className="text-xs text-red-400 font-medium">CUT</span>}
                 </div>
-                <span className="text-xs text-gray-400">{s.position}</span>
+                <span className="text-xs text-gray-400 w-8 text-right">{s.position}</span>
                 <span className={`text-sm font-bold w-10 text-right ${s.isCut ? 'text-gray-400' : Number(s.totalScore) < 0 ? 'text-red-600' : Number(s.totalScore) > 0 ? 'text-blue-700' : 'text-gray-700'}`}>
                   {fmtScore(s.totalScore)}
                 </span>
