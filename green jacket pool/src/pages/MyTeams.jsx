@@ -199,14 +199,6 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
 
   return (
     <div className="relative">
-      {/* Toast notification */}
-      {toast && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-masters-gold text-masters-dark text-sm font-bold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 pointer-events-none">
-          <span className="w-2 h-2 rounded-full bg-masters-dark/40 flex-shrink-0" />
-          {toast} · Auto-saved
-        </div>
-      )}
-
       {/* Sticky team header */}
       <div id="team-sticky-header" className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
         {/* Row 1: name | CENTERED save | counter */}
@@ -293,7 +285,6 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
                   const golferName = Array.isArray(val)
                     ? g?.golfers?.find(gl => gl.id === val[val.length-1])?.name
                     : g?.golfers?.find(gl => gl.id === val)?.name
-                  if (golferName) showToast(`${golferName.split(' ').pop()} selected`)
                   autoSave(newPicks)
                 }}
                 golferScores={golferScores} isLocked={isLocked} />
@@ -442,11 +433,11 @@ export default function MyTeams() {
           <div className="w-5 h-5 border-2 border-masters-gold border-t-transparent rounded-full animate-spin" />
         </div>
       )}
-      <div className="mb-4">
+      <div className="mb-4 flex items-center gap-3">
         <h2 className="font-display text-2xl text-white">My Teams</h2>
         {profile?.hasPaid
-          ? <span className="text-masters-green text-sm font-medium">✓ Paid</span>
-          : <span className="text-masters-gold text-sm">• Unpaid</span>}
+          ? <span className="bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">✓ Paid</span>
+          : <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">Unpaid</span>}
       </div>
       {isLocked && (
         <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 mb-4">
