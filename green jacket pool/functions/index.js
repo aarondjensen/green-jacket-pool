@@ -116,21 +116,28 @@ function getMaxLinescore(competitors, roundIndex) {
 }
 
 function getThru(player, isCut) {
-  const status = player.status?.displayValue || ''
   const type = player.status?.type?.name || ''
-  // Player has finished their round
-  if (type === 'STATUS_FINISHED' || type === 'STATUS_PLAY_COMPLETE') return 'F'
-  // Player is currently playing — use hole number
-  if (player.status?.thru && player.status.thru > 0) return String(player.status.thru)
-  // Player is cut
+  const displayValue = player.status?.displayValue || ''
+  const thru = player.status?.thru
+
+  // Cut or WD
   if (isCut) return 'CUT'
-  // Player hasn't started — show tee time if available
-  const teeTime = player.status?.teeTimeDisplay || player.teeTime || ''
-  if (teeTime) return teeTime
-  // Status text like "8:30 AM" or "12:47 PM" sometimes lives in displayValue
-  if (status && !['', '-', 'E', 'CUT', 'WD', 'DQ'].includes(status) && /[AP]M/.test(status)) return status
-  // Truly not started and no tee time yet
-  return '-'
+
+  // Player scheduled but not yet started — displayValue holds the tee time e.g. "12:47 PM"
+  if (type === 'STATUS_SCHEDULED') return displayValue || '-'
+
+  // Player actively playing — thru is the hole number
+  if (type === 'STATUS_ACTIVE' || (thru && thru > 0)) return String(thru)
+
+  // Player finished their round
+  if (type === 'STATUS_FINISHED' || type === 'STATUS_PLAY_COMPLETE' ||
+      type === 'STATUS_FINAL' || displayValue === 'F') return 'F'
+
+  // Fallback: if thru is 0 and displayValue looks like a time, it\'s a tee time
+  if ((!thru || thru === 0) && displayValue && /\d:\d{2}/.test(displayValue)) return displayValue
+
+  // Default
+  return displayValue || '-'
 }
 
 function normalizeName(name) {
