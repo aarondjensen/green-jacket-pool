@@ -17,7 +17,7 @@ const InitialsAvatar = ({ name }) => {
   )
 }
 
-function GolferGroup({ group, selected, onSelect, golferScores, isLocked, groupRef, onComplete }) {
+function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
   const picksAllowed = group.picksPerGroup || 1
   const selectedArr = Array.isArray(selected) ? selected : (selected ? [selected] : [])
   const groupComplete = selectedArr.length >= picksAllowed
@@ -27,13 +27,13 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked, groupR
     if (picksAllowed === 1) {
       const newVal = selectedArr.includes(golferId) ? '' : golferId
       onSelect(group.id, newVal)
-      if (newVal) onComplete?.()
+
     } else {
       const newSelected = selectedArr.includes(golferId)
         ? selectedArr.filter(id => id !== golferId)
         : selectedArr.length < picksAllowed ? [...selectedArr, golferId] : selectedArr
       onSelect(group.id, newSelected)
-      if (newSelected.length >= picksAllowed) onComplete?.()
+
     }
   }
 
@@ -230,27 +230,37 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
             {totalPicked}/{totalRequired}
           </span>
         </div>
-        {/* Row 2: selected players — evenly spaced */}
-        <div className="flex justify-between w-full pb-0.5">
+        {/* Row 2: selected players — evenly spaced, click empty to scroll to group */}
+        <div className="grid pb-0.5" style={{gridTemplateColumns: `repeat(${totalRequired}, 1fr)`}}>
           {Array.from({ length: totalRequired }).map((_, i) => {
             const golfer = selectedGolfers[i]
+            const groupForSlot = groups[i]
             return golfer ? (
-              <div key={golfer.id} className="flex flex-col items-center gap-0.5 flex-1">
+              <div key={golfer.id} className="flex flex-col items-center gap-0.5">
                 {golfer.headshot
                   ? <img src={golfer.headshot} alt={golfer.name}
-                      className="w-9 h-9 rounded-full object-cover border-2 border-masters-gold/60 mx-auto"
+                      className="w-8 h-8 rounded-full object-cover border-2 border-masters-gold/60 mx-auto"
                       onError={e => e.target.style.display='none'} />
-                  : <div className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-masters-gold/60 mx-auto"
+                  : <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-masters-gold/60 mx-auto"
                       style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(golfer.name?.charCodeAt(0)||0)%4]}}>
                       {golfer.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
                     </div>
                 }
-                <span className="text-white/70 text-xs leading-none text-center truncate w-full px-0.5">{golfer.name.split(' ').slice(-1)[0]}</span>
+                <span className="text-white/70 leading-none text-center truncate w-full" style={{fontSize:'9px'}}>{golfer.name.split(' ').slice(-1)[0]}</span>
               </div>
             ) : (
-              <div key={i} className="flex flex-col items-center gap-0.5 flex-1">
-                <div className="w-9 h-9 rounded-full border-2 border-dashed border-white/20 mx-auto" />
-              </div>
+              <button key={i} onClick={() => {
+                if (groupForSlot) {
+                  const el = document.getElementById(`group-${groupForSlot.id}`)
+                  const sticky = document.getElementById('team-sticky-header')
+                  if (el) {
+                    const offset = (sticky?.getBoundingClientRect().height || 160) + 12
+                    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: 'smooth' })
+                  }
+                }
+              }} className="flex flex-col items-center gap-0.5">
+                <div className="w-8 h-8 rounded-full border-2 border-dashed border-white/20 mx-auto hover:border-masters-gold/50 transition-colors" />
+              </button>
             )
           })}
         </div>
@@ -270,8 +280,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
         </div>
       ) : (
         <div className="space-y-3 mb-4">
-          {groups.map((group, idx) => {
-            const nextGroupId = groups[idx + 1]?.id
+          {groups.map((group) => {
             return (
               <GolferGroup key={group.id} group={group}
                 selected={picks[group.id]}
@@ -284,18 +293,6 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
                     : g?.golfers?.find(gl => gl.id === val)?.name
                   if (golferName) showToast(`${golferName.split(' ').pop()} selected`)
                   autoSave(newPicks)
-                }}
-                onComplete={() => {
-                  if (nextGroupId) {
-                    setTimeout(() => {
-                      const el = document.getElementById(`group-${nextGroupId}`)
-                      if (el) {
-                        const stickyHeight = 160 // sticky header approx height
-                        const top = el.getBoundingClientRect().top + window.scrollY - stickyHeight
-                        window.scrollTo({ top, behavior: 'smooth' })
-                      }
-                    }, 150)
-                  }
                 }}
                 golferScores={golferScores} isLocked={isLocked} />
             )
