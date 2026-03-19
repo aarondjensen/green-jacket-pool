@@ -338,6 +338,29 @@ export default function MyTeams() {
   // Build a flat golfer map from groups for display
   const allGolfers = groups.flatMap(g => g.golfers || [])
 
+  // Build a name-based score lookup (mirrors getEntryRank logic)
+  // golferScores is keyed by normalized ESPN name, NOT by group golfer ID
+  const normalizeName = (name) =>
+    (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/gi, '').toLowerCase().trim()
+
+  const scoreByName = {}
+  Object.values(golferScores).forEach(s => {
+    if (s.normalizedFullName) scoreByName[s.normalizedFullName] = s
+    if (s.normalizedLastName) scoreByName[s.normalizedLastName] = s
+  })
+
+  const findGolferScore = (name) => {
+    const norm = normalizeName(name)
+    if (scoreByName[norm]) return scoreByName[norm]
+    const last = norm.split(' ').slice(-1)[0]
+    if (scoreByName[last]) return scoreByName[last]
+    for (const [key, val] of Object.entries(scoreByName)) {
+      if (key.includes(norm) || norm.includes(key)) return val
+      if (key.includes(last) && last.length > 3) return val
+    }
+    return null
+  }
+
   // Compute rank for a given entry across all entries
   const getEntryRank = (entryId) => {
     try {
@@ -451,11 +474,15 @@ export default function MyTeams() {
           if (entry) {
             const golferDetails = (entry.golferIds || []).map(id => {
               const golfer = allGolfers.find(g => g.id === id)
+              const espnScore = golfer ? findGolferScore(golfer.name) : null
               return {
                 id, name: golfer?.name || id,
                 headshot: golfer?.headshot || '',
-                score: golferScores[id]?.totalScore ?? 0,
-                isCut: golferScores[id]?.isCut || false,
+                score: espnScore?.totalScore ?? 0,
+                thru: espnScore?.thru || '-',
+                position: espnScore?.position || '-',
+                isCut: espnScore?.isCut || false,
+                isWD: espnScore?.isWD || false,
               }
             }).sort((a, b) => a.score - b.score)
             const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => sum + g.score, 0)
@@ -495,10 +522,11 @@ export default function MyTeams() {
                           </div>
                       }
                       <span className="text-sm text-gray-700 font-semibold text-center truncate w-full leading-tight">{g.name.split(' ').pop()}</span>
-                      {g.score !== undefined && (
-                        <span className={`text-xs font-bold leading-none ${g.isCut ? 'text-gray-400' : scoreColor(g.score)}`}>
-                          {g.isCut ? 'CUT' : scoreDisplay(g.score)}
-                        </span>
+                      <span className={`text-xs font-bold leading-none ${g.isCut || g.isWD ? 'text-gray-400' : scoreColor(g.score)}`}>
+                        {g.isCut ? 'CUT' : g.isWD ? 'WD' : scoreDisplay(g.score)}
+                      </span>
+                      {!g.isCut && !g.isWD && g.thru && g.thru !== '-' && (
+                        <span className="text-xs text-gray-400 leading-none">{g.thru === 'F' ? 'F' : `Thru ${g.thru}`}</span>
                       )}
                     </div>
                   ))}
