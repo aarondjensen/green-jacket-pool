@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs } from '../lib/firebase'
+import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Save, CheckCircle, XCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, GripVertical, ChevronDown, ChevronUp } from 'lucide-react'
 
@@ -665,12 +665,101 @@ function ScoresTab() {
     setSyncing(true)
     setSyncResult(null)
     try {
-      const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID
-      const resp = await fetch(
-        `https://us-central1-${projectId}.cloudfunctions.net/syncScores?eventId=${espnEventId}`
-      )
-      const data = await resp.json()
-      setSyncResult(data)
+      // Call ESPN directly from the browser — no Cloud Function needed
+      const url = `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${espnEventId}&_=${Date.now()}`
+      const resp = await fetch(url, {
+        headers: { 'Accept': 'application/json' }
+      })
+      if (!resp.ok) throw new Error(`ESPN returned ${resp.status}`)
+      const json = await resp.json()
+      const competitors = json?.events?.[0]?.competitions?.[0]?.competitors || []
+      if (competitors.length === 0) {
+        setSyncResult({ success: true, updated: 0, message: 'No scores yet — tournament may not have started' })
+        setSyncing(false)
+        return
+      }
+
+      const normalizeName = (name) =>
+        (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+          .replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss')
+          .replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
+
+      const getThru = (player, isCut) => {
+        const type = player.status?.type?.name || ''
+        const displayValue = player.status?.displayValue || ''
+        const thru = player.status?.thru
+        if (isCut) return 'CUT'
+        if (type === 'STATUS_SCHEDULED') return displayValue || '-'
+        if (type === 'STATUS_ACTIVE' || (thru && thru > 0)) return String(thru)
+        if (type === 'STATUS_FINISHED' || type === 'STATUS_PLAY_COMPLETE' ||
+            type === 'STATUS_FINAL' || displayValue === 'F') return 'F'
+        if ((!thru || thru === 0) && displayValue && /\d:\d{2}/.test(displayValue)) return displayValue
+        return displayValue || '-'
+      }
+
+      // Write in batches of 500 (Firestore limit)
+      let updated = 0
+      const batchSize = 400
+      let batch = writeBatch(db)
+      let batchCount = 0
+
+      for (const player of competitors) {
+        const fullName = player.athlete?.displayName || ''
+        if (!fullName) continue
+        const lastName = fullName.split(' ').slice(1).join(' ') || fullName
+        const statusDisplay = player.status?.displayValue || ''
+        const isCut = player.status?.type?.name === 'STATUS_CUT' || statusDisplay === 'CUT'
+        const isWD = ['WD', 'DQ'].includes(statusDisplay)
+
+        // Sum linescores
+        const linescores = player.linescores || []
+        const parseScore = (val) => {
+          if (!val || val === '-') return 0
+          if (val === 'E') return 0
+          const n = parseInt(val)
+          return isNaN(n) ? 0 : n
+        }
+        const rd1 = parseScore(linescores[0]?.displayValue)
+        const rd2 = parseScore(linescores[1]?.displayValue)
+        const rd3 = parseScore(linescores[2]?.displayValue)
+        const rd4 = parseScore(linescores[3]?.displayValue)
+        const totalScore = rd1 + rd2 + rd3 + rd4
+
+        const position = isCut ? 'CUT' : (player.status?.position?.displayValue || '-')
+        const thru = getThru(player, isCut)
+        const headshot = player.athlete?.headshot?.href ||
+          `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
+        const docId = normalizeName(fullName).replace(/\s+/g, '_')
+
+        const ref = doc(db, 'golferScores', docId)
+        batch.set(ref, {
+          fullName, lastName,
+          normalizedLastName: normalizeName(lastName),
+          normalizedFullName: normalizeName(fullName),
+          totalScore, rd1, rd2, rd3, rd4,
+          position, thru, isCut, isWD, headshot,
+          espnId: player.athlete?.id || '',
+          updatedAt: serverTimestamp(),
+        }, { merge: true })
+
+        updated++
+        batchCount++
+        if (batchCount >= batchSize) {
+          await batch.commit()
+          batch = writeBatch(db)
+          batchCount = 0
+        }
+      }
+      if (batchCount > 0) await batch.commit()
+
+      // Update sync metadata
+      await setDoc(doc(db, 'settings', 'syncMeta'), {
+        lastSync: serverTimestamp(),
+        playerCount: updated,
+        eventId: espnEventId,
+      }, { merge: true })
+
+      setSyncResult({ success: true, updated, eventId: espnEventId })
     } catch (err) {
       setSyncResult({ success: false, error: err.message })
     }
@@ -738,18 +827,17 @@ function ScoresTab() {
       </div>
 
       {/* ── 2. Live scoring toggle ── */}
-      <div className="bg-white rounded-2xl border border-masters-light p-4">
-        <div className="flex items-center justify-between">
-          <div>
+      <div className="bg-white rounded-2xl border border-masters-light p-4" style={{overflow:'hidden', boxSizing:'border-box'}}>
+        <div style={{display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:'12px', width:'100%', boxSizing:'border-box'}}>
+          <div style={{minWidth:0, flex:1}}>
             <p className="text-sm font-semibold text-gray-800">Live Scoring</p>
             <p className="text-xs text-gray-400 mt-0.5">
               {liveScoring ? 'Score syncs are enabled — scheduled function is active' : 'Disabled — no API calls will be made'}
             </p>
           </div>
           <button onClick={handleLiveScoringToggle}
-            className="w-12 h-6 rounded-full transition-colors relative flex-shrink-0 ml-4"
-            style={{ backgroundColor: liveScoring ? '#1a5c38' : '#e5e7eb' }}>
-            <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${liveScoring ? 'translate-x-6' : 'translate-x-0.5'}`} />
+            style={{width:'48px', height:'24px', borderRadius:'9999px', backgroundColor: liveScoring ? '#1a5c38' : '#e5e7eb', position:'relative', flexShrink:0, marginTop:'2px', border:'none', cursor:'pointer', transition:'background-color 0.2s'}}>
+            <span style={{position:'absolute', top:'2px', width:'20px', height:'20px', backgroundColor:'white', borderRadius:'9999px', boxShadow:'0 1px 3px rgba(0,0,0,0.2)', transition:'transform 0.2s', transform: liveScoring ? 'translateX(26px)' : 'translateX(2px)', display:'block'}} />
           </button>
         </div>
       </div>
