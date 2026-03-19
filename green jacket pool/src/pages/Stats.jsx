@@ -45,13 +45,14 @@ export default function Stats() {
   const [rawScores, setRawScores] = useState([])
   const [profiles, setProfiles] = useState({})
   const [settings, setSettings] = useState({})
+  const [settingsLoaded, setSettingsLoaded] = useState(false)
   const [myEntry, setMyEntry] = useState(null)
 
   useEffect(() => {
     const u1 = onSnapshot(collection(db, 'entries'), snap => setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
     const u2 = onSnapshot(doc(db, 'settings', 'groups'), snap => { if (snap.exists()) setGroups(snap.data().groups || []) })
     const u3 = onSnapshot(collection(db, 'golferScores'), snap => setRawScores(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
-    const u4 = onSnapshot(doc(db, 'settings', 'tournament'), snap => { if (snap.exists()) setSettings(snap.data()) })
+    const u4 = onSnapshot(doc(db, 'settings', 'tournament'), snap => { if (snap.exists()) setSettings(snap.data()); setSettingsLoaded(true) })
     const u5 = onSnapshot(collection(db, 'profiles'), snap => {
       const m = {}; snap.forEach(d => { m[d.id] = d.data() }); setProfiles(m)
     })
@@ -63,7 +64,7 @@ export default function Stats() {
     setMyEntry(entries.find(e => e.userId === user.uid) || null)
   }, [user, entries])
 
-  const isActive = settings.isActive
+  const isActive = settingsLoaded && !!settings.isActive
   const allGolfers = useMemo(() => groups.flatMap(g => g.golfers || []), [groups])
   const countingCount = settings.countingPlayers || 6
   const totalEntries = entries.length

@@ -93,7 +93,7 @@ function TeamCard({ entry, onClose, countingCount, settings }) {
         </div>
 
         <div className="p-4">
-          {!settings.isActive ? (
+          {(!settingsLoaded || !settings?.isActive) ? (
             <div className="text-center py-8">
               <p className="text-masters-dark/50 font-medium text-sm">Picks are hidden</p>
               <p className="text-xs text-masters-dark/30 mt-1">Player selections will be revealed when the tournament begins</p>
@@ -170,6 +170,7 @@ export default function Leaderboard() {
   const [selectedEntry, setSelectedEntry] = useState(null)
   const [showSearch, setShowSearch] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [settingsLoaded, setSettingsLoaded] = useState(false)
 
   // Realtime listeners
   useEffect(() => {
@@ -190,6 +191,7 @@ export default function Leaderboard() {
     })
     const unsubSettings = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
       if (snap.exists()) setSettings(snap.data())
+      setSettingsLoaded(true)
     })
     const unsubSync = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
       if (snap.exists()) setSyncMeta(snap.data())
@@ -393,7 +395,7 @@ export default function Leaderboard() {
                         <p className="font-bold text-masters-dark text-sm truncate">{entry.entryName}</p>
                         {profileMap[entry.userId]?.isPastWinner && <GreenJacket />}
                       </div>
-                      {settings.isActive ? (
+                      {(settingsLoaded && settings?.isActive) ? (
                         <p className="text-xs text-masters-dark/50 mt-0.5 truncate">
                           {(entry.players || []).slice(0, countingCount).map(p =>
                             `${p.lastName} (${fmtScore(p.totalScore)})`

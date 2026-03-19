@@ -332,7 +332,7 @@ export default function MyTeams() {
     return () => { unsubEntries(); unsubGroups(); unsubScores(); unsubSettings() }
   }, [user])
 
-  const isLocked = settings.isLocked
+  const isLocked = settings.isLocked || settings.isActive
   const countingCount = settings.countingPlayers || 6
 
   // Build a flat golfer map from groups for display
