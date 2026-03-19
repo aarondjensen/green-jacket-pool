@@ -3,3 +3,16 @@ dist
 .env
 .env.local
 .firebase
+{
+  "type": "service_account",
+  "project_id": "green-jacket-pool",
+  "private_key_id": "884cc5bd73e1f903ced2cfc649d4246b199e0a17",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC6SL/kcEQhlUAG\nUQ3b6FlTmuu2Mt+2YwtSMCOJilrpnpQgfjI0NEIqJ+MCW1wRVpEfgC+pEiCAtfHW\ni5snpuYW6EVLx5ikY8w2c2dPD617WwFsCpgJ7BZxHI+lPa1S+cnLJZGywI4Ix+Lf\nJGOV3sUrx7oLstOa8k1l8+bwfsUClmg+8YSWVwzdLIHw4ZRKmWtVQHxJNe6mqvYL\n0Y1uiHX7Ylxv1nMe6x/6vvgWk98/fc3LpwANNzQuFV96vqAUgC1UzhvKdctfyZUr\nhFjL/aagHpZ0cDIWP05ZFuLZZgRoyIct1sEbT1exgiq2XQ7COP7buQn7Nfux8WOt\ncalgdUmXAgMBAAECggEAHqJfGDiUI7exJzjGIC9mHTchYz2bh5ljH7l15qT/jWK8\nNlm6dNZROTCFBvqyOdG0HOuOKu4ltTT2l9MuiUdLmGHLH4qr4gDdcOjqiNhprZsK\nMVPOq/cMu744KzLo4XfdhRBhFPXQhcYlW4/W5qsTXr9CK7FVVipZqxYAmPUn/eQo\n0R29iSdxtiF909gop9FRDqGKO8aF6bPIva8dBRQ1QzOfHFVAottkCFuTf1LBTuLJ\nT+an2qymCw6P3AU3bPb/AmmZnMyMduPUCx0383QrLjVKVNwJ+FgjiwBco2c6HZ33\nnKlGXK+AohVPh2av84A9J+n5sHL+8fPMyvHqgpWVgQKBgQD3K+/Rs+/lZ+wVkMEs\nQtjf9K2r0hoMVKloZ590vmpWPFgSuu114kykxjkXclhTCgJzc6/+zTqSY6fJ4MFW\nUfYvi6U1UxOvgKtizqFWREvAvynCDkCIv5d37TVML0fXmB5ik7OjlCgCr6lxGo7r\nqF4f9QY0CcOTlza8hHm7cvPTFwKBgQDA8BOCkqn5nNHUWNvCeJqsRtKeXL+oZ5rb\nk4xUeF0P1XEz/EeicAg+tjZ5WmngCt3LFWvLEq11Gymj70L1H3yzubq+hxqhF8Af\nsbcNlURbYHbUd4Rnr/0gR1PKYXvbcLxC31tNjs4tw9EDs5/hm+YvdNu5cO0F6/0n\n9LTdA/ZNgQKBgG6nwOnFALVXXR4afCDwnF9HDylJGlhC3sTa/0woozqQMW3ROdX4\nxg9OnuicTGaAqLA/Lp+ICZzX+JosgOHAN9L5VbEVzE5Z8GB/2ULhuHhGHM+/yaxu\n+cS68Y117Vfbxl6jeVzWS0NImTcFiM5/xgPQkkJhzKkanWqwdD8zK21pAoGBAIWa\n+ne2JnyTKv7YVb4SlFFubdV6NsJglG0vfMLV4uPfE5hDQDvtRtheh9R7Vsvt2m8S\ns2WZ1oI8wBYkzoI+PrWajQX5OuiJMOMBxthiIEcCwucYqJjA1xGuMwj3frSUGdpZ\nH7nShVZNvoTIs5OgyMLeMnX1DD3IkLNFkqVmY/6BAoGAMsaMkq+mFYQYyobIJx8Q\nPz6mXj21O4dGxH5AZeCyKRqLeg5mim+W+X/qhYJ3+HjQ5F1TASI3N3GUFQWqcNjF\nirOqRXCVbqxsbAN7EMpE1z+9+D4aoZPq94A7YnMFJ1bsEfpcCYMr18rDRYq/C3sR\noYaN5WeFdlCKLan/XIufMaY=\n-----END PRIVATE KEY-----\n",
+  "client_email": "firebase-adminsdk-fbsvc@green-jacket-pool.iam.gserviceaccount.com",
+  "client_id": "108455559760629110831",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/firebase-adminsdk-fbsvc%40green-jacket-pool.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}

@@ -1,0 +1,3236 @@
+{
+  "year": 2025,
+  "entries": [
+    {
+      "teamName": "Aaron Jensen",
+      "total": -10,
+      "rank": "80.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Fleetwood",
+        "Internationals": "Woo Lee",
+        "Americans": "Henley",
+        "Major Winners": "Schauffele",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 0,
+        "INT": 6,
+        "USA": 9,
+        "MAJ": -4,
+        "DEB": 1,
+        "OWGR": 14,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Aaron Jensen 2",
+      "total": -9,
+      "rank": "85.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Conners",
+        "Americans": "Henley",
+        "Major Winners": "Thomas",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 2,
+        "INT": -8,
+        "USA": 9,
+        "MAJ": 2,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "John Seltzer",
+      "total": -25,
+      "rank": "10.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Henley",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 9,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 18
+    },
+    {
+      "teamName": "Harry Hadden",
+      "total": -11,
+      "rank": "76.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Straka",
+        "Americans": "Bhatia",
+        "Major Winners": "Morikawa",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -5,
+        "INT": 11,
+        "USA": 4,
+        "MAJ": -5,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Harry Hadden 2",
+      "total": -12,
+      "rank": "71.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Fleetwood",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Schauffele",
+        "Debutants": "Detry",
+        "OWGR Top 50": "English",
+        "J Bombs": "Poston"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 0,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": -4,
+        "DEB": 15,
+        "OWGR": 0,
+        "J": 6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "John Seltzer 2",
+      "total": -10,
+      "rank": "80.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Finau",
+        "Major Winners": "Morikawa",
+        "Debutants": "Detry",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 10,
+        "MAJ": -5,
+        "DEB": 15,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Josh Griffin",
+      "total": -13,
+      "rank": "66.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Hovland",
+        "Americans": "Finau",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "English",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 2,
+        "INT": -2,
+        "USA": 10,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Chuck Byrnes",
+      "total": -18,
+      "rank": "42.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Straka",
+        "Americans": "Harman",
+        "Major Winners": "Schauffele",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 11,
+        "USA": 1,
+        "MAJ": -4,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Chuck Byrnes 2",
+      "total": -23,
+      "rank": "18.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Homa",
+        "Internationals": "Conners",
+        "Americans": "Finau",
+        "Major Winners": "Thomas",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -3,
+        "INT": -8,
+        "USA": 10,
+        "MAJ": 2,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Joe O'Connell",
+      "total": -23,
+      "rank": "18.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "L McKenzie",
+      "total": -15,
+      "rank": "60.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Homa",
+        "Internationals": "Hovland",
+        "Americans": "Finau",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -3,
+        "INT": -2,
+        "USA": 10,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "David Lutz",
+      "total": 1,
+      "rank": "103.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Young",
+        "Internationals": "Woo Lee",
+        "Americans": "Henley",
+        "Major Winners": "Matsuyama",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 13,
+        "INT": 6,
+        "USA": 9,
+        "MAJ": -2,
+        "DEB": 15,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Nick Caponigro",
+      "total": -14,
+      "rank": "62.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Conners",
+        "Americans": "Henley",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Poston"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 2,
+        "INT": -8,
+        "USA": 9,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": 6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "T McKenzie",
+      "total": -25,
+      "rank": "10.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Morikawa",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "English",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -5,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": -5,
+        "DEB": 14,
+        "OWGR": 0,
+        "J": -1
+      },
+      "payout": 18
+    },
+    {
+      "teamName": "Mark Zywiol",
+      "total": -26,
+      "rank": "6.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Harman",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 1,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -5
+      },
+      "payout": 98
+    },
+    {
+      "teamName": "Jonathan Westra",
+      "total": -20,
+      "rank": "34.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Theegala",
+        "Major Winners": "Thomas",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 1,
+        "MAJ": 2,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Kurt Jensen",
+      "total": -16,
+      "rank": "52.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Kim",
+        "Americans": "Henley",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": 7,
+        "USA": 9,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Kurt Jensen 2",
+      "total": -14,
+      "rank": "62.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Clark",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": 4,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Jonathan Westra 2",
+      "total": -2,
+      "rank": "98.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Straka",
+        "Americans": "Zalatoris",
+        "Major Winners": "Morikawa",
+        "Debutants": "Echavarria",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 2,
+        "INT": 11,
+        "USA": 14,
+        "MAJ": -5,
+        "DEB": -4,
+        "OWGR": 14,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Alex Robinson",
+      "total": -17,
+      "rank": "49.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Henley",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 9,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Andy Harris",
+      "total": -13,
+      "rank": "66.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Young",
+        "Internationals": "Conners",
+        "Americans": "Bhatia",
+        "Major Winners": "Schauffele",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 13,
+        "INT": -8,
+        "USA": 4,
+        "MAJ": -4,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Andy Harris 2",
+      "total": -17,
+      "rank": "49.0",
+      "picks": {
+        "The Big 3": "Rahm",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -1,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Chris Warfield",
+      "total": -28,
+      "rank": "3.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Conners",
+        "Americans": "Zalatoris",
+        "Major Winners": "Morikawa",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -8,
+        "USA": 14,
+        "MAJ": -5,
+        "DEB": 1,
+        "OWGR": 14,
+        "J": -5
+      },
+      "payout": 230
+    },
+    {
+      "teamName": "Chris Warfield 2",
+      "total": -1,
+      "rank": "99.0",
+      "picks": {
+        "The Big 3": "Rahm",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Straka",
+        "Americans": "Henley",
+        "Major Winners": "Schauffele",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -1,
+        "TGL": -5,
+        "INT": 11,
+        "USA": 9,
+        "MAJ": -4,
+        "DEB": 15,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Stephen Hershfield",
+      "total": -9,
+      "rank": "85.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Woo Lee",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -5,
+        "INT": 6,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 15,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Dave Pitzer",
+      "total": -18,
+      "rank": "42.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Henley",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 9,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "David Lutz - Pops",
+      "total": 2,
+      "rank": "104.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Morikawa",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Spaun"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": -5,
+        "DEB": 14,
+        "OWGR": 14,
+        "J": 6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Bill Crawforth",
+      "total": -21,
+      "rank": "30.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Schauffele",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -5,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": -4,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Tyler Hooghe",
+      "total": -25,
+      "rank": "10.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Finau",
+        "Major Winners": "Schauffele",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 10,
+        "MAJ": -4,
+        "DEB": 1,
+        "OWGR": 1,
+        "J": -5
+      },
+      "payout": 18
+    },
+    {
+      "teamName": "Neil Hershfield",
+      "total": -22,
+      "rank": "26.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Theegala",
+        "Major Winners": "Morikawa",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Im"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 1,
+        "MAJ": -5,
+        "DEB": 15,
+        "OWGR": 1,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Tony Daniel",
+      "total": -23,
+      "rank": "18.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Conners",
+        "Americans": "Theegala",
+        "Major Winners": "Schauffele",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -8,
+        "USA": 1,
+        "MAJ": -4,
+        "DEB": 14,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Brian  Silver",
+      "total": -8,
+      "rank": "89.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Bhatia",
+        "Major Winners": "Morikawa",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Spaun"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 4,
+        "MAJ": -5,
+        "DEB": 14,
+        "OWGR": 14,
+        "J": 6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Brian  Silver 2",
+      "total": -22,
+      "rank": "26.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Straka",
+        "Americans": "Harman",
+        "Major Winners": "Matsuyama",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -5,
+        "INT": 11,
+        "USA": 1,
+        "MAJ": -2,
+        "DEB": 15,
+        "OWGR": 1,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Randy Rice",
+      "total": -8,
+      "rank": "89.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Homa",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Thomas",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -3,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": 2,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Brian Babcock",
+      "total": -24,
+      "rank": "14.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Conners",
+        "Americans": "Finau",
+        "Major Winners": "Morikawa",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -8,
+        "USA": 10,
+        "MAJ": -5,
+        "DEB": 14,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Paul Wesenberg",
+      "total": -23,
+      "rank": "18.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Paul Wesenberg 2",
+      "total": -1,
+      "rank": "99.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Woo Lee",
+        "Americans": "Finau",
+        "Major Winners": "Schauffele",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 2,
+        "INT": 6,
+        "USA": 10,
+        "MAJ": -4,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Ryan McKenzie",
+      "total": -12,
+      "rank": "71.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Hovland",
+        "Americans": "Harman",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 2,
+        "INT": -2,
+        "USA": 1,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Scott Rhoades",
+      "total": -21,
+      "rank": "30.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Woo Lee",
+        "Americans": "Harman",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -5,
+        "INT": 6,
+        "USA": 1,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 14,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Andrew Copp",
+      "total": -21,
+      "rank": "30.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Conners",
+        "Americans": "Henley",
+        "Major Winners": "Clark",
+        "Debutants": "Thompson",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -5,
+        "INT": -8,
+        "USA": 9,
+        "MAJ": 4,
+        "DEB": 1,
+        "OWGR": 1,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "TJ Crawforth",
+      "total": -28,
+      "rank": "3.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Straka",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "English",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": 11,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": -5
+      },
+      "payout": 230
+    },
+    {
+      "teamName": "Rob Elger",
+      "total": -26,
+      "rank": "6.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 98
+    },
+    {
+      "teamName": "Jennifer Jensen",
+      "total": -23,
+      "rank": "18.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Theegala",
+        "Major Winners": "Thomas",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 1,
+        "MAJ": 2,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Jennifer Jensen 2",
+      "total": -33,
+      "rank": "1.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Young",
+        "Internationals": "Conners",
+        "Americans": "Harman",
+        "Major Winners": "Morikawa",
+        "Debutants": "Echavarria",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Im"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 13,
+        "INT": -8,
+        "USA": 1,
+        "MAJ": -5,
+        "DEB": -4,
+        "OWGR": 1,
+        "J": -5
+      },
+      "payout": 650
+    },
+    {
+      "teamName": "Whitney Rhoades",
+      "total": -9,
+      "rank": "85.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Woo Lee",
+        "Americans": "Theegala",
+        "Major Winners": "Matsuyama",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 2,
+        "INT": 6,
+        "USA": 1,
+        "MAJ": -2,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Matthew McComb",
+      "total": -16,
+      "rank": "52.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Bhatia",
+        "Major Winners": "Morikawa",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 4,
+        "MAJ": -5,
+        "DEB": 15,
+        "OWGR": 1,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Matthew McComb 2",
+      "total": -13,
+      "rank": "66.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Thomas",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "English",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 2,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": 2,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Steve Delongchanmp",
+      "total": 2,
+      "rank": "104.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Young",
+        "Internationals": "Fitzpatrick",
+        "Americans": "Harman",
+        "Major Winners": "Bradley",
+        "Debutants": "Echavarria",
+        "OWGR Top 50": "English",
+        "J Bombs": "Spaun"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 13,
+        "INT": 4,
+        "USA": 1,
+        "MAJ": 9,
+        "DEB": -4,
+        "OWGR": 0,
+        "J": 6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Kinshuk Rajan",
+      "total": -26,
+      "rank": "6.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Bhatia",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 4,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 98
+    },
+    {
+      "teamName": "Kyle McManners",
+      "total": -14,
+      "rank": "62.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Young",
+        "Internationals": "Woo Lee",
+        "Americans": "Harman",
+        "Major Winners": "Morikawa",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Im"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 13,
+        "INT": 6,
+        "USA": 1,
+        "MAJ": -5,
+        "DEB": 14,
+        "OWGR": 1,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "David Kelley",
+      "total": -5,
+      "rank": "95.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Straka",
+        "Americans": "Zalatoris",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 2,
+        "INT": 11,
+        "USA": 14,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "David Kelley 2",
+      "total": -17,
+      "rank": "49.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Straka",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "English",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 11,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Jerry Conroy",
+      "total": -7,
+      "rank": "94.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Young",
+        "Internationals": "Hovland",
+        "Americans": "Harman",
+        "Major Winners": "Schauffele",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 13,
+        "INT": -2,
+        "USA": 1,
+        "MAJ": -4,
+        "DEB": 15,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Kyle Pitzer",
+      "total": -18,
+      "rank": "42.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Hovland",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -5,
+        "INT": -2,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "David Galant",
+      "total": -5,
+      "rank": "95.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Straka",
+        "Americans": "Zalatoris",
+        "Major Winners": "Morikawa",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 11,
+        "USA": 14,
+        "MAJ": -5,
+        "DEB": 14,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Kevin Jensen",
+      "total": 5,
+      "rank": "108.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Young",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Thomas",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 13,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": 2,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Brian Colpaert",
+      "total": -8,
+      "rank": "89.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Theegala",
+        "Major Winners": "Thomas",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 1,
+        "MAJ": 2,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Louie Davis",
+      "total": -20,
+      "rank": "34.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Harman",
+        "Major Winners": "Matsuyama",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 1,
+        "MAJ": -2,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Ann Marie Jensen",
+      "total": -23,
+      "rank": "18.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Zalatoris",
+        "Major Winners": "Matsuyama",
+        "Debutants": "Echavarria",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Im"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 14,
+        "MAJ": -2,
+        "DEB": -4,
+        "OWGR": 14,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Dan Butler",
+      "total": -16,
+      "rank": "52.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Henley",
+        "Major Winners": "Thomas",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Im"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 9,
+        "MAJ": 2,
+        "DEB": 0,
+        "OWGR": 14,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Bob Bergeron",
+      "total": -5,
+      "rank": "95.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Bhatia",
+        "Major Winners": "Thomas",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 4,
+        "MAJ": 2,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Mike Hershfield",
+      "total": -24,
+      "rank": "14.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Conners",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -5,
+        "INT": -8,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Jeff Wolber",
+      "total": -18,
+      "rank": "42.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "John Larrison",
+      "total": -18,
+      "rank": "42.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "Thompson",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 1,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Justin T. Bronkema",
+      "total": -14,
+      "rank": "62.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Fleetwood",
+        "Internationals": "Hovland",
+        "Americans": "Finau",
+        "Major Winners": "Matsuyama",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 0,
+        "INT": -2,
+        "USA": 10,
+        "MAJ": -2,
+        "DEB": 15,
+        "OWGR": 1,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Ken Rieger",
+      "total": -8,
+      "rank": "89.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Harman",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Spaun"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 1,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 14,
+        "J": 6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Alex Parker",
+      "total": -16,
+      "rank": "52.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Fleetwood",
+        "Internationals": "Fitzpatrick",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 0,
+        "INT": 4,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 1,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Alex Parker 2",
+      "total": 4,
+      "rank": "107.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Homa",
+        "Internationals": "Kim",
+        "Americans": "Finau",
+        "Major Winners": "Bradley",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -3,
+        "INT": 7,
+        "USA": 10,
+        "MAJ": 9,
+        "DEB": 14,
+        "OWGR": 1,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Mike Fox",
+      "total": -16,
+      "rank": "52.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Bhatia",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Im"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 4,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Dan Basile",
+      "total": 0,
+      "rank": "101.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Straka",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spaun"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 11,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": 6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Travis Faber",
+      "total": -22,
+      "rank": "26.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Theegala",
+        "Major Winners": "Matsuyama",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 1,
+        "MAJ": -2,
+        "DEB": 15,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Tim Conlin",
+      "total": -20,
+      "rank": "34.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Conners",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 2,
+        "INT": -8,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 14,
+        "OWGR": 11,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Brandon Monzon",
+      "total": -19,
+      "rank": "40.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Cam Bacarella",
+      "total": -10,
+      "rank": "80.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Bhatia",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Spaun"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 4,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": 6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Sean Pifer",
+      "total": -12,
+      "rank": "71.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Straka",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Im"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 11,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Al Monzon",
+      "total": -24,
+      "rank": "14.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Hovland",
+        "Americans": "Finau",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 2,
+        "INT": -2,
+        "USA": 10,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Justin Miller",
+      "total": -16,
+      "rank": "52.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Straka",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 11,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Carson Riegle",
+      "total": -25,
+      "rank": "10.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "Thompson",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 1,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 18
+    },
+    {
+      "teamName": "Aaron Baker",
+      "total": -20,
+      "rank": "34.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Straka",
+        "Americans": "Harman",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 11,
+        "USA": 1,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Aaron Baker 2",
+      "total": 5,
+      "rank": "108.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Young",
+        "Internationals": "Conners",
+        "Americans": "Bhatia",
+        "Major Winners": "Thomas",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 13,
+        "INT": -8,
+        "USA": 4,
+        "MAJ": 2,
+        "DEB": 14,
+        "OWGR": 14,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Bryan Dunn",
+      "total": 14,
+      "rank": "111.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Woo Lee",
+        "Americans": "Finau",
+        "Major Winners": "Bradley",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -5,
+        "INT": 6,
+        "USA": 10,
+        "MAJ": 9,
+        "DEB": 15,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Paul Rabaut",
+      "total": -8,
+      "rank": "89.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Straka",
+        "Americans": "Finau",
+        "Major Winners": "Morikawa",
+        "Debutants": "Thompson",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Poston"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 11,
+        "USA": 10,
+        "MAJ": -5,
+        "DEB": 1,
+        "OWGR": 1,
+        "J": 6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Kevin Hall",
+      "total": 3,
+      "rank": "106.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Fleetwood",
+        "Internationals": "Kim",
+        "Americans": "Theegala",
+        "Major Winners": "Bradley",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 0,
+        "INT": 7,
+        "USA": 1,
+        "MAJ": 9,
+        "DEB": 14,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Shaun Whitehouse",
+      "total": -22,
+      "rank": "26.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Fleetwood",
+        "Internationals": "Straka",
+        "Americans": "Zalatoris",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "English",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 0,
+        "INT": 11,
+        "USA": 14,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Eric Zaborniak",
+      "total": -16,
+      "rank": "52.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Straka",
+        "Americans": "Zalatoris",
+        "Major Winners": "Morikawa",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -5,
+        "INT": 11,
+        "USA": 14,
+        "MAJ": -5,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Don Adams",
+      "total": -12,
+      "rank": "71.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Kim",
+        "Americans": "Bhatia",
+        "Major Winners": "Thomas",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": 7,
+        "USA": 4,
+        "MAJ": 2,
+        "DEB": 14,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Grant Sininger",
+      "total": -15,
+      "rank": "60.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Conners",
+        "Americans": "Finau",
+        "Major Winners": "Bradley",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": -8,
+        "USA": 10,
+        "MAJ": 9,
+        "DEB": 1,
+        "OWGR": 11,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Grant Sininger 2",
+      "total": -10,
+      "rank": "80.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Straka",
+        "Americans": "Bhatia",
+        "Major Winners": "Schauffele",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 2,
+        "INT": 11,
+        "USA": 4,
+        "MAJ": -4,
+        "DEB": 15,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Rachael Steve",
+      "total": -23,
+      "rank": "18.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Bhatia",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 4,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Joe Elger",
+      "total": 0,
+      "rank": "101.0",
+      "picks": {
+        "The Big 3": "Rahm",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Hovland",
+        "Americans": "Henley",
+        "Major Winners": "Thomas",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -1,
+        "TGL": 2,
+        "INT": -2,
+        "USA": 9,
+        "MAJ": 2,
+        "DEB": 1,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Cait Bacarella",
+      "total": -11,
+      "rank": "76.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 2,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Caleb Kril",
+      "total": -11,
+      "rank": "76.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Hovland",
+        "Americans": "Finau",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 2,
+        "INT": -2,
+        "USA": 10,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Jamie Stanley",
+      "total": -26,
+      "rank": "6.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Homa",
+        "Internationals": "Hovland",
+        "Americans": "Henley",
+        "Major Winners": "Schauffele",
+        "Debutants": "Echavarria",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -3,
+        "INT": -2,
+        "USA": 9,
+        "MAJ": -4,
+        "DEB": -4,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 98
+    },
+    {
+      "teamName": "Joe Elger 2",
+      "total": -18,
+      "rank": "42.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Straka",
+        "Americans": "Zalatoris",
+        "Major Winners": "Schauffele",
+        "Debutants": "Thompson",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -5,
+        "INT": 11,
+        "USA": 14,
+        "MAJ": -4,
+        "DEB": 1,
+        "OWGR": 1,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Alex Zychowicz",
+      "total": -19,
+      "rank": "40.0",
+      "picks": {
+        "The Big 3": "Rahm",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Conners",
+        "Americans": "Zalatoris",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -1,
+        "TGL": -5,
+        "INT": -8,
+        "USA": 14,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 14,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Heather Pitzer",
+      "total": -20,
+      "rank": "34.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Fleetwood",
+        "Internationals": "Hovland",
+        "Americans": "Finau",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 0,
+        "INT": -2,
+        "USA": 10,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Adam Pace",
+      "total": -21,
+      "rank": "30.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "English",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Adam Pace 2",
+      "total": -24,
+      "rank": "14.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Henley",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "English",
+        "J Bombs": "Poston"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 9,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": 6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Daniel McGrath",
+      "total": -29,
+      "rank": "2.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Zalatoris",
+        "Major Winners": "Schauffele",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Im"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 14,
+        "MAJ": -4,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -5
+      },
+      "payout": 420
+    },
+    {
+      "teamName": "Daniel McGrath 2",
+      "total": -9,
+      "rank": "85.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Woo Lee",
+        "Americans": "Bhatia",
+        "Major Winners": "Matsuyama",
+        "Debutants": "Echavarria",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 2,
+        "INT": 6,
+        "USA": 4,
+        "MAJ": -2,
+        "DEB": -4,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Sarah Mckenzie",
+      "total": -20,
+      "rank": "34.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Hovland",
+        "Americans": "Finau",
+        "Major Winners": "Thomas",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Burns",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": -2,
+        "USA": 10,
+        "MAJ": 2,
+        "DEB": 0,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "RJ Umberger",
+      "total": -23,
+      "rank": "18.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Conners",
+        "Americans": "Henley",
+        "Major Winners": "Morikawa",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -6,
+        "INT": -8,
+        "USA": 9,
+        "MAJ": -5,
+        "DEB": 14,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Sarah McKenzie 2",
+      "total": 5,
+      "rank": "108.0",
+      "picks": {
+        "The Big 3": "Rahm",
+        "TGL Boyz": "Fleetwood",
+        "Internationals": "Woo Lee",
+        "Americans": "Henley",
+        "Major Winners": "Schauffele",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -1,
+        "TGL": 0,
+        "INT": 6,
+        "USA": 9,
+        "MAJ": -4,
+        "DEB": 14,
+        "OWGR": 14,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Jim Hile",
+      "total": -28,
+      "rank": "3.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Conners",
+        "Americans": "Zalatoris",
+        "Major Winners": "Morikawa",
+        "Debutants": "Rai",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -5,
+        "INT": -8,
+        "USA": 14,
+        "MAJ": -5,
+        "DEB": 1,
+        "OWGR": 1,
+        "J": -6
+      },
+      "payout": 230
+    },
+    {
+      "teamName": "Jim Hile 2",
+      "total": -10,
+      "rank": "80.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Fleetwood",
+        "Internationals": "Woo Lee",
+        "Americans": "Henley",
+        "Major Winners": "Schauffele",
+        "Debutants": "Pendrith",
+        "OWGR Top 50": "Hun An",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": 0,
+        "INT": 6,
+        "USA": 9,
+        "MAJ": -4,
+        "DEB": 14,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Salvador Delgado",
+      "total": -13,
+      "rank": "66.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Bhatia",
+        "Major Winners": "Morikawa",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 4,
+        "MAJ": -5,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Patrick Patton",
+      "total": -18,
+      "rank": "42.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Homa",
+        "Internationals": "Straka",
+        "Americans": "Theegala",
+        "Major Winners": "Schauffele",
+        "Debutants": "Rai",
+        "OWGR Top 50": "McCarthy",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -3,
+        "INT": 11,
+        "USA": 1,
+        "MAJ": -4,
+        "DEB": 1,
+        "OWGR": 1,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Patrick Patton 2",
+      "total": -16,
+      "rank": "52.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Cantlay",
+        "Internationals": "Hovland",
+        "Americans": "Harman",
+        "Major Winners": "Morikawa",
+        "Debutants": "Detry",
+        "OWGR Top 50": "English",
+        "J Bombs": "Im"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": 2,
+        "INT": -2,
+        "USA": 1,
+        "MAJ": -5,
+        "DEB": 15,
+        "OWGR": 0,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "TJ Gardner",
+      "total": -13,
+      "rank": "66.0",
+      "picks": {
+        "The Big 3": "McIlroy",
+        "TGL Boyz": "Homa",
+        "Internationals": "Kim",
+        "Americans": "Harman",
+        "Major Winners": "Thomas",
+        "Debutants": "McNealy",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Spieth"
+      },
+      "groupScores": {
+        "BIG3": -12,
+        "TGL": -3,
+        "INT": 7,
+        "USA": 1,
+        "MAJ": 2,
+        "DEB": 0,
+        "OWGR": 11,
+        "J": -1
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "TJ Gardner 2",
+      "total": -11,
+      "rank": "76.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Lowry",
+        "Internationals": "Fitzpatrick",
+        "Americans": "Bhatia",
+        "Major Winners": "Schauffele",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Glover",
+        "J Bombs": "Day"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -5,
+        "INT": 4,
+        "USA": 4,
+        "MAJ": -4,
+        "DEB": 15,
+        "OWGR": 14,
+        "J": -5
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "Ben Telian",
+      "total": -12,
+      "rank": "71.0",
+      "picks": {
+        "The Big 3": "Scheffler",
+        "TGL Boyz": "Aberg",
+        "Internationals": "Woo Lee",
+        "Americans": "Harman",
+        "Major Winners": "Matsuyama",
+        "Debutants": "Detry",
+        "OWGR Top 50": "Horschel",
+        "J Bombs": "Rose"
+      },
+      "groupScores": {
+        "BIG3": -5,
+        "TGL": -6,
+        "INT": 6,
+        "USA": 1,
+        "MAJ": -2,
+        "DEB": 15,
+        "OWGR": 11,
+        "J": -6
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "",
+      "total": 0,
+      "rank": "112.0",
+      "picks": {
+        "The Big 3": "",
+        "TGL Boyz": "",
+        "Internationals": "",
+        "Americans": "",
+        "Major Winners": "",
+        "Debutants": "",
+        "OWGR Top 50": "",
+        "J Bombs": ""
+      },
+      "groupScores": {
+        "BIG3": 0,
+        "TGL": 0,
+        "INT": 0,
+        "USA": 0,
+        "MAJ": 0,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": 0
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "",
+      "total": 0,
+      "rank": "112.0",
+      "picks": {
+        "The Big 3": "",
+        "TGL Boyz": "",
+        "Internationals": "",
+        "Americans": "",
+        "Major Winners": "",
+        "Debutants": "",
+        "OWGR Top 50": "",
+        "J Bombs": ""
+      },
+      "groupScores": {
+        "BIG3": 0,
+        "TGL": 0,
+        "INT": 0,
+        "USA": 0,
+        "MAJ": 0,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": 0
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "",
+      "total": 0,
+      "rank": "112.0",
+      "picks": {
+        "The Big 3": "",
+        "TGL Boyz": "",
+        "Internationals": "",
+        "Americans": "",
+        "Major Winners": "",
+        "Debutants": "",
+        "OWGR Top 50": "",
+        "J Bombs": ""
+      },
+      "groupScores": {
+        "BIG3": 0,
+        "TGL": 0,
+        "INT": 0,
+        "USA": 0,
+        "MAJ": 0,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": 0
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "",
+      "total": 0,
+      "rank": "112.0",
+      "picks": {
+        "The Big 3": "",
+        "TGL Boyz": "",
+        "Internationals": "",
+        "Americans": "",
+        "Major Winners": "",
+        "Debutants": "",
+        "OWGR Top 50": "",
+        "J Bombs": ""
+      },
+      "groupScores": {
+        "BIG3": 0,
+        "TGL": 0,
+        "INT": 0,
+        "USA": 0,
+        "MAJ": 0,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": 0
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "",
+      "total": 0,
+      "rank": "112.0",
+      "picks": {
+        "The Big 3": "",
+        "TGL Boyz": "",
+        "Internationals": "",
+        "Americans": "",
+        "Major Winners": "",
+        "Debutants": "",
+        "OWGR Top 50": "",
+        "J Bombs": ""
+      },
+      "groupScores": {
+        "BIG3": 0,
+        "TGL": 0,
+        "INT": 0,
+        "USA": 0,
+        "MAJ": 0,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": 0
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "",
+      "total": 0,
+      "rank": "112.0",
+      "picks": {
+        "The Big 3": "",
+        "TGL Boyz": "",
+        "Internationals": "",
+        "Americans": "",
+        "Major Winners": "",
+        "Debutants": "",
+        "OWGR Top 50": "",
+        "J Bombs": ""
+      },
+      "groupScores": {
+        "BIG3": 0,
+        "TGL": 0,
+        "INT": 0,
+        "USA": 0,
+        "MAJ": 0,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": 0
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "",
+      "total": 0,
+      "rank": "112.0",
+      "picks": {
+        "The Big 3": "",
+        "TGL Boyz": "",
+        "Internationals": "",
+        "Americans": "",
+        "Major Winners": "",
+        "Debutants": "",
+        "OWGR Top 50": "",
+        "J Bombs": ""
+      },
+      "groupScores": {
+        "BIG3": 0,
+        "TGL": 0,
+        "INT": 0,
+        "USA": 0,
+        "MAJ": 0,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": 0
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "",
+      "total": 0,
+      "rank": "112.0",
+      "picks": {
+        "The Big 3": "",
+        "TGL Boyz": "",
+        "Internationals": "",
+        "Americans": "",
+        "Major Winners": "",
+        "Debutants": "",
+        "OWGR Top 50": "",
+        "J Bombs": ""
+      },
+      "groupScores": {
+        "BIG3": 0,
+        "TGL": 0,
+        "INT": 0,
+        "USA": 0,
+        "MAJ": 0,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": 0
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "",
+      "total": 0,
+      "rank": "112.0",
+      "picks": {
+        "The Big 3": "",
+        "TGL Boyz": "",
+        "Internationals": "",
+        "Americans": "",
+        "Major Winners": "",
+        "Debutants": "",
+        "OWGR Top 50": "",
+        "J Bombs": ""
+      },
+      "groupScores": {
+        "BIG3": 0,
+        "TGL": 0,
+        "INT": 0,
+        "USA": 0,
+        "MAJ": 0,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": 0
+      },
+      "payout": 0
+    },
+    {
+      "teamName": "",
+      "total": 0,
+      "rank": "112.0",
+      "picks": {
+        "The Big 3": "",
+        "TGL Boyz": "",
+        "Internationals": "",
+        "Americans": "",
+        "Major Winners": "",
+        "Debutants": "",
+        "OWGR Top 50": "",
+        "J Bombs": ""
+      },
+      "groupScores": {
+        "BIG3": 0,
+        "TGL": 0,
+        "INT": 0,
+        "USA": 0,
+        "MAJ": 0,
+        "DEB": 0,
+        "OWGR": 0,
+        "J": 0
+      },
+      "payout": 0
+    }
+  ],
+  "greenJackets": [
+    {
+      "name": "Patrick Patton",
+      "year": 2024
+    },
+    {
+      "name": "Kurt Jensen",
+      "year": 2023
+    },
+    {
+      "name": "Ryan McKenzie",
+      "year": 2022
+    },
+    {
+      "name": "Ann Marie Jensen",
+      "year": 2021
+    },
+    {
+      "name": "Tim Conlin",
+      "year": 2020
+    },
+    {
+      "name": "Grant Sininger",
+      "year": 2019
+    },
+    {
+      "name": "Prib",
+      "year": 2018
+    },
+    {
+      "name": "Paul Sauter",
+      "year": 2017
+    },
+    {
+      "name": "Andy Harris",
+      "year": 2016
+    }
+  ],
+  "payouts": [
+    {
+      "place": 1,
+      "amount": 650
+    },
+    {
+      "place": 2,
+      "amount": 420
+    },
+    {
+      "place": 3,
+      "amount": 300
+    },
+    {
+      "place": 4,
+      "amount": 220
+    },
+    {
+      "place": 5,
+      "amount": 170
+    },
+    {
+      "place": 6,
+      "amount": 140
+    },
+    {
+      "place": 7,
+      "amount": 110
+    },
+    {
+      "place": 8,
+      "amount": 80
+    },
+    {
+      "place": 9,
+      "amount": 60
+    },
+    {
+      "place": 10,
+      "amount": 40
+    },
+    {
+      "place": 11,
+      "amount": 30
+    }
+  ],
+  "winner": "Aaron Jensen"
+}

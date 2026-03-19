@@ -296,6 +296,11 @@ export default function Leaderboard() {
             const isFirstNonFav = idx === favEntries.length && favEntries.length > 0
             const isEven = idx % 2 === 0
 
+            // Money line: first entry that is out of the money
+            const prevEntry = sorted[idx - 1]
+            const prevRankNum = prevEntry ? parseInt(prevEntry.rank) : null
+            const isMoneyLine = prevEntry && prevRankNum <= prizeCount && rankNum > prizeCount
+
             return (
               <div key={entry.id}>
                 {isFirstNonFav && (
@@ -306,9 +311,21 @@ export default function Leaderboard() {
                   </div>
                 )}
 
+                {/* Money line separator */}
+                {isMoneyLine && (
+                  <div className="flex items-center gap-2 px-3 py-1 bg-masters-dark/5 border-y-2 border-masters-green/30">
+                    <div className="flex-1 h-px bg-masters-green/20" />
+                    <span className="text-xs font-bold text-masters-green/50 tracking-widest uppercase">Out of the money</span>
+                    <div className="flex-1 h-px bg-masters-green/20" />
+                  </div>
+                )}
+
                 {(() => {
                   const isExpanded = expandedEntryId === entry.id
                   const counting = (entry.players || []).slice(0, countingCount)
+                  const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
+                  const rankLabel = tieCount > 1 ? `T${rankNum}` : `${rankNum}`
+                  const isFirst = rankNum === 1 && tieCount === 1
                   return (
                   <>
                   <div
@@ -318,15 +335,18 @@ export default function Leaderboard() {
                       ${isEven ? 'bg-white/60' : 'bg-masters-board'}
                       ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}
                   >
-                    <div className="col-span-1 flex flex-col items-center justify-center gap-0.5 flex-shrink-0">
-                      <span className={`text-sm font-bold leading-none ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
-                        {(() => {
-                          const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
-                          return tieCount > 1 ? `T${rankNum}` : `${rankNum}`
-                        })()}
+                    {/* Rank cell — with dim jacket watermark for sole leader */}
+                    <div className="col-span-1 flex flex-col items-center justify-center gap-0.5 flex-shrink-0 relative">
+                      {isFirst && (
+                        <img src="/favicon-96x96.png" alt=""
+                          className="absolute inset-0 w-full h-full object-contain opacity-10 pointer-events-none select-none"
+                          style={{filter:'grayscale(30%)'}} />
+                      )}
+                      <span className={`text-sm font-bold leading-none relative z-10 ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
+                        {rankLabel}
                       </span>
                       {inPrize && payoutByRank[rankNum] ? (
-                        <span className="font-bold text-masters-green leading-none" style={{fontSize:'9px'}}>
+                        <span className="font-bold text-masters-green leading-none relative z-10" style={{fontSize:'9px'}}>
                           ${payoutByRank[rankNum].toLocaleString()}
                         </span>
                       ) : null}
@@ -337,10 +357,12 @@ export default function Leaderboard() {
                         className={`p-0.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
                         <Star size={13} className={isFav ? 'fill-masters-green' : ''} />
                       </button>
-                      <p className="font-bold text-masters-dark text-sm truncate flex-1 min-w-0">
-                        {entry.entryName}
-                        {profileMap[entry.userId]?.isPastWinner && <GreenJacket />}
-                      </p>
+                      <div className="flex items-center gap-1 min-w-0 flex-1">
+                        <p className="font-bold text-masters-dark text-sm truncate">{entry.entryName}</p>
+                        {profileMap[entry.userId]?.isPastWinner && (
+                          <span className="flex-shrink-0"><GreenJacket /></span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="col-span-3 flex items-center justify-center flex-shrink-0">

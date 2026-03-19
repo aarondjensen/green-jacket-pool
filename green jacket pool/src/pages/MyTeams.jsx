@@ -355,6 +355,45 @@ export default function MyTeams() {
     return Math.max(...madeCut.map(s => s.totalScore))
   }, [golferScores])
 
+  const ordinal = (n) => {
+    const s = ['th','st','nd','rd']
+    const v = n % 100
+    return n + (s[(v-20)%10] || s[v] || s[0])
+  }
+
+  // Payout computation — mirrors Leaderboard logic
+  const payoutByRank = useMemo(() => {
+    const splits = settings.payoutSplits
+    const entryFee = parseFloat(settings.entryFee) || 0
+    const totalEntries = allEntries.length
+    const prizePool = entryFee * totalEntries
+    if (!splits?.length || prizePool === 0) return {}
+    const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
+    if (splitSum === 0) return {}
+    const baseAmounts = {}
+    splits.forEach((pct, i) => { baseAmounts[i + 1] = ((parseFloat(pct) || 0) / splitSum) * prizePool })
+    // Group by rank to handle ties
+    const rankGroups = {}
+    allEntries.forEach(e => {
+      const r = getEntryRank(e.id)
+      if (!r) return
+      const rn = r.rank
+      if (!rankGroups[rn]) rankGroups[rn] = 0
+      rankGroups[rn]++
+    })
+    const map = {}
+    Object.entries(rankGroups).forEach(([rank, tieCount]) => {
+      const r = parseInt(rank)
+      if (tieCount === 1) { if (baseAmounts[r]) map[r] = Math.round(baseAmounts[r]) }
+      else {
+        let combined = 0
+        for (let i = 0; i < tieCount; i++) combined += baseAmounts[r + i] || 0
+        if (combined > 0) map[r] = Math.round(combined / tieCount)
+      }
+    })
+    return map
+  }, [settings, allEntries])
+
   const findGolferScore = (name) => {
     const norm = normalizeName(name)
     if (scoreByName[norm]) return scoreByName[norm]
@@ -417,7 +456,7 @@ export default function MyTeams() {
     const found = ranked.find(e => e.id === entryId)
     if (!found) return null
     const tieCount = ranked.filter(e => e.rank === found.rank).length
-    return tieCount > 1 ? `T${found.rank}` : `${found.rank}`
+    return { rank: found.rank, isTie: tieCount > 1 }
     } catch (e) { return null }
   }
 
@@ -499,18 +538,32 @@ export default function MyTeams() {
             const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => {
               return sum + ((g.isCut || g.isWD) ? cutPenalty : g.score)
             }, 0)
-            const rank = getEntryRank(entry.id)
+            const rankInfo = getEntryRank(entry.id)
+            const rankNum = rankInfo?.rank ?? null
+            const isTie = rankInfo?.isTie ?? false
+            const rankLabel = rankNum ? (isTie ? `T${rankNum}` : ordinal(rankNum)) : null
+            const payout = rankNum ? payoutByRank[rankNum] : null
             return (
               <div key={num} className="bg-white rounded-2xl border border-masters-light shadow-sm px-3 pt-3 pb-2.5">
-                {/* Header — rank + score on right, name below */}
+                {/* Header */}
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-display text-sm text-masters-dark font-bold truncate flex-1 min-w-0">{entry.entryName}</h3>
+                  {/* Left: name + lock */}
+                  <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                    <h3 className="font-display text-sm text-masters-dark font-bold truncate min-w-0">{entry.entryName}</h3>
+                    {isLocked && <Lock size={10} className="text-amber-500 flex-shrink-0" />}
+                  </div>
+                  {/* Right: rank (+ payout) + score */}
                   <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                    {isLocked && <Lock size={10} className="text-amber-500" />}
-                    {rank
-                      ? <span className="bg-masters-green/10 text-masters-green text-xs font-bold px-2 py-0.5 rounded-full">{rank}</span>
-                      : <span className="bg-gray-100 text-gray-400 text-xs font-bold px-2 py-0.5 rounded-full">–</span>
-                    }
+                    {rankLabel ? (
+                      <div className="flex items-center gap-1">
+                        <span className="bg-masters-green/10 text-masters-green text-xs font-bold px-2 py-0.5 rounded-full">{rankLabel}</span>
+                        {payout && (
+                          <span className="text-xs font-bold text-masters-gold">${payout.toLocaleString()}</span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="bg-gray-100 text-gray-400 text-xs font-bold px-2 py-0.5 rounded-full">–</span>
+                    )}
                     <p className={`text-2xl font-bold font-display ${scoreColor(countingScore)}`}>{scoreDisplay(countingScore)}</p>
                   </div>
                 </div>

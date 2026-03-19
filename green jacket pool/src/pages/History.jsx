@@ -1,0 +1,223 @@
+import { useState, useEffect } from 'react'
+import { db, doc, collection, onSnapshot, getDocs, query, orderBy } from '../lib/firebase'
+import { Trophy, ChevronDown, ChevronUp } from 'lucide-react'
+
+const YEARS = [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016]
+
+const fmtScore = (s) => {
+  const n = Number(s)
+  if (!n) return 'E'
+  return n > 0 ? `+${n}` : `${n}`
+}
+
+const scoreColor = (s) => {
+  const n = Number(s)
+  if (n < 0) return 'text-red-500'
+  if (n > 0) return 'text-blue-600'
+  return 'text-gray-500'
+}
+
+const ordinal = (n) => {
+  const s = ['th','st','nd','rd'], v = n % 100
+  return n + (s[(v-20)%10] || s[v] || s[0])
+}
+
+function GreenJacketBadge() {
+  return <img src="/favicon-96x96.png" alt="Green Jacket" className="w-4 h-4 flex-shrink-0" />
+}
+
+export default function History() {
+  const [selectedYear, setSelectedYear] = useState(2025)
+  const [yearMeta, setYearMeta] = useState(null)
+  const [entries, setEntries] = useState([])
+  const [greenJackets, setGreenJackets] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [expandedId, setExpandedId] = useState(null)
+
+  // Load green jackets once
+  useEffect(() => {
+    getDocs(doc(db, 'history', 'greenJackets')).then(snap => {
+      if (snap.exists()) setGreenJackets(snap.data().winners || [])
+    }).catch(() => {})
+    // onSnapshot version for real-time
+    const unsub = onSnapshot(doc(db, 'history', 'greenJackets'), snap => {
+      if (snap.exists()) setGreenJackets(snap.data().winners || [])
+    })
+    return unsub
+  }, [])
+
+  // Load selected year
+  useEffect(() => {
+    setLoading(true)
+    setEntries([])
+    setExpandedId(null)
+
+    const unsubMeta = onSnapshot(doc(db, 'history', String(selectedYear)), snap => {
+      setYearMeta(snap.exists() ? snap.data() : null)
+    })
+
+    const entriesRef = collection(db, 'history', String(selectedYear), 'entries')
+    const q = query(entriesRef, orderBy('rankNum', 'asc'))
+    const unsubEntries = onSnapshot(q, snap => {
+      setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() })))
+      setLoading(false)
+    }, () => setLoading(false))
+
+    return () => { unsubMeta(); unsubEntries() }
+  }, [selectedYear])
+
+  const greenJacketThisYear = greenJackets.find(g => g.year === selectedYear)
+
+  return (
+    <div className="max-w-2xl mx-auto">
+      <div className="mb-4 flex items-center gap-3">
+        <h2 className="font-display text-2xl text-white">History</h2>
+        <Trophy size={18} className="text-masters-gold" />
+      </div>
+
+      {/* Year selector */}
+      <div className="flex gap-2 overflow-x-auto pb-1 mb-4 scrollbar-hide">
+        {YEARS.map(year => (
+          <button key={year} onClick={() => setSelectedYear(year)}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-bold transition-all
+              ${selectedYear === year
+                ? 'bg-masters-gold text-masters-dark'
+                : 'bg-white/10 text-white/50 hover:bg-white/20 hover:text-white'}`}>
+            {year}
+          </button>
+        ))}
+      </div>
+
+      {/* Tournament meta */}
+      {yearMeta && (
+        <div className="bg-white/5 rounded-2xl border border-white/10 p-4 mb-4">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <p className="text-white font-bold">{yearMeta.tournament} {selectedYear}</p>
+              <p className="text-white/40 text-xs mt-0.5">{yearMeta.entryCount} entries · ${yearMeta.prizePool?.toLocaleString()} prize pool</p>
+            </div>
+            {greenJacketThisYear && (
+              <div className="flex items-center gap-2 bg-masters-gold/10 border border-masters-gold/30 rounded-xl px-3 py-2">
+                <GreenJacketBadge />
+                <div>
+                  <p className="text-masters-gold text-xs font-bold leading-tight">{greenJacketThisYear.name}</p>
+                  <p className="text-masters-gold/60 text-xs leading-tight">Green Jacket</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Leaderboard */}
+      {loading ? (
+        <div className="flex items-center justify-center h-48">
+          <div className="w-8 h-8 border-4 border-masters-gold border-t-transparent rounded-full animate-spin" />
+        </div>
+      ) : entries.length === 0 ? (
+        <div className="text-center py-16">
+          <Trophy size={36} className="mx-auto mb-3 text-white/20" />
+          <p className="text-white/30 font-display text-lg">No data for {selectedYear}</p>
+          <p className="text-white/20 text-sm mt-1">Import the spreadsheet to view historical results</p>
+        </div>
+      ) : (
+        <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
+          {/* Header */}
+          <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest">
+            <div className="col-span-1 text-center">Pos</div>
+            <div className="col-span-8 pl-2">Team</div>
+            <div className="col-span-3 text-center">Total</div>
+          </div>
+
+          {entries.map((entry, idx) => {
+            const isExpanded = expandedId === entry.id
+            const rankNum = entry.rankNum || 999
+            const isTied = String(entry.rank).startsWith('T')
+            const rankLabel = rankNum < 999 ? (isTied ? entry.rank : ordinal(rankNum)) : '-'
+            const isEven = idx % 2 === 0
+            const isGreenJacket = greenJacketThisYear?.name === entry.teamName
+            const picks = entry.picks || {}
+            const groupScores = entry.groupScores || {}
+            const groupKeys = Object.keys(picks)
+
+            return (
+              <div key={entry.id}>
+                <div
+                  onClick={() => setExpandedId(isExpanded ? null : entry.id)}
+                  className={`grid grid-cols-12 gap-0 px-3 py-2.5 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border
+                    ${isExpanded ? '' : 'last:border-0'}
+                    ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}
+                >
+                  {/* Pos */}
+                  <div className="col-span-1 flex flex-col items-center justify-center gap-0.5">
+                    <span className={`text-sm font-bold leading-none ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
+                      {rankLabel}
+                    </span>
+                    {entry.payout > 0 && (
+                      <span className="font-bold text-masters-green leading-none" style={{fontSize:'9px'}}>
+                        ${entry.payout.toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Team */}
+                  <div className="col-span-8 pl-1 flex items-center gap-1.5 min-w-0">
+                    {isGreenJacket && <GreenJacketBadge />}
+                    <p className="font-bold text-masters-dark text-sm truncate">{entry.teamName}</p>
+                  </div>
+
+                  {/* Total */}
+                  <div className="col-span-3 flex items-center justify-center">
+                    <span className={`text-lg font-bold font-display ${scoreColor(entry.total)}`}>
+                      {fmtScore(entry.total)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Expanded picks row */}
+                {isExpanded && groupKeys.length > 0 && (
+                  <div className={`px-3 py-3 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}>
+                    <div className={`grid gap-x-2 gap-y-1.5`} style={{gridTemplateColumns: `repeat(${Math.min(groupKeys.length, 4)}, 1fr)`}}>
+                      {groupKeys.map(group => {
+                        const shortGroup = group.replace('The ', '').replace('OWGR Top 50', 'OWGR').replace('J Bombs', 'J')
+                        const scoreKey = group.replace('The Big 3','BIG3').replace('TGL Boyz','TGL').replace('Internationals','INT').replace('Americans','USA').replace('Major Winners','MAJ').replace('Debutants','DEB').replace('OWGR Top 50','OWGR').replace('J Bombs','J')
+                        const score = groupScores[scoreKey]
+                        return (
+                          <div key={group} className="flex flex-col">
+                            <span className="text-xs text-masters-dark/40 font-semibold leading-none truncate">{shortGroup}</span>
+                            <span className="text-xs text-masters-dark/70 font-bold truncate">{picks[group]}</span>
+                            {score !== undefined && (
+                              <span className={`text-xs font-bold leading-none ${scoreColor(score)}`}>{fmtScore(score)}</span>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* All-time Green Jacket roll */}
+      {greenJackets.length > 0 && (
+        <div className="mt-6 bg-masters-dark/40 rounded-2xl border border-white/10 p-4">
+          <p className="text-xs font-bold text-masters-gold/70 tracking-widest mb-3">GREEN JACKET WINNERS</p>
+          <div className="space-y-1.5">
+            {[...greenJackets].sort((a,b) => b.year - a.year).map(g => (
+              <div key={g.year} className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <GreenJacketBadge />
+                  <span className="text-white/80 text-sm font-semibold">{g.name}</span>
+                </div>
+                <span className="text-white/30 text-xs font-bold">{g.year}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

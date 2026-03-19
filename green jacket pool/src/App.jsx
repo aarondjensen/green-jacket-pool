@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { LoginPage, RegisterPage, VerifyPage } from './pages/AuthPages'
@@ -5,7 +6,9 @@ import Leaderboard from './pages/Leaderboard'
 import MyTeams from './pages/MyTeams'
 import AdminPanel from './pages/AdminPanel'
 import Stats from './pages/Stats'
-import { Trophy, Users, BarChart2, Shield, LogOut } from 'lucide-react'
+import History from './pages/History'
+import { Trophy, Users, BarChart2, Shield, LogOut, Clock } from 'lucide-react'
+import { db, doc, onSnapshot } from './lib/firebase'
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth()
@@ -27,6 +30,7 @@ function Layout({ children }) {
     { to: '/', label: 'My Teams', icon: Users },
     { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
     { to: '/stats', label: 'Stats', icon: BarChart2 },
+    { to: '/history', label: 'History', icon: Clock },
   ]
 
   return (
@@ -91,20 +95,33 @@ function Layout({ children }) {
 
 function AppRoutes() {
   const { user, loading } = useAuth()
+  const [tournamentActive, setTournamentActive] = useState(false)
+
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
+      if (snap.exists()) setTournamentActive(!!snap.data().isActive)
+    })
+    return unsub
+  }, [])
+
   if (loading) return (
     <div className="min-h-screen augusta-bg flex items-center justify-center">
       <div className="w-10 h-10 border-4 border-masters-gold border-t-transparent rounded-full animate-spin" />
     </div>
   )
+
+  const home = tournamentActive ? <Leaderboard /> : <MyTeams />
+
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route path="/register" element={user ? <Navigate to="/" replace /> : <RegisterPage />} />
       <Route path="/verify" element={<VerifyPage />} />
-      <Route path="/" element={<ProtectedRoute><Layout><MyTeams /></Layout></ProtectedRoute>} />
+      <Route path="/" element={<ProtectedRoute><Layout>{home}</Layout></ProtectedRoute>} />
       <Route path="/leaderboard" element={<ProtectedRoute><Layout><Leaderboard /></Layout></ProtectedRoute>} />
       <Route path="/my-teams" element={<ProtectedRoute><Layout><MyTeams /></Layout></ProtectedRoute>} />
       <Route path="/stats" element={<ProtectedRoute><Layout><Stats /></Layout></ProtectedRoute>} />
+      <Route path="/history" element={<ProtectedRoute><Layout><History /></Layout></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute><Layout><AdminPanel /></Layout></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

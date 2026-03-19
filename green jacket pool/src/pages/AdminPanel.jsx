@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch } from '../lib/firebase'
+import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch, deleteDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Save, CheckCircle, XCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, GripVertical, ChevronDown, ChevronUp } from 'lucide-react'
 
@@ -1359,6 +1359,62 @@ function SettingsTab({ settings, entries }) {
       <button onClick={save} disabled={saving}
         className="w-full bg-masters-green text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
         {saved ? <><CheckCircle size={16} /> Saved!</> : saving ? 'Saving...' : <><Save size={16} /> Save Settings</>}
+      </button>
+
+      {/* Reset for new tournament */}
+      <ResetTournamentCard />
+    </div>
+  )
+}
+
+function ResetTournamentCard() {
+  const [resetting, setResetting] = useState(false)
+  const [done, setDone] = useState(false)
+
+  const handleReset = async () => {
+    if (!confirm('Reset for new tournament?\n\nThis will:\n• Clear all golfer scores\n• Reset sync metadata\n• Reset tournament settings (isActive, isLocked, liveScoring)\n\nEntries, profiles, and history are preserved.')) return
+    setResetting(true)
+    try {
+      // Clear golferScores collection
+      const scoresSnap = await getDocs(collection(db, 'golferScores'))
+      const batch = writeBatch(db)
+      scoresSnap.forEach(d => batch.delete(d.ref))
+      await batch.commit()
+
+      // Clear players collection (will be re-fetched for new tournament)
+      const playersSnap = await getDocs(collection(db, 'players'))
+      const batch2 = writeBatch(db)
+      playersSnap.forEach(d => batch2.delete(d.ref))
+      await batch2.commit()
+
+      // Reset syncMeta
+      await setDoc(doc(db, 'settings', 'syncMeta'), {
+        lastSync: null, playerCount: 0, eventId: '', source: '',
+      })
+
+      // Reset tournament settings — preserve entryFee, payoutSplits, countingPlayers
+      await setDoc(doc(db, 'settings', 'tournament'), {
+        isActive: false,
+        isLocked: false,
+        liveScoring: false,
+        espnEventId: '',
+      }, { merge: true })
+
+      setDone(true)
+      setTimeout(() => setDone(false), 4000)
+    } catch (err) {
+      alert('Reset failed: ' + err.message)
+    }
+    setResetting(false)
+  }
+
+  return (
+    <div className="bg-red-50 border border-red-200 rounded-2xl p-4">
+      <p className="text-sm font-semibold text-red-700 mb-1">Reset for New Tournament</p>
+      <p className="text-xs text-red-500 mb-3">Clears scores, resets sync. Keeps entries, profiles, history, and payout settings.</p>
+      <button onClick={handleReset} disabled={resetting}
+        className="w-full py-2.5 rounded-xl font-semibold text-sm border border-red-300 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+        {done ? <><CheckCircle size={15} className="text-green-500" /> Reset complete</> : resetting ? 'Resetting...' : '🔄 Reset for New Tournament'}
       </button>
     </div>
   )
