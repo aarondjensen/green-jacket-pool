@@ -207,7 +207,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
       )}
 
       {/* Sticky team header */}
-      <div className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
+      <div id="team-sticky-header" className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
         {/* Row 1: team name | save button | counter */}
         <div className="flex items-center gap-2 mb-2">
           <input
