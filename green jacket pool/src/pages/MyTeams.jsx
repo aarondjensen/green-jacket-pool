@@ -443,12 +443,11 @@ export default function MyTeams() {
           <div className="w-5 h-5 border-2 border-masters-gold border-t-transparent rounded-full animate-spin" />
         </div>
       )}
-      <div className="mb-6">
+      <div className="mb-4">
         <h2 className="font-display text-2xl text-white">My Teams</h2>
-        <p className="text-white/50 text-sm mt-1">
-          {profile?.firstName} {profile?.lastName} • {entries.length}/2 teams
-          {!profile?.hasPaid && <span className="text-masters-gold ml-2">• Unpaid</span>}
-        </p>
+        {profile?.hasPaid
+          ? <span className="text-masters-green text-sm font-medium">✓ Paid</span>
+          : <span className="text-masters-gold text-sm">• Unpaid</span>}
       </div>
       {isLocked && (
         <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 mb-4">
@@ -505,7 +504,7 @@ export default function MyTeams() {
                             {g.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
                           </div>
                       }
-                      <span className="text-xs text-gray-600 font-medium text-center truncate w-full leading-tight">{g.name.split(' ').pop()}</span>
+                      <span className="text-sm text-gray-700 font-semibold text-center truncate w-full leading-tight">{g.name.split(' ').pop()}</span>
                       {g.score !== undefined && (
                         <span className={`text-xs font-bold leading-none ${g.isCut ? 'text-gray-400' : scoreColor(g.score)}`}>
                           {g.isCut ? 'CUT' : scoreDisplay(g.score)}
