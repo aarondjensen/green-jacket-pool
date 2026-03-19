@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, scoreDisplay, scoreColor } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Plus, Edit3, Save, Trash2, Lock, X, Check, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
@@ -17,7 +17,7 @@ const InitialsAvatar = ({ name }) => {
   )
 }
 
-function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
+function GolferGroup({ group, selected, onSelect, golferScores, isLocked, groupRef, onComplete }) {
   const picksAllowed = group.picksPerGroup || 1
   const selectedArr = Array.isArray(selected) ? selected : (selected ? [selected] : [])
   const groupComplete = selectedArr.length >= picksAllowed
@@ -25,28 +25,31 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
   const handleSelect = (golferId) => {
     if (isLocked) return
     if (picksAllowed === 1) {
-      // Toggle off if already selected, otherwise select
-      onSelect(group.id, selectedArr.includes(golferId) ? '' : golferId)
+      const newVal = selectedArr.includes(golferId) ? '' : golferId
+      onSelect(group.id, newVal)
+      if (newVal) onComplete?.()
     } else {
       const newSelected = selectedArr.includes(golferId)
         ? selectedArr.filter(id => id !== golferId)
         : selectedArr.length < picksAllowed ? [...selectedArr, golferId] : selectedArr
       onSelect(group.id, newSelected)
+      if (newSelected.length >= picksAllowed) onComplete?.()
     }
   }
 
   return (
-    <div className={`bg-white rounded-2xl shadow-sm overflow-hidden border-2 transition-colors ${groupComplete ? 'border-masters-green/40' : 'border-orange-300'}`}>
+    <div id={`group-${group.id}`} className={`bg-white rounded-2xl shadow-sm overflow-hidden border-2 transition-colors ${groupComplete ? 'border-masters-green/40' : 'border-orange-300'}`}>
       {/* Header */}
       <div className={`flex items-center justify-between px-3 py-2.5 ${groupComplete ? 'bg-masters-green/5' : 'bg-orange-50'}`}>
-        <span className={`font-bold text-sm ${groupComplete ? 'text-masters-green' : 'text-orange-600'}`}>{group.name}</span>
+        <div className="w-12" />
+        <span className={`font-bold text-sm text-center ${groupComplete ? 'text-masters-green' : 'text-orange-600'}`}>{group.name}</span>
         <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${groupComplete ? 'bg-masters-green/10 text-masters-green' : 'bg-orange-100 text-orange-600'}`}>
           {selectedArr.length}/{picksAllowed}
         </span>
       </div>
       {/* 3-column golfer grid */}
       <div className="px-3 py-3">
-        <div className="grid grid-cols-3 gap-y-3 gap-x-2 pb-1">
+        <div className="grid grid-cols-3 gap-y-3 gap-x-2 pb-1 place-items-center">
           {(group.golfers || []).map(golfer => {
             const gs = golferScores[golfer.id] || {}
             const isSelected = selectedArr.includes(golfer.id)
@@ -268,21 +271,31 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
         </div>
       ) : (
         <div className="space-y-3 mb-4">
-          {groups.map(group => (
-            <GolferGroup key={group.id} group={group}
-              selected={picks[group.id]}
-              onSelect={(gId, val) => {
-                const newPicks = { ...picks, [gId]: val }
-                setPicks(newPicks)
-                const g = groups.find(x => x.id === gId)
-                const golferName = Array.isArray(val)
-                  ? g?.golfers?.find(gl => gl.id === val[val.length-1])?.name
-                  : g?.golfers?.find(gl => gl.id === val)?.name
-                if (golferName) showToast(`${golferName.split(' ').pop()} selected`)
-                autoSave(newPicks)
-              }}
-              golferScores={golferScores} isLocked={isLocked} />
-          ))}
+          {groups.map((group, idx) => {
+            const nextGroupId = groups[idx + 1]?.id
+            return (
+              <GolferGroup key={group.id} group={group}
+                selected={picks[group.id]}
+                onSelect={(gId, val) => {
+                  const newPicks = { ...picks, [gId]: val }
+                  setPicks(newPicks)
+                  const g = groups.find(x => x.id === gId)
+                  const golferName = Array.isArray(val)
+                    ? g?.golfers?.find(gl => gl.id === val[val.length-1])?.name
+                    : g?.golfers?.find(gl => gl.id === val)?.name
+                  if (golferName) showToast(`${golferName.split(' ').pop()} selected`)
+                  autoSave(newPicks)
+                }}
+                onComplete={() => {
+                  if (nextGroupId) {
+                    setTimeout(() => {
+                      document.getElementById(`group-${nextGroupId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }, 150)
+                  }
+                }}
+                golferScores={golferScores} isLocked={isLocked} />
+            )
+          })}
         </div>
       )}
       {error && <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-3"><AlertCircle size={16} className="text-red-500" /><p className="text-sm text-red-600">{error}</p></div>}
