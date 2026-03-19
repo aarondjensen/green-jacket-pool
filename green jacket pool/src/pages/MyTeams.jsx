@@ -526,7 +526,9 @@ export default function MyTeams() {
                         {g.isCut ? 'CUT' : g.isWD ? 'WD' : scoreDisplay(g.score)}
                       </span>
                       {!g.isCut && !g.isWD && g.thru && g.thru !== '-' && (
-                        <span className="text-xs text-gray-400 leading-none">{g.thru === 'F' ? 'F' : `Thru ${g.thru}`}</span>
+                        <span className="text-xs text-gray-400 leading-none">
+                          {g.thru === 'F' ? 'F' : /^\d+$/.test(g.thru) ? `Thru ${g.thru}` : g.thru}
+                        </span>
                       )}
                     </div>
                   ))}

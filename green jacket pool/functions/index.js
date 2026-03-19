@@ -115,6 +115,24 @@ function getMaxLinescore(competitors, roundIndex) {
   return max
 }
 
+function getThru(player, isCut) {
+  const status = player.status?.displayValue || ''
+  const type = player.status?.type?.name || ''
+  // Player has finished their round
+  if (type === 'STATUS_FINISHED' || type === 'STATUS_PLAY_COMPLETE') return 'F'
+  // Player is currently playing — use hole number
+  if (player.status?.thru && player.status.thru > 0) return String(player.status.thru)
+  // Player is cut
+  if (isCut) return 'CUT'
+  // Player hasn't started — show tee time if available
+  const teeTime = player.status?.teeTimeDisplay || player.teeTime || ''
+  if (teeTime) return teeTime
+  // Status text like "8:30 AM" or "12:47 PM" sometimes lives in displayValue
+  if (status && !['', '-', 'E', 'CUT', 'WD', 'DQ'].includes(status) && /[AP]M/.test(status)) return status
+  // Truly not started and no tee time yet
+  return '-'
+}
+
 function normalizeName(name) {
   return (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss')
@@ -161,7 +179,7 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
       const rd4 = parseLinescoreValue(player, 3, rd4Max)
       const totalScore = rd1 + rd2 + rd3 + rd4
       const position = isCut ? 'CUT' : (player.status?.position?.displayValue || '-')
-      const thru = String(player.status?.thru || (isCut ? 'CUT' : 'F'))
+      const thru = getThru(player, isCut)
       const headshot = player.athlete?.headshot?.href ||
         `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
       const docId = normalizeName(fullName).replace(/\s+/g, '_')
@@ -311,7 +329,7 @@ exports.syncScoresScheduled = functions.pubsub
           totalScore, rd1, rd2, rd3, rd4,
           isCut, isWD, headshot,
           position: isCut ? 'CUT' : (player.status?.position?.displayValue || '-'),
-          thru: String(player.status?.thru || (isCut ? 'CUT' : 'F')),
+          thru: getThru(player, isCut),
           espnId: player.athlete?.id || '',
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }, { merge: true })
