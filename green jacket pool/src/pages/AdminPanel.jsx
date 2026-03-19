@@ -819,6 +819,7 @@ function RostersTab({ entries, profiles }) {
   const [saving, setSaving] = useState(null)
   const [groups, setGroups] = useState([])
   const [incompleteOnly, setIncompleteOnly] = useState(false)
+  const [withdrawnFilter, setWithdrawnFilter] = useState(false)
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'settings', 'groups'), snap => {
@@ -834,6 +835,13 @@ function RostersTab({ entries, profiles }) {
     ? entries.filter(e => (e.golferIds || []).length < totalRequired).length
     : 0
   profiles.forEach(p => { profileMap[p.id] = p })
+
+  const validGolferIds = new Set(allGolfers.map(g => g.id))
+  const affectedEntryIds = new Set(
+    entries
+      .filter(e => (e.golferIds || []).some(id => !validGolferIds.has(id)))
+      .map(e => e.id)
+  )
 
   const saveEntryName = async (entryId, newName) => {
     if (!newName?.trim()) return
@@ -851,6 +859,7 @@ function RostersTab({ entries, profiles }) {
 
   const filtered = entries.filter(e => {
     if (incompleteOnly && totalRequired > 0 && (e.golferIds || []).length >= totalRequired) return false
+    if (withdrawnFilter && !affectedEntryIds.has(e.id)) return false
     const q = search.toLowerCase()
     if (!q) return true
     const prof = profileMap[e.userId]
@@ -874,6 +883,12 @@ function RostersTab({ entries, profiles }) {
           className={`flex-shrink-0 text-xs font-semibold px-3 py-2 rounded-xl border transition-colors ${incompleteOnly ? 'bg-orange-500 text-white border-orange-500' : 'bg-white border-gray-200 text-gray-500 hover:border-orange-300 hover:text-orange-500'}`}>
           ⚠ {incompleteCount}
         </button>
+        {affectedEntryIds.size > 0 && (
+          <button onClick={() => setWithdrawnFilter(f => !f)}
+            className={`flex-shrink-0 text-xs font-semibold px-3 py-2 rounded-xl border transition-colors ${withdrawnFilter ? 'bg-red-500 text-white border-red-500' : 'bg-white border-red-200 text-red-500 hover:bg-red-50'}`}>
+            🚫 {affectedEntryIds.size}
+          </button>
+        )}
       </div>
       <div className="space-y-2">
         {filtered.map(entry => {
@@ -888,7 +903,7 @@ function RostersTab({ entries, profiles }) {
             : null
 
           return (
-            <div key={entry.id} className={`bg-white rounded-xl border p-3 ${isIncomplete ? 'border-orange-300 bg-orange-50' : !hasProfile ? 'border-orange-200 bg-orange-50/50' : 'border-masters-light'}`}>
+            <div key={entry.id} className={`bg-white rounded-xl border p-3 ${affectedEntryIds.has(entry.id) ? 'border-red-300 bg-red-50' : isIncomplete ? 'border-orange-300 bg-orange-50' : !hasProfile ? 'border-orange-200 bg-orange-50/50' : 'border-masters-light'}`}>
               {/* Team name + user inline */}
               <div className="flex items-start gap-2 mb-1">
                 <input
@@ -898,14 +913,17 @@ function RostersTab({ entries, profiles }) {
                   onBlur={() => { if (isDrafting) saveEntryName(entry.id, draftVal) }}
                   onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }}
                   placeholder="Team name..."
-                  className={`text-sm font-bold bg-transparent focus:outline-none focus:border-b focus:border-masters-green min-w-0 truncate w-28 flex-shrink-0 ${isIncomplete ? 'text-orange-700' : 'text-gray-800'}`}
+                  className={`text-sm font-bold bg-transparent focus:outline-none focus:border-b focus:border-masters-green min-w-0 truncate w-28 flex-shrink-0 ${affectedEntryIds.has(entry.id) ? 'text-red-700' : isIncomplete ? 'text-orange-700' : 'text-gray-800'}`}
                 />
                 <span className="text-gray-300 flex-shrink-0 text-sm">·</span>
                 {userLabel
                   ? <p className="text-xs text-gray-500 truncate flex-1 mt-0.5">{userLabel}</p>
                   : <p className="text-xs text-orange-400 font-medium mt-0.5 flex-1">⚠ No profile · uid: {entry.userId?.slice(0,8)}…</p>
                 }
-                {isIncomplete && (
+                {affectedEntryIds.has(entry.id) && (
+                  <span className="text-xs font-semibold bg-red-100 text-red-600 px-2 py-0.5 rounded-full flex-shrink-0">🚫 WD</span>
+                )}
+                {isIncomplete && !affectedEntryIds.has(entry.id) && (
                   <span className="text-xs font-bold text-orange-500 flex-shrink-0">⚠ {picks.length}/{totalRequired}</span>
                 )}
                 {isDrafting && (
@@ -915,9 +933,18 @@ function RostersTab({ entries, profiles }) {
                   </button>
                 )}
               </div>
-              {/* Golfer picks — last names only */}
+              {/* Golfer picks — last names only, withdrawn picks highlighted */}
               {picks.length > 0
-                ? <p className="text-xs text-gray-400 leading-relaxed">{picks.map(id => fmtGolfer(id)).filter(Boolean).join(' · ')}</p>
+                ? <p className="text-xs leading-relaxed">
+                    {picks.map(id => {
+                      const name = fmtGolfer(id)
+                      const isWD = !validGolferIds.has(id)
+                      if (isWD) {
+                        return <span key={id} className="text-red-500 font-semibold line-through">{name || id} </span>
+                      }
+                      return <span key={id} className="text-gray-400">{name}{' · '}</span>
+                    })}
+                  </p>
                 : <p className="text-xs text-orange-400 font-medium">No picks made yet</p>
               }
             </div>
