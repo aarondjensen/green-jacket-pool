@@ -684,15 +684,28 @@ function ScoresTab() {
           .replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss')
           .replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
 
+      const formatTeeTime = (isoStr) => {
+        try {
+          const d = new Date(isoStr)
+          if (isNaN(d)) return isoStr
+          return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/New_York' })
+        } catch { return isoStr }
+      }
+
       const getThru = (player, isCut) => {
         const type = player.status?.type?.name || ''
         const displayValue = player.status?.displayValue || ''
         const thru = player.status?.thru
         if (isCut) return 'CUT'
-        if (type === 'STATUS_SCHEDULED') return displayValue || '-'
+        if (type === 'STATUS_SCHEDULED') {
+          // displayValue is an ISO timestamp e.g. "2026-03-19T16:47:00Z"
+          return displayValue ? formatTeeTime(displayValue) : '-'
+        }
         if (type === 'STATUS_ACTIVE' || (thru && thru > 0)) return String(thru)
         if (type === 'STATUS_FINISHED' || type === 'STATUS_PLAY_COMPLETE' ||
             type === 'STATUS_FINAL' || displayValue === 'F') return 'F'
+        // Fallback: if displayValue looks like ISO, format it as tee time
+        if ((!thru || thru === 0) && displayValue && /T\d{2}:\d{2}/.test(displayValue)) return formatTeeTime(displayValue)
         if ((!thru || thru === 0) && displayValue && /\d:\d{2}/.test(displayValue)) return displayValue
         return displayValue || '-'
       }

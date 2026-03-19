@@ -123,28 +123,35 @@ function getMaxLinescore(competitors, roundIndex) {
   return max
 }
 
+function formatTeeTime(isoStr) {
+  try {
+    const d = new Date(isoStr)
+    if (isNaN(d)) return isoStr
+    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/New_York' })
+  } catch (e) { return isoStr }
+}
+
 function getThru(player, isCut) {
   const type = player.status?.type?.name || ''
   const displayValue = player.status?.displayValue || ''
   const thru = player.status?.thru
 
-  // Cut or WD
   if (isCut) return 'CUT'
 
-  // Player scheduled but not yet started — displayValue holds the tee time e.g. "12:47 PM"
-  if (type === 'STATUS_SCHEDULED') return displayValue || '-'
+  // Not yet started — displayValue is an ISO timestamp e.g. "2026-03-19T16:47:00Z"
+  if (type === 'STATUS_SCHEDULED') return displayValue ? formatTeeTime(displayValue) : '-'
 
-  // Player actively playing — thru is the hole number
+  // Actively playing
   if (type === 'STATUS_ACTIVE' || (thru && thru > 0)) return String(thru)
 
-  // Player finished their round
+  // Finished
   if (type === 'STATUS_FINISHED' || type === 'STATUS_PLAY_COMPLETE' ||
       type === 'STATUS_FINAL' || displayValue === 'F') return 'F'
 
-  // Fallback: if thru is 0 and displayValue looks like a time, it\'s a tee time
+  // Fallback: ISO-looking displayValue with thru=0
+  if ((!thru || thru === 0) && displayValue && /T\d{2}:\d{2}/.test(displayValue)) return formatTeeTime(displayValue)
   if ((!thru || thru === 0) && displayValue && /\d:\d{2}/.test(displayValue)) return displayValue
 
-  // Default
   return displayValue || '-'
 }
 
