@@ -229,7 +229,8 @@ export default function Leaderboard() {
   }, [rawScores])
 
   const countingCount = settings.countingPlayers || 6
-  const prizeCount = Math.max(1, Math.ceil(entries.length * ((settings.topPercentPaid || 10) / 100)))
+  // Drive prizeCount from the actual number of payout splits configured in admin
+  const prizeCount = settings.payoutSplits?.length || Math.max(1, Math.ceil(entries.length * ((settings.topPercentPaid || 10) / 100)))
 
   // Compute full ranked leaderboard
   const rankedEntries = useMemo(() => {

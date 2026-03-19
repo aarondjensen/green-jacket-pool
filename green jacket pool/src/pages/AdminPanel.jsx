@@ -1270,22 +1270,40 @@ function SettingsTab({ settings, entries }) {
     setForm(prev => ({ ...prev, ...settings }))
   }, [settings])
 
-  const save = async () => {
+  const saveNow = async (updatedForm) => {
     setSaving(true)
-    await setDoc(doc(db, 'settings', 'tournament'), { ...form, updatedAt: serverTimestamp() }, { merge: true })
+    await setDoc(doc(db, 'settings', 'tournament'), { ...updatedForm, updatedAt: serverTimestamp() }, { merge: true })
     setSaving(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
 
+  const save = () => saveNow(form)
+
+  const handleToggle = (field, activeColor) => {
+    const currentVal = form[field]
+    // Turning off a live toggle — confirm first
+    if (currentVal) {
+      const labels = { isActive: 'Tournament Active', isLocked: 'Lock Rosters' }
+      const warnings = {
+        isActive: 'Turn off "Tournament Active"? This will hide picks and stats from all users.',
+        isLocked: 'Unlock rosters? This will allow entrants to change their picks again.',
+      }
+      if (!confirm(warnings[field] || `Turn off "${labels[field] || field}"?`)) return
+    }
+    const next = { ...form, [field]: !currentVal }
+    setForm(next)
+    saveNow(next)
+  }
+
   const Toggle = ({ field, label, desc, activeColor = '#1a5c38' }) => (
-    <div className="flex items-center justify-between py-3 border-b border-gray-50 last:border-0">
-      <div>
+    <div className="flex items-start justify-between py-3 border-b border-gray-50 last:border-0 gap-4">
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-gray-700">{label}</p>
         {desc && <p className="text-xs text-gray-400 mt-0.5">{desc}</p>}
       </div>
-      <button onClick={() => setForm(prev => ({ ...prev, [field]: !prev[field] }))}
-        className="w-12 h-6 rounded-full transition-colors relative flex-shrink-0 ml-4"
+      <button onClick={() => handleToggle(field, activeColor)}
+        className="w-12 h-6 rounded-full transition-colors relative flex-shrink-0 mt-0.5"
         style={{ backgroundColor: form[field] ? activeColor : '#e5e7eb' }}>
         <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${form[field] ? 'translate-x-6' : 'translate-x-0.5'}`} />
       </button>
@@ -1295,9 +1313,11 @@ function SettingsTab({ settings, entries }) {
   return (
     <div className="space-y-4">
       {/* Tournament status */}
-      <div className="bg-white rounded-2xl border border-masters-light p-4">
+      <div className="bg-white rounded-2xl border border-masters-light p-4 overflow-hidden">
         <p className="text-xs font-bold text-gray-500 tracking-wider mb-1">Tournament Status</p>
-        <Toggle field="isActive" label="Tournament Active" desc="Shows LIVE badge on leaderboard" />
+        {saving && <p className="text-xs text-masters-green mb-1">Saving…</p>}
+        {saved && <p className="text-xs text-masters-green mb-1">✓ Saved</p>}
+        <Toggle field="isActive" label="Tournament Active" desc="Reveals picks, stats, and scores to all users" />
         <Toggle field="isLocked" label="Lock Rosters" desc="Prevents entrants from changing picks" activeColor="#f59e0b" />
       </div>
 
