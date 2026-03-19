@@ -300,6 +300,8 @@ export default function MyTeams() {
   const [settings, setSettings] = useState({})
   const [editing, setEditing] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [touchStart, setTouchStart] = useState(null)
 
   useEffect(() => {
     if (!user) return
@@ -385,18 +387,6 @@ export default function MyTeams() {
     await deleteDoc(doc(db, 'entries', entryId))
   }
 
-  // Auto-open team 1 editor for new users
-  useEffect(() => {
-    if (!loading && entries.length === 0 && groups.length > 0 && editing === null) {
-      setEditing(1)
-    }
-  }, [loading, entries.length, groups.length])
-
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-10 h-10 border-4 border-masters-green border-t-transparent rounded-full animate-spin" /></div>
-
-  const [refreshing, setRefreshing] = useState(false)
-  const [touchStart, setTouchStart] = useState(null)
-
   const handleTouchStart = (e) => setTouchStart(e.touches[0].clientY)
   const handleTouchEnd = async (e) => {
     if (!touchStart) return
@@ -408,6 +398,15 @@ export default function MyTeams() {
     }
     setTouchStart(null)
   }
+
+  // Auto-open team 1 editor for new users
+  useEffect(() => {
+    if (!loading && entries.length === 0 && groups.length > 0 && editing === null) {
+      setEditing(1)
+    }
+  }, [loading, entries.length, groups.length])
+
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-10 h-10 border-4 border-masters-green border-t-transparent rounded-full animate-spin" /></div>
 
   if (editing !== null) {
     const entry = entries.find(e => e.entryNumber === editing)
