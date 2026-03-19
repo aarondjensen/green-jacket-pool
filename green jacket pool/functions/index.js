@@ -174,6 +174,19 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
     const batch = db.batch()
     let updated = 0
 
+    // Debug: log status shape for first 3 players to diagnose thru/tee time field
+    console.log('DEBUG status sample:', JSON.stringify(
+      competitors.slice(0, 3).map(p => ({
+        name: p.athlete?.displayName,
+        statusType: p.status?.type?.name,
+        displayValue: p.status?.displayValue,
+        thru: p.status?.thru,
+        teeTime: p.teeTime,
+        statusKeys: Object.keys(p.status || {}),
+        topLevelKeys: Object.keys(p),
+      }))
+    ))
+
     competitors.forEach(player => {
       const fullName = player.athlete?.displayName || ''
       const lastName = fullName.split(' ').slice(1).join(' ') || fullName
