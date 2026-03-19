@@ -326,7 +326,6 @@ export default function Leaderboard() {
           {/* Column headers — Pos | Total | Team (with inline search) */}
           <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest">
             <div className="col-span-1 text-center flex-shrink-0">Pos</div>
-            <div className="col-span-3 flex items-center justify-center flex-shrink-0">Total</div>
             <div className="col-span-8 flex items-center gap-1.5 pl-1 min-w-0">
               {!showSearch && <span>Team</span>}
               <button onClick={() => setShowSearch(s => !s)}
@@ -339,6 +338,7 @@ export default function Leaderboard() {
                   className="flex-1 min-w-0 bg-transparent border-b border-white/30 text-white placeholder-white/30 focus:outline-none focus:border-masters-gold/70 text-xs py-0.5" />
               )}
             </div>
+            <div className="col-span-3 flex items-center justify-center flex-shrink-0">Total</div>
           </div>
 
           {favEntries.length > 0 && (
@@ -385,12 +385,6 @@ export default function Leaderboard() {
                     ) : null}
                   </div>
 
-                  <div className="col-span-3 flex items-center justify-center flex-shrink-0">
-                    <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
-                      {fmtScore(entry.score)}
-                    </span>
-                  </div>
-
                   <div className="col-span-8 pl-1 flex items-center gap-1.5 min-w-0">
                     <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
                       className={`p-0.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
@@ -411,6 +405,12 @@ export default function Leaderboard() {
                         <p className="text-xs text-masters-dark/30 mt-0.5 italic">Picks hidden until tournament starts</p>
                       )}
                     </div>
+                  </div>
+
+                  <div className="col-span-3 flex items-center justify-center flex-shrink-0">
+                    <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
+                      {fmtScore(entry.score)}
+                    </span>
                   </div>
                 </div>
               </div>
