@@ -38,9 +38,9 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
   }
 
   return (
-    <div id={`group-${group.id}`} className={`rounded-2xl shadow-sm overflow-hidden border-2 transition-all duration-300 ${groupComplete ? 'border-masters-green/50 bg-green-50' : 'border-gray-200 bg-white'}`}>
+    <div id={`group-${group.id}`} className={`rounded-2xl shadow-sm overflow-hidden border-2 transition-all duration-300 ${groupComplete ? 'border-masters-green bg-green-100' : 'border-gray-200 bg-white'}`}>
       {/* Header */}
-      <div className={`flex items-center justify-between px-3 py-2.5 transition-colors ${groupComplete ? 'bg-masters-green/10' : 'bg-gray-50'}`}>
+      <div className={`flex items-center justify-between px-3 py-2.5 transition-colors ${groupComplete ? 'bg-masters-green/20' : 'bg-gray-50'}`}>
         <div className="w-12" />
         <span className={`font-bold text-sm text-center transition-colors ${groupComplete ? 'text-masters-green' : 'text-gray-700'}`}>{group.name}</span>
         <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${groupComplete ? 'bg-masters-green/10 text-masters-green' : 'bg-orange-100 text-orange-600'}`}>
@@ -189,11 +189,12 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
     setSaving(false)
   }
 
-  // Build flat list of all selected golfers in order
-  const selectedGolfers = groups.flatMap(g => {
+  // One golfer per group slot (first pick per group), indexed by group position
+  const selectedByGroup = groups.map(g => {
     const sel = picks[g.id]
     const ids = Array.isArray(sel) ? sel : sel ? [sel] : []
-    return ids.map(id => g.golfers?.find(gl => gl.id === id)).filter(Boolean)
+    const firstId = ids[0]
+    return firstId ? g.golfers?.find(gl => gl.id === firstId) || null : null
   })
 
   return (
@@ -208,33 +209,34 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
 
       {/* Sticky team header */}
       <div id="team-sticky-header" className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
-        {/* Row 1: team name | save button | counter */}
-        <div className="flex items-center gap-2 mb-2">
+        {/* Row 1: name | CENTERED save | counter */}
+        <div className="grid grid-cols-3 items-center gap-1 mb-2">
           <input
             value={name}
             onChange={e => setName(e.target.value)}
             onBlur={() => autoSave(picks, name)}
             disabled={isLocked}
-            className="flex-1 bg-transparent text-white font-display text-lg font-bold focus:outline-none border-b border-transparent focus:border-white/30 transition-colors truncate min-w-0"
+            className="bg-transparent text-white font-display text-base font-bold focus:outline-none border-b border-transparent focus:border-white/30 transition-colors truncate"
             placeholder="Team name..."
             maxLength={40}
           />
-          {!isLocked && (
+          {!isLocked ? (
             <button onClick={handleSave} disabled={!complete || saving}
-              className={`flex-1 py-1.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-1.5
+              className={`py-1.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-1 w-full
                 ${complete ? 'bg-masters-gold text-masters-dark hover:bg-masters-gold/80' : 'bg-white/10 text-white/30 cursor-not-allowed'}`}>
-              {saving ? 'Saving…' : complete ? <><Save size={13} /> Save Team</> : 'Save Team'}
+              {saving ? 'Saving…' : <><Save size={13} /> Save</>}
             </button>
-          )}
-          <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${complete ? 'bg-masters-green/20 text-masters-gold' : 'bg-orange-500/20 text-orange-300'}`}>
-            {totalPicked}/{totalRequired}
-          </span>
+          ) : <div />}
+          <div className="flex justify-end">
+            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${complete ? 'bg-masters-green/20 text-masters-gold' : 'bg-orange-500/20 text-orange-300'}`}>
+              {totalPicked}/{totalRequired}
+            </span>
+          </div>
         </div>
-        {/* Row 2: selected players — evenly spaced, click empty to scroll to group */}
-        <div className="grid pb-0.5" style={{gridTemplateColumns: `repeat(${totalRequired}, 1fr)`}}>
-          {Array.from({ length: totalRequired }).map((_, i) => {
-            const golfer = selectedGolfers[i]
-            const groupForSlot = groups[i]
+        {/* Row 2: one slot per group, click empty to scroll to that group */}
+        <div className="grid pb-0.5" style={{gridTemplateColumns: `repeat(${groups.length}, 1fr)`}}>
+          {groups.map((groupForSlot, i) => {
+            const golfer = selectedByGroup[i]
             return golfer ? (
               <div key={golfer.id} className="flex flex-col items-center gap-0.5">
                 {golfer.headshot
