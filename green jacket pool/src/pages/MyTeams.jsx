@@ -452,7 +452,7 @@ export default function MyTeams() {
           <p className="text-sm text-amber-700 font-medium">Tournament in progress — rosters are locked</p>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-col gap-4">
         {[1, 2].map(num => {
           const entry = entries.find(e => e.entryNumber === num)
           if (entry) {
@@ -467,57 +467,58 @@ export default function MyTeams() {
             }).sort((a, b) => a.score - b.score)
             const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => sum + g.score, 0)
             return (
-              <div key={num} className="bg-white rounded-2xl border border-masters-light shadow-sm p-3 flex flex-col">
+              <div key={num} className="bg-white rounded-2xl border border-masters-light shadow-sm p-4">
                 {/* Card header */}
-                <div className="flex items-start justify-between mb-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      {(() => {
-                        const rank = getEntryRank(entry.id)
-                        return rank ? (
-                          <span className="bg-masters-green text-white text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0">
-                            {rank}
-                          </span>
-                        ) : (
-                          <span className="bg-masters-green/40 text-white text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0">–</span>
-                        )
-                      })()}
-                      {isLocked && <Lock size={10} className="text-amber-500 flex-shrink-0" />}
-                    </div>
-                    <h3 className="font-display text-sm text-masters-dark font-bold leading-tight truncate">{entry.entryName}</h3>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    {(() => {
+                      const rank = getEntryRank(entry.id)
+                      return rank ? (
+                        <span className="bg-masters-green text-white text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0">{rank}</span>
+                      ) : (
+                        <span className="bg-masters-green/40 text-white text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0">–</span>
+                      )
+                    })()}
+                    {isLocked && <Lock size={10} className="text-amber-500" />}
+                    <h3 className="font-display text-base text-masters-dark font-bold truncate">{entry.entryName}</h3>
                   </div>
-                  <div className="text-right flex-shrink-0 ml-1">
-                    <p className={`text-xl font-bold font-display ${scoreColor(countingScore)}`}>{scoreDisplay(countingScore)}</p>
+                  <div className="text-right flex-shrink-0">
+                    <p className={`text-2xl font-bold font-display ${scoreColor(countingScore)}`}>{scoreDisplay(countingScore)}</p>
                     <p className="text-xs text-gray-400">Best {countingCount}</p>
                   </div>
                 </div>
 
-                {/* Golfer list */}
-                <div className="flex flex-col gap-0.5 flex-1 mb-3">
+                {/* 4x2 headshot grid */}
+                <div className="grid grid-cols-4 gap-2 mb-3">
                   {golferDetails.map((g, i) => (
-                    <div key={g.id} className={`flex items-center gap-1.5 py-1 px-1.5 rounded-lg ${i < countingCount ? 'bg-masters-cream' : 'opacity-40 bg-gray-50'}`}>
+                    <div key={g.id} className={`flex flex-col items-center gap-1 ${i >= countingCount ? 'opacity-40' : ''}`}>
                       {g.headshot
-                        ? <img src={g.headshot} alt={g.name} className="w-5 h-5 rounded-full object-cover flex-shrink-0" onError={e => { e.target.style.display = 'none' }} />
-                        : <div className="w-5 h-5 rounded-full bg-masters-green/20 flex items-center justify-center flex-shrink-0">
-                            <span className="text-masters-green text-xs font-bold" style={{fontSize:'9px'}}>{i < countingCount ? i + 1 : '✕'}</span>
+                        ? <img src={g.headshot} alt={g.name}
+                            className={`w-14 h-14 rounded-full object-cover border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
+                            onError={e => e.target.style.display='none'} />
+                        : <div className={`w-14 h-14 rounded-full flex items-center justify-center font-bold text-white text-sm border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
+                            style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(g.name?.charCodeAt(0)||0)%4]}}>
+                            {g.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
                           </div>
                       }
-                      <span className="text-xs text-gray-700 flex-1 truncate">{g.name.split(' ').pop()}</span>
-                      <span className={`text-xs font-bold flex-shrink-0 ${g.isCut ? 'text-gray-400' : scoreColor(g.score)}`}>
-                        {g.isCut ? 'CUT' : scoreDisplay(g.score)}
-                      </span>
+                      <span className="text-xs text-gray-600 font-medium text-center truncate w-full leading-tight">{g.name.split(' ').pop()}</span>
+                      {g.score !== undefined && (
+                        <span className={`text-xs font-bold leading-none ${g.isCut ? 'text-gray-400' : scoreColor(g.score)}`}>
+                          {g.isCut ? 'CUT' : scoreDisplay(g.score)}
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>
 
                 {/* Actions */}
                 {!isLocked && (
-                  <div className="flex gap-1.5 mt-auto">
-                    <button onClick={() => setEditing(num)} className="flex-1 flex items-center justify-center gap-1 py-2 rounded-xl border border-masters-green text-masters-green font-medium text-xs hover:bg-masters-green/5 transition-colors">
-                      <Edit3 size={12} /> Edit
+                  <div className="flex gap-2">
+                    <button onClick={() => setEditing(num)} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-masters-green text-masters-green font-semibold text-sm hover:bg-masters-green/5 transition-colors">
+                      <Edit3 size={14} /> Edit
                     </button>
-                    <button onClick={() => handleDelete(entry.id)} className="p-2 rounded-xl border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
-                      <Trash2 size={12} />
+                    <button onClick={() => handleDelete(entry.id)} className="p-2.5 rounded-xl border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 )}
@@ -526,29 +527,19 @@ export default function MyTeams() {
           }
           return (
             <button key={num} onClick={() => setEditing(num)} disabled={isLocked || groups.length === 0}
-              className="bg-white/5 rounded-2xl border-2 border-dashed border-white/20 p-4 text-center hover:border-masters-gold hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed group flex flex-col items-center justify-center min-h-32">
-              <div className="w-9 h-9 rounded-full bg-masters-gold/20 flex items-center justify-center mb-2 group-hover:bg-masters-gold/30 transition-colors">
-                <Plus size={18} className="text-masters-gold" />
+              className="bg-white/5 rounded-2xl border-2 border-dashed border-white/20 p-6 text-center hover:border-masters-gold hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed group flex flex-col items-center justify-center">
+              <div className="w-10 h-10 rounded-full bg-masters-gold/20 flex items-center justify-center mb-2 group-hover:bg-masters-gold/30 transition-colors">
+                <Plus size={20} className="text-masters-gold" />
               </div>
-              <p className="font-semibold text-white text-sm">Create Team {num}</p>
-              <p className="text-xs text-white/40 mt-1 leading-tight">
+              <p className="font-semibold text-white">Create Team {num}</p>
+              <p className="text-xs text-white/40 mt-1">
                 {groups.length === 0 ? 'Groups not set up yet' : `Pick from ${groups.length} groups`}
               </p>
             </button>
           )
         })}
       </div>
-      {groups.length > 0 && (
-        <div className="mt-6 p-4 bg-white/5 rounded-2xl border border-white/10">
-          <p className="text-xs font-semibold text-white/60 tracking-wider mb-2">Scoring Rules</p>
-          <ul className="text-xs text-white/40 space-y-1">
-            <li>• Pick golfers from each of the {groups.length} groups</li>
-            <li>• Your score = best {countingCount} golfers' scores relative to par</li>
-            <li>• Lower score is better (like real golf)</li>
-            <li>• Top 10% of entries win prize money</li>
-          </ul>
-        </div>
-      )}
+
     </div>
   )
 }
