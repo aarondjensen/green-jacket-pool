@@ -43,10 +43,9 @@ const findScore = (golferName, scoreMap) => {
 }
 
 // Compute a team's score from golfer picks + raw ESPN scores
-const computeTeamScore = (golferIds, groups, scoreMap, countingCount) => {
+const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstMadeCutScore = 0) => {
   if (!golferIds || golferIds.length === 0) return { score: 0, players: [] }
 
-  // Build list of golfer names from group definitions
   const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
 
   const players = golferIds.map(id => {
@@ -61,13 +60,27 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount) => {
       position: espnScore?.position || '-',
       thru: espnScore?.thru || '-',
       isCut: espnScore?.isCut || false,
+      isWD: espnScore?.isWD || false,
     }
   }).filter(Boolean).sort((a, b) => a.totalScore - b.totalScore)
 
   const counting = players.slice(0, countingCount)
-  const score = counting.reduce((sum, p) => sum + p.totalScore, 0)
 
-  return { score, players }
+  // Missed cut penalty: if a counting golfer missed the cut, use worstMadeCutScore + 1
+  const cutPenalty = worstMadeCutScore + 1
+  const score = counting.reduce((sum, p) => {
+    const effectiveScore = (p.isCut || p.isWD) ? cutPenalty : p.totalScore
+    return sum + effectiveScore
+  }, 0)
+
+  // Attach effectiveScore so TeamCard can show the penalty
+  const playersWithEffective = players.map((p, i) => ({
+    ...p,
+    effectiveScore: i < countingCount && (p.isCut || p.isWD) ? cutPenalty : p.totalScore,
+    penalized: i < countingCount && (p.isCut || p.isWD),
+  }))
+
+  return { score, players: playersWithEffective }
 }
 
 // ─── Team Card Modal ──────────────────────────────────────────────────────────
@@ -108,19 +121,29 @@ function TeamCard({ entry, onClose, countingCount, settings }) {
               <p className="text-xs text-gray-400 text-center py-4">No picks yet</p>
             )}
             {counting.map((p, i) => (
-              <div key={p.id} className="flex items-center gap-3 px-3 py-2.5 bg-white rounded-xl border border-masters-board-border">
-                <div className="w-6 h-6 rounded-full bg-masters-green flex items-center justify-center flex-shrink-0">
+              <div key={p.id} className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border ${p.penalized ? 'bg-orange-50 border-orange-200' : 'bg-white border-masters-board-border'}`}>
+                <div className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 ${p.penalized ? 'bg-orange-300' : 'bg-masters-green'}`}>
                   <span className="text-white text-xs font-bold">{i + 1}</span>
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-masters-dark text-sm">{p.name}</p>
-                  {p.position && p.position !== '-' && (
-                    <p className="text-xs text-gray-400">{p.position} • Thru {p.thru}</p>
+                  {p.penalized
+                    ? <p className="text-xs text-orange-500 font-medium">Missed cut · penalty applied</p>
+                    : p.position && p.position !== '-'
+                      ? <p className="text-xs text-gray-400">{p.position} • Thru {p.thru}</p>
+                      : null
+                  }
+                </div>
+                <div className="text-right flex-shrink-0">
+                  {p.penalized ? (
+                    <>
+                      <span className="text-xs text-gray-400 line-through block leading-none">{fmtScore(p.totalScore)}</span>
+                      <span className="font-bold text-sm text-orange-500">{fmtScore(p.effectiveScore)}</span>
+                    </>
+                  ) : (
+                    <span className={`font-bold text-sm ${scoreColor(p.totalScore)}`}>{fmtScore(p.totalScore)}</span>
                   )}
                 </div>
-                <span className={`font-bold text-sm flex-shrink-0 ${p.isCut ? 'text-gray-400' : scoreColor(p.totalScore)}`}>
-                  {p.isCut ? 'CUT' : fmtScore(p.totalScore)}
-                </span>
               </div>
             ))}
           </div>
@@ -228,6 +251,13 @@ export default function Leaderboard() {
     return map
   }, [rawScores])
 
+  // Worst score among golfers who made the cut — used for missed cut penalty
+  const worstMadeCutScore = useMemo(() => {
+    const madeCut = rawScores.filter(s => !s.isCut && !s.isWD && s.totalScore !== undefined)
+    if (madeCut.length === 0) return 0
+    return Math.max(...madeCut.map(s => s.totalScore))
+  }, [rawScores])
+
   const countingCount = settings.countingPlayers || 6
   // Drive prizeCount from the actual number of payout splits configured in admin
   const prizeCount = settings.payoutSplits?.length || Math.max(1, Math.ceil(entries.length * ((settings.topPercentPaid || 10) / 100)))
@@ -235,7 +265,7 @@ export default function Leaderboard() {
   // Compute full ranked leaderboard
   const rankedEntries = useMemo(() => {
     const computed = entries.map(entry => {
-      const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, countingCount)
+      const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, countingCount, worstMadeCutScore)
       return { ...entry, score, players }
     }).sort((a, b) => a.score - b.score)
 
@@ -397,9 +427,11 @@ export default function Leaderboard() {
                       </div>
                       {(settingsLoaded && settings?.isActive) ? (
                         <p className="text-xs text-masters-dark/50 mt-0.5 truncate">
-                          {(entry.players || []).slice(0, countingCount).map(p =>
-                            `${p.lastName} (${fmtScore(p.totalScore)})`
-                          ).join(', ')}
+                          {(entry.players || []).slice(0, countingCount).map(p => {
+                            const notStarted = !p.isCut && !p.isWD && p.thru && p.thru !== '-' && p.thru !== 'F' && !/^\d+$/.test(p.thru)
+                            const display = notStarted ? p.thru : fmtScore(p.totalScore)
+                            return `${p.lastName} (${display})`
+                          }).join(', ')}
                         </p>
                       ) : (
                         <p className="text-xs text-masters-dark/30 mt-0.5 italic">Picks hidden until tournament starts</p>

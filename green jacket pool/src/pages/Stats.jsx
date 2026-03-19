@@ -67,6 +67,12 @@ export default function Stats() {
   const isActive = settingsLoaded && !!settings.isActive
   const allGolfers = useMemo(() => groups.flatMap(g => g.golfers || []), [groups])
   const countingCount = settings.countingPlayers || 6
+
+  const worstMadeCutScore = useMemo(() => {
+    const madeCut = rawScores.filter(s => !s.isCut && !s.isWD && s.totalScore !== undefined)
+    if (madeCut.length === 0) return 0
+    return Math.max(...madeCut.map(s => s.totalScore))
+  }, [rawScores])
   const totalEntries = entries.length
 
   const scoreMap = useMemo(() => {
@@ -101,11 +107,16 @@ export default function Stats() {
   })), [allGolfers, pickCounts, totalEntries, scoreMap])
 
   const computeEntryScore = (golferIds) => {
-    const scores = (golferIds||[]).map(id => {
+    const cutPenalty = worstMadeCutScore + 1
+    const players = (golferIds||[]).map(id => {
       const g = allGolfers.find(x => x.id === id)
-      return g ? (findScore(g.name)?.totalScore ?? 0) : 0
-    }).sort((a,b) => a-b)
-    return scores.slice(0, countingCount).reduce((s,v) => s+v, 0)
+      if (!g) return { score: 0, isCut: false, isWD: false }
+      const s = findScore(g.name)
+      return { score: s?.totalScore ?? 0, isCut: s?.isCut || false, isWD: s?.isWD || false }
+    }).sort((a,b) => a.score - b.score)
+    return players.slice(0, countingCount).reduce((sum, p) => {
+      return sum + ((p.isCut || p.isWD) ? cutPenalty : p.score)
+    }, 0)
   }
 
   // Ranked leaderboard

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, scoreDisplay, scoreColor } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Plus, Edit3, Save, Trash2, Lock, X, Check, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
@@ -349,6 +349,12 @@ export default function MyTeams() {
     if (s.normalizedLastName) scoreByName[s.normalizedLastName] = s
   })
 
+  const worstMadeCutScore = useMemo(() => {
+    const madeCut = Object.values(golferScores).filter(s => !s.isCut && !s.isWD && s.totalScore !== undefined)
+    if (madeCut.length === 0) return 0
+    return Math.max(...madeCut.map(s => s.totalScore))
+  }, [golferScores])
+
   const findGolferScore = (name) => {
     const norm = normalizeName(name)
     if (scoreByName[norm]) return scoreByName[norm]
@@ -387,12 +393,16 @@ export default function MyTeams() {
 
     const computeScore = (golferIds) => {
       const allG = groups.flatMap(g => g.golfers || [])
-      const scores = (golferIds || []).map(id => {
+      const cutPenalty = worstMadeCutScore + 1
+      const players = (golferIds || []).map(id => {
         const g = allG.find(x => x.id === id)
-        if (!g) return 0
-        return findScore(g.name)?.totalScore ?? 0
-      }).sort((a, b) => a - b)
-      return scores.slice(0, countingCount).reduce((s, v) => s + v, 0)
+        if (!g) return { score: 0, isCut: false, isWD: false }
+        const s = findScore(g.name)
+        return { score: s?.totalScore ?? 0, isCut: s?.isCut || false, isWD: s?.isWD || false }
+      }).sort((a, b) => a.score - b.score)
+      return players.slice(0, countingCount).reduce((sum, p) => {
+        return sum + ((p.isCut || p.isWD) ? cutPenalty : p.score)
+      }, 0)
     }
 
     const scored = allEntries.map(e => ({ id: e.id, score: computeScore(e.golferIds) }))
@@ -456,7 +466,7 @@ export default function MyTeams() {
           <div className="w-5 h-5 border-2 border-masters-gold border-t-transparent rounded-full animate-spin" />
         </div>
       )}
-      <div className="mb-4 flex items-center gap-2 flex-wrap">
+      <div className="mb-3 flex items-center gap-2 flex-wrap">
         <h2 className="font-display text-2xl text-white">My Teams</h2>
         {profile?.hasPaid
           ? <span className="bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">✓ Paid</span>
@@ -468,7 +478,7 @@ export default function MyTeams() {
           </span>
         )}
       </div>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         {[1, 2].map(num => {
           const entry = entries.find(e => e.entryNumber === num)
           if (entry) {
@@ -485,65 +495,63 @@ export default function MyTeams() {
                 isWD: espnScore?.isWD || false,
               }
             }).sort((a, b) => a.score - b.score)
-            const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => sum + g.score, 0)
+            const cutPenalty = worstMadeCutScore + 1
+            const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => {
+              return sum + ((g.isCut || g.isWD) ? cutPenalty : g.score)
+            }, 0)
+            const rank = getEntryRank(entry.id)
             return (
-              <div key={num} className="bg-white rounded-2xl border border-masters-light shadow-sm p-4">
-                {/* Card header */}
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    {(() => {
-                      const rank = getEntryRank(entry.id)
-                      return rank ? (
-                        <span className="bg-masters-green text-white text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0">{rank}</span>
-                      ) : (
-                        <span className="bg-masters-green/40 text-white text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0">–</span>
-                      )
-                    })()}
+              <div key={num} className="bg-white rounded-2xl border border-masters-light shadow-sm px-3 pt-3 pb-2.5">
+                {/* Header — rank + score on right, name below */}
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="font-display text-sm text-masters-dark font-bold truncate flex-1 min-w-0">{entry.entryName}</h3>
+                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
                     {isLocked && <Lock size={10} className="text-amber-500" />}
-                    <h3 className="font-display text-base text-masters-dark font-bold truncate">{entry.entryName}</h3>
-                  </div>
-                  <div className="text-right flex-shrink-0">
+                    {rank
+                      ? <span className="bg-masters-green/10 text-masters-green text-xs font-bold px-2 py-0.5 rounded-full">{rank}</span>
+                      : <span className="bg-gray-100 text-gray-400 text-xs font-bold px-2 py-0.5 rounded-full">–</span>
+                    }
                     <p className={`text-2xl font-bold font-display ${scoreColor(countingScore)}`}>{scoreDisplay(countingScore)}</p>
-                    <p className="text-xs text-gray-400">Best {countingCount}</p>
                   </div>
                 </div>
 
-                {/* 4x2 headshot grid */}
-                <div className="grid grid-cols-4 gap-2 mb-3">
-                  {golferDetails.map((g, i) => (
-                    <div key={g.id} className={`flex flex-col items-center gap-1 ${i >= countingCount ? 'opacity-40' : ''}`}>
+                {/* Headshot grid — compact */}
+                <div className="grid grid-cols-4 gap-1 mb-2">
+                  {golferDetails.map((g, i) => {
+                    const notStarted = !g.isCut && !g.isWD && g.thru && g.thru !== '-' && g.thru !== 'F' && !/^\d+$/.test(g.thru)
+                    return (
+                    <div key={g.id} className={`flex flex-col items-center gap-0.5 ${i >= countingCount ? 'opacity-35' : ''}`}>
                       {g.headshot
                         ? <img src={g.headshot} alt={g.name}
-                            className={`w-14 h-14 rounded-full object-cover border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
+                            className={`w-12 h-12 rounded-full object-cover border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
                             onError={e => e.target.style.display='none'} />
-                        : <div className={`w-14 h-14 rounded-full flex items-center justify-center font-bold text-white text-sm border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
+                        : <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-xs border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
                             style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(g.name?.charCodeAt(0)||0)%4]}}>
                             {g.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
                           </div>
                       }
-                      <span className="flex items-center justify-center gap-1 w-full leading-tight">
-                        <span className="text-sm text-gray-700 font-semibold truncate leading-tight">{g.name.split(' ').pop()}</span>
+                      <span className="flex items-center justify-center gap-0.5 w-full leading-none">
+                        <span className="text-xs text-gray-700 font-semibold truncate">{g.name.split(' ').pop()}</span>
                         <span className={`text-xs font-bold flex-shrink-0 ${g.isCut || g.isWD ? 'text-gray-400' : scoreColor(g.score)}`}>
-                          {g.isCut ? 'CUT' : g.isWD ? 'WD' : scoreDisplay(g.score)}
+                          {g.isCut ? 'CUT' : g.isWD ? 'WD' : notStarted ? 'E' : scoreDisplay(g.score)}
                         </span>
                       </span>
-                      {!g.isCut && !g.isWD && g.thru && g.thru !== '-' && (
-                        <span className="text-xs text-gray-400 leading-none">
-                          {g.thru === 'F' ? 'F' : /^\d+$/.test(g.thru) ? `Thru ${g.thru}` : g.thru}
-                        </span>
-                      )}
+                      <span className="text-xs text-gray-400 leading-none">
+                        {g.isCut || g.isWD ? '' : g.thru === 'F' ? 'F' : /^\d+$/.test(g.thru) ? `T${g.thru}` : g.thru || ''}
+                      </span>
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
 
                 {/* Actions */}
                 {!isLocked && (
-                  <div className="flex gap-2">
-                    <button onClick={() => setEditing(num)} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-masters-green text-masters-green font-semibold text-sm hover:bg-masters-green/5 transition-colors">
-                      <Edit3 size={14} /> Edit
+                  <div className="flex gap-1.5">
+                    <button onClick={() => setEditing(num)} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border border-masters-green text-masters-green font-semibold text-xs hover:bg-masters-green/5 transition-colors">
+                      <Edit3 size={12} /> Edit
                     </button>
-                    <button onClick={() => handleDelete(entry.id)} className="p-2.5 rounded-xl border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
-                      <Trash2 size={14} />
+                    <button onClick={() => handleDelete(entry.id)} className="p-2 rounded-xl border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
+                      <Trash2 size={12} />
                     </button>
                   </div>
                 )}
