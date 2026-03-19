@@ -230,30 +230,29 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
             {totalPicked}/{totalRequired}
           </span>
         </div>
-        {/* Row 2: selected players */}
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5 min-h-12">
-
-          {selectedGolfers.map(golfer => (
-            <div key={golfer.id} className="flex flex-col items-center gap-0.5 flex-shrink-0">
-              {golfer.headshot
-                ? <img src={golfer.headshot} alt={golfer.name}
-                    className="w-9 h-9 rounded-full object-cover border-2 border-masters-gold/60"
-                    onError={e => e.target.style.display='none'} />
-                : <div className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-masters-gold/60"
-                    style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(golfer.name?.charCodeAt(0)||0)%4]}}>
-                    {golfer.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
-                  </div>
-              }
-              <span className="text-white/70 text-xs leading-none">{golfer.name.split(' ').slice(-1)[0]}</span>
-            </div>
-          ))}
-          {/* Empty slots */}
-          {Array.from({ length: Math.max(0, totalRequired - selectedGolfers.length) }).map((_, i) => (
-            <div key={i} className="flex flex-col items-center gap-0.5 flex-shrink-0">
-              <div className="w-9 h-9 rounded-full border-2 border-dashed border-white/20" />
-              <span className="text-white/20 text-xs leading-none">·</span>
-            </div>
-          ))}
+        {/* Row 2: selected players — evenly spaced */}
+        <div className="flex justify-between w-full pb-0.5">
+          {Array.from({ length: totalRequired }).map((_, i) => {
+            const golfer = selectedGolfers[i]
+            return golfer ? (
+              <div key={golfer.id} className="flex flex-col items-center gap-0.5 flex-1">
+                {golfer.headshot
+                  ? <img src={golfer.headshot} alt={golfer.name}
+                      className="w-9 h-9 rounded-full object-cover border-2 border-masters-gold/60 mx-auto"
+                      onError={e => e.target.style.display='none'} />
+                  : <div className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-masters-gold/60 mx-auto"
+                      style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(golfer.name?.charCodeAt(0)||0)%4]}}>
+                      {golfer.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
+                    </div>
+                }
+                <span className="text-white/70 text-xs leading-none text-center truncate w-full px-0.5">{golfer.name.split(' ').slice(-1)[0]}</span>
+              </div>
+            ) : (
+              <div key={i} className="flex flex-col items-center gap-0.5 flex-1">
+                <div className="w-9 h-9 rounded-full border-2 border-dashed border-white/20 mx-auto" />
+              </div>
+            )
+          })}
         </div>
       </div>
 
@@ -289,7 +288,12 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
                 onComplete={() => {
                   if (nextGroupId) {
                     setTimeout(() => {
-                      document.getElementById(`group-${nextGroupId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      const el = document.getElementById(`group-${nextGroupId}`)
+                      if (el) {
+                        const stickyHeight = 160 // sticky header approx height
+                        const top = el.getBoundingClientRect().top + window.scrollY - stickyHeight
+                        window.scrollTo({ top, behavior: 'smooth' })
+                      }
                     }, 150)
                   }
                 }}
