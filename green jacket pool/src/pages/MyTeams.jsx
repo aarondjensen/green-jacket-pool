@@ -38,11 +38,11 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
   }
 
   return (
-    <div id={`group-${group.id}`} className={`bg-white rounded-2xl shadow-sm overflow-hidden border-2 transition-colors ${groupComplete ? 'border-masters-green/40' : 'border-orange-300'}`}>
+    <div id={`group-${group.id}`} className={`rounded-2xl shadow-sm overflow-hidden border-2 transition-all duration-300 ${groupComplete ? 'border-masters-green/50 bg-green-50' : 'border-gray-200 bg-white'}`}>
       {/* Header */}
-      <div className={`flex items-center justify-between px-3 py-2.5 ${groupComplete ? 'bg-masters-green/5' : 'bg-orange-50'}`}>
+      <div className={`flex items-center justify-between px-3 py-2.5 transition-colors ${groupComplete ? 'bg-masters-green/10' : 'bg-gray-50'}`}>
         <div className="w-12" />
-        <span className={`font-bold text-sm text-center ${groupComplete ? 'text-masters-green' : 'text-orange-600'}`}>{group.name}</span>
+        <span className={`font-bold text-sm text-center transition-colors ${groupComplete ? 'text-masters-green' : 'text-gray-700'}`}>{group.name}</span>
         <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${groupComplete ? 'bg-masters-green/10 text-masters-green' : 'bg-orange-100 text-orange-600'}`}>
           {selectedArr.length}/{picksAllowed}
         </span>

@@ -846,6 +846,7 @@ function RostersTab({ entries, profiles }) {
   }
 
   const filtered = entries.filter(e => {
+    if (incompleteOnly && totalRequired > 0 && (e.golferIds || []).length >= totalRequired) return false
     const q = search.toLowerCase()
     if (!q) return true
     const prof = profileMap[e.userId]
@@ -859,10 +860,16 @@ function RostersTab({ entries, profiles }) {
 
   return (
     <div>
-      <div className="relative mb-3">
-        <Search size={14} className="absolute left-3 top-3 text-gray-400" />
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, or golfer..."
-          className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
+      <div className="flex gap-2 mb-3">
+        <div className="relative flex-1">
+          <Search size={14} className="absolute left-3 top-3 text-gray-400" />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, or golfer..."
+            className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
+        </div>
+        <button onClick={() => setIncompleteOnly(f => !f)}
+          className={`flex-shrink-0 text-xs font-semibold px-3 py-2 rounded-xl border transition-colors ${incompleteOnly ? 'bg-orange-500 text-white border-orange-500' : 'bg-white border-gray-200 text-gray-500 hover:border-orange-300 hover:text-orange-500'}`}>
+          ⚠ {incompleteCount}
+        </button>
       </div>
       <div className="space-y-2">
         {filtered.map(entry => {
@@ -1029,8 +1036,9 @@ function PayoutBreakdown({ form, setForm, entries }) {
                     <div className="h-2 rounded-full bg-masters-green transition-all"
                       style={{ width: `${splitSum > 0 ? (pct / splitSum) * 100 : 0}%` }} />
                   </div>
-                  <input type="number" value={parseFloat(pct) || 0} min="0" max="100"
-                    onChange={e => updateSplit(i, e.target.value)}
+                  <input type="number" value={pct === 0 ? '' : pct} min="0" max="100"
+                    placeholder="0"
+                    onChange={e => updateSplit(i, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
                     className="w-14 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
                   <span className="text-xs text-gray-500 w-4 flex-shrink-0">%</span>
                   <span className="text-xs font-bold text-masters-dark w-16 text-right flex-shrink-0">
