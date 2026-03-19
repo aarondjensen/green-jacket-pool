@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { db, doc, collection, onSnapshot, setDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
-import { Search, Star, X, Clock, Users } from 'lucide-react'
+import { Search, Star, Clock, Users } from 'lucide-react'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const fmtScore = (score) => {
@@ -83,96 +83,7 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstMadeC
   return { score, players: playersWithEffective }
 }
 
-// ─── Team Card Modal ──────────────────────────────────────────────────────────
-function TeamCard({ entry, onClose, countingCount, settings }) {
-  const players = entry.players || []
-  const counting = players.slice(0, countingCount)
-  const dropped = players.slice(countingCount)
-
-  return (
-    <div className="fixed inset-0 bg-black/70 flex items-end sm:items-center justify-center z-50 p-0 sm:p-4" onClick={onClose}>
-      <div className="bg-masters-board w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] overflow-y-auto border border-masters-board-border" onClick={e => e.stopPropagation()}>
-        <div className="bg-masters-dark px-6 py-4 flex items-center justify-between sticky top-0">
-          <div>
-            <h3 className="font-display text-white text-lg leading-tight">{entry.entryName}</h3>
-            <div className="flex items-center gap-3 mt-0.5">
-              <span className={`text-xl font-bold font-display ${scoreColor(entry.score)}`}>
-                {fmtScore(entry.score)}
-              </span>
-              <span className="text-white/40 text-sm">Rank {entry.rank}</span>
-            </div>
-          </div>
-          <button onClick={onClose} className="text-white/50 hover:text-white p-1"><X size={20} /></button>
-        </div>
-
-        <div className="p-4">
-          {(!settingsLoaded || !settings?.isActive) ? (
-            <div className="text-center py-8">
-              <p className="text-masters-dark/50 font-medium text-sm">Picks are hidden</p>
-              <p className="text-xs text-masters-dark/30 mt-1">Player selections will be revealed when the tournament begins</p>
-            </div>
-          ) : (
-          <>
-          <p className="text-xs font-bold text-masters-dark/50 uppercase tracking-widest mb-2">
-            Counting (best {countingCount})
-          </p>
-          <div className="space-y-1.5 mb-4">
-            {counting.length === 0 && (
-              <p className="text-xs text-gray-400 text-center py-4">No picks yet</p>
-            )}
-            {counting.map((p, i) => (
-              <div key={p.id} className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border ${p.penalized ? 'bg-orange-50 border-orange-200' : 'bg-white border-masters-board-border'}`}>
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 ${p.penalized ? 'bg-orange-300' : 'bg-masters-green'}`}>
-                  <span className="text-white text-xs font-bold">{i + 1}</span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-masters-dark text-sm">{p.name}</p>
-                  {p.penalized
-                    ? <p className="text-xs text-orange-500 font-medium">Missed cut · penalty applied</p>
-                    : p.position && p.position !== '-'
-                      ? <p className="text-xs text-gray-400">{p.position} • Thru {p.thru}</p>
-                      : null
-                  }
-                </div>
-                <div className="text-right flex-shrink-0">
-                  {p.penalized ? (
-                    <>
-                      <span className="text-xs text-gray-400 line-through block leading-none">{fmtScore(p.totalScore)}</span>
-                      <span className="font-bold text-sm text-orange-500">{fmtScore(p.effectiveScore)}</span>
-                    </>
-                  ) : (
-                    <span className={`font-bold text-sm ${scoreColor(p.totalScore)}`}>{fmtScore(p.totalScore)}</span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {dropped.length > 0 && (
-            <>
-              <p className="text-xs font-bold text-masters-dark/50 uppercase tracking-widest mb-2">Dropped</p>
-              <div className="space-y-1.5">
-                {dropped.map((p) => (
-                  <div key={p.id} className="flex items-center gap-3 px-3 py-2 bg-gray-50 rounded-xl opacity-55">
-                    <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center flex-shrink-0">
-                      <X size={10} className="text-gray-400" />
-                    </div>
-                    <p className="flex-1 text-gray-500 text-sm">{p.name}</p>
-                    <span className={`font-bold text-sm ${p.isCut ? 'text-gray-400' : scoreColor(p.totalScore)}`}>
-                      {p.isCut ? 'CUT' : fmtScore(p.totalScore)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-          </>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
+// TeamCard replaced by inline expanded row
 
 // Small green jacket icon for past winners
 const GreenJacket = () => (
@@ -190,7 +101,7 @@ export default function Leaderboard() {
   const [favorites, setFavorites] = useState(new Set())
   const [profileMap, setProfileMap] = useState({})
   const [search, setSearch] = useState('')
-  const [selectedEntry, setSelectedEntry] = useState(null)
+  const [expandedEntryId, setExpandedEntryId] = useState(null)
   const [showSearch, setShowSearch] = useState(false)
   const [loading, setLoading] = useState(true)
   const [settingsLoaded, setSettingsLoaded] = useState(false)
@@ -395,65 +306,96 @@ export default function Leaderboard() {
                   </div>
                 )}
 
-                <div
-                  onClick={() => setSelectedEntry(entry)}
-                  className={`grid grid-cols-12 gap-0 px-3 py-3 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border last:border-0
-                    ${isEven ? 'bg-white/60' : 'bg-masters-board'}
-                    ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}
-                >
-                  <div className="col-span-1 flex flex-col items-center justify-center gap-0.5 flex-shrink-0">
-                    <span className={`text-sm font-bold leading-none ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
-                      {(() => {
-                        const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
-                        return tieCount > 1 ? `T${rankNum}` : `${rankNum}`
-                      })()}
-                    </span>
-                    {inPrize && payoutByRank[rankNum] ? (
-                      <span className="font-bold text-masters-green leading-none" style={{fontSize:'9px'}}>
-                        ${payoutByRank[rankNum].toLocaleString()}
+                {(() => {
+                  const isExpanded = expandedEntryId === entry.id
+                  const counting = (entry.players || []).slice(0, countingCount)
+                  return (
+                  <>
+                  <div
+                    onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
+                    className={`grid grid-cols-12 gap-0 px-3 py-3 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border
+                      ${isExpanded ? '' : 'last:border-0'}
+                      ${isEven ? 'bg-white/60' : 'bg-masters-board'}
+                      ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}
+                  >
+                    <div className="col-span-1 flex flex-col items-center justify-center gap-0.5 flex-shrink-0">
+                      <span className={`text-sm font-bold leading-none ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
+                        {(() => {
+                          const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
+                          return tieCount > 1 ? `T${rankNum}` : `${rankNum}`
+                        })()}
                       </span>
-                    ) : null}
-                  </div>
+                      {inPrize && payoutByRank[rankNum] ? (
+                        <span className="font-bold text-masters-green leading-none" style={{fontSize:'9px'}}>
+                          ${payoutByRank[rankNum].toLocaleString()}
+                        </span>
+                      ) : null}
+                    </div>
 
-                  <div className="col-span-8 pl-1 flex items-center gap-1.5 min-w-0">
-                    <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
-                      className={`p-0.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
-                      <Star size={13} className={isFav ? 'fill-masters-green' : ''} />
-                    </button>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1 leading-tight">
-                        <p className="font-bold text-masters-dark text-sm truncate">{entry.entryName}</p>
+                    <div className="col-span-8 pl-1 flex items-center gap-1.5 min-w-0">
+                      <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
+                        className={`p-0.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
+                        <Star size={13} className={isFav ? 'fill-masters-green' : ''} />
+                      </button>
+                      <p className="font-bold text-masters-dark text-sm truncate flex-1 min-w-0">
+                        {entry.entryName}
                         {profileMap[entry.userId]?.isPastWinner && <GreenJacket />}
-                      </div>
-                      {(settingsLoaded && settings?.isActive) ? (
-                        <p className="text-xs text-masters-dark/50 mt-0.5 truncate">
-                          {(entry.players || []).slice(0, countingCount).map(p => {
-                            const notStarted = !p.isCut && !p.isWD && p.thru && p.thru !== '-' && p.thru !== 'F' && !/^\d+$/.test(p.thru)
-                            const display = notStarted ? p.thru : fmtScore(p.totalScore)
-                            return `${p.lastName} (${display})`
-                          }).join(', ')}
-                        </p>
-                      ) : (
-                        <p className="text-xs text-masters-dark/30 mt-0.5 italic">Picks hidden until tournament starts</p>
-                      )}
+                      </p>
+                    </div>
+
+                    <div className="col-span-3 flex items-center justify-center flex-shrink-0">
+                      <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
+                        {fmtScore(entry.score)}
+                      </span>
                     </div>
                   </div>
 
-                  <div className="col-span-3 flex items-center justify-center flex-shrink-0">
-                    <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
-                      {fmtScore(entry.score)}
-                    </span>
-                  </div>
-                </div>
+                  {/* Inline expanded picks row */}
+                  {isExpanded && (
+                    <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'} ${isFav ? 'bg-masters-gold/15' : ''}`}>
+                      {(!settingsLoaded || !settings?.isActive) ? (
+                        <p className="text-xs text-masters-dark/30 italic text-center py-1">Picks hidden until tournament starts</p>
+                      ) : counting.length === 0 ? (
+                        <p className="text-xs text-gray-400 text-center py-1">No picks yet</p>
+                      ) : (
+                        <div className="grid gap-x-2 gap-y-1" style={{gridTemplateColumns: `repeat(${Math.min(counting.length, 6)}, 1fr)`}}>
+                          {counting.map((p, i) => {
+                            const notStarted = !p.isCut && !p.isWD && p.thru && p.thru !== '-' && p.thru !== 'F' && !/^\d+$/.test(p.thru)
+                            return (
+                              <div key={p.id} className={`flex flex-col items-center text-center ${p.penalized ? 'opacity-70' : ''}`}>
+                                <span className="text-xs text-masters-dark/70 font-semibold truncate w-full leading-tight">
+                                  {p.lastName}
+                                </span>
+                                {p.penalized ? (
+                                  <span className="text-xs font-bold text-orange-400 leading-none">+{p.effectiveScore}</span>
+                                ) : (
+                                  <span className={`text-xs font-bold leading-none ${
+                                    p.isCut || p.isWD ? 'text-gray-400'
+                                    : notStarted ? 'text-masters-dark/40'
+                                    : p.totalScore < 0 ? 'text-red-400/80'
+                                    : p.totalScore > 0 ? 'text-blue-600'
+                                    : 'text-masters-dark/50'
+                                  }`}>
+                                    {p.isCut ? 'CUT' : p.isWD ? 'WD' : notStarted ? p.thru : fmtScore(p.totalScore)}
+                                  </span>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  </>
+                  )
+                })()}
               </div>
             )
           })}
         </div>
       )}
 
-      {selectedEntry && (
-        <TeamCard entry={selectedEntry} onClose={() => setSelectedEntry(null)} countingCount={countingCount} settings={settings} />
-      )}
+
     </div>
   )
 }
