@@ -353,39 +353,6 @@ export default function MyTeams() {
     return n + (s[(v-20)%10] || s[v] || s[0])
   }
 
-  // Payout computation — mirrors Leaderboard logic
-  const payoutByRank = useMemo(() => {
-    const splits = settings.payoutSplits
-    const entryFee = parseFloat(settings.entryFee) || 0
-    const totalEntries = allEntries.length
-    const prizePool = entryFee * totalEntries
-    if (!splits?.length || prizePool === 0) return {}
-    const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
-    if (splitSum === 0) return {}
-    const baseAmounts = {}
-    splits.forEach((pct, i) => { baseAmounts[i + 1] = ((parseFloat(pct) || 0) / splitSum) * prizePool })
-    // Group by rank to handle ties
-    const rankGroups = {}
-    allEntries.forEach(e => {
-      const r = getEntryRank(e.id)
-      if (!r) return
-      const rn = r.rank
-      if (!rankGroups[rn]) rankGroups[rn] = 0
-      rankGroups[rn]++
-    })
-    const map = {}
-    Object.entries(rankGroups).forEach(([rank, tieCount]) => {
-      const r = parseInt(rank)
-      if (tieCount === 1) { if (baseAmounts[r]) map[r] = Math.round(baseAmounts[r]) }
-      else {
-        let combined = 0
-        for (let i = 0; i < tieCount; i++) combined += baseAmounts[r + i] || 0
-        if (combined > 0) map[r] = Math.round(combined / tieCount)
-      }
-    })
-    return map
-  }, [settings, allEntries])
-
   const scoreByName = useMemo(() => {
     const m = {}
     Object.values(golferScores).forEach(s => {
@@ -395,7 +362,8 @@ export default function MyTeams() {
     return m
   }, [golferScores])
 
-  const findGolferScore = useMemo(() => (name) => {
+  // Plain function — no useMemo, no closure issues
+  const findGolferScore = (name) => {
     const n = myteamsNorm(name)
     if (scoreByName[n]) return scoreByName[n]
     const last = n.split(' ').pop()
@@ -405,7 +373,7 @@ export default function MyTeams() {
       if (key.includes(last) && last.length > 3) return val
     }
     return null
-  }, [scoreByName])
+  }
 
   // Compute rank for a given entry across all entries
   const getEntryRank = (entryId) => {
@@ -453,6 +421,38 @@ export default function MyTeams() {
     return { rank: found.rank, isTie: tieCount > 1 }
     } catch (e) { return null }
   }
+
+  // Payout computation — after getEntryRank so it can call it safely
+  const payoutByRank = useMemo(() => {
+    const splits = settings.payoutSplits
+    const entryFee = parseFloat(settings.entryFee) || 0
+    const totalEntries = allEntries.length
+    const prizePool = entryFee * totalEntries
+    if (!splits?.length || prizePool === 0) return {}
+    const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
+    if (splitSum === 0) return {}
+    const baseAmounts = {}
+    splits.forEach((pct, i) => { baseAmounts[i + 1] = ((parseFloat(pct) || 0) / splitSum) * prizePool })
+    const rankGroups = {}
+    allEntries.forEach(e => {
+      const r = getEntryRank(e.id)
+      if (!r) return
+      const rn = r.rank
+      if (!rankGroups[rn]) rankGroups[rn] = 0
+      rankGroups[rn]++
+    })
+    const map = {}
+    Object.entries(rankGroups).forEach(([rank, tieCount]) => {
+      const r = parseInt(rank)
+      if (tieCount === 1) { if (baseAmounts[r]) map[r] = Math.round(baseAmounts[r]) }
+      else {
+        let combined = 0
+        for (let i = 0; i < tieCount; i++) combined += baseAmounts[r + i] || 0
+        if (combined > 0) map[r] = Math.round(combined / tieCount)
+      }
+    })
+    return map
+  }, [settings, allEntries])
 
   const handleDelete = async (entryId) => {
     if (isLocked) return
