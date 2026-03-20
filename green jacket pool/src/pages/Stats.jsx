@@ -184,13 +184,22 @@ export default function Stats() {
 
   const pastChampions = useMemo(() => {
     if (!greenJackets.length) return []
-    return greenJackets.sort((a,b) => b.year - a.year).map(jacket => {
+    return [...greenJackets].sort((a,b) => b.year - a.year).map(jacket => {
+      const jn = jacket.name.toLowerCase().trim()
+      const jnParts = jn.split(' ')
+      const jnFirst = jnParts[0]
+      const jnLast = jnParts[jnParts.length - 1]
+
       const championEntries = rankedEntries.filter(e => {
         const p = profiles[e.userId]
         if (!p) return false
         const fullName = `${p.firstName||''} ${p.lastName||''}`.toLowerCase().trim()
-        const jn = jacket.name.toLowerCase()
-        return fullName === jn || fullName.includes(jn) || jn.includes(fullName)
+        const firstName = (p.firstName||'').toLowerCase().trim()
+        const lastName = (p.lastName||'').toLowerCase().trim()
+        // Require both first AND last name to match — prevents false positives
+        return fullName === jn ||
+          (firstName === jnFirst && lastName === jnLast) ||
+          (lastName === jnLast && jn.includes(lastName) && lastName.length > 3 && firstName === jnFirst)
       })
       return { ...jacket, entries: championEntries }
     })
