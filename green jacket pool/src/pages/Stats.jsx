@@ -7,6 +7,15 @@ const fmtScore = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return '
 const scoreColor = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-600' : 'text-blue-700' }
 const normalizeName = (n) => (n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/gi,'').toLowerCase().trim()
 
+function findScoreInMap(name, scoreMap) {
+  const norm = normalizeName(name)
+  if (scoreMap[norm]) return scoreMap[norm]
+  const last = norm.split(' ').slice(-1)[0]
+  if (scoreMap[last]) return scoreMap[last]
+  for (const [k, v] of Object.entries(scoreMap)) { if (k.includes(norm) || norm.includes(k)) return v }
+  return null
+}
+
 const Avatar = ({ headshot, name, size = 'sm' }) => {
   const sz = size === 'sm' ? 'w-7 h-7' : 'w-9 h-9'
   const parts = (name||'').split(' ')
@@ -83,14 +92,7 @@ export default function Stats() {
     return m
   }, [rawScores])
 
-  const findScore = useMemo(() => (name) => {
-    const norm = normalizeName(name)
-    if (scoreMap[norm]) return scoreMap[norm]
-    const last = norm.split(' ').slice(-1)[0]
-    if (scoreMap[last]) return scoreMap[last]
-    for (const [k, v] of Object.entries(scoreMap)) { if (k.includes(norm) || norm.includes(k)) return v }
-    return null
-  }, [scoreMap])
+  const findScore = useMemo(() => (name) => findScoreInMap(name, scoreMap), [scoreMap])
 
   const pickCounts = useMemo(() => {
     const c = {}
