@@ -83,14 +83,14 @@ export default function Stats() {
     return m
   }, [rawScores])
 
-  const findScore = (name) => {
+  const findScore = useMemo(() => (name) => {
     const norm = normalizeName(name)
     if (scoreMap[norm]) return scoreMap[norm]
     const last = norm.split(' ').slice(-1)[0]
     if (scoreMap[last]) return scoreMap[last]
     for (const [k, v] of Object.entries(scoreMap)) { if (k.includes(norm) || norm.includes(k)) return v }
     return null
-  }
+  }, [scoreMap])
 
   const pickCounts = useMemo(() => {
     const c = {}
@@ -103,24 +103,24 @@ export default function Stats() {
     picks: pickCounts[g.id] || 0,
     pct: totalEntries > 0 ? Math.round(((pickCounts[g.id]||0) / totalEntries) * 100) : 0,
     score: findScore(g.name),
-  })), [allGolfers, pickCounts, totalEntries, scoreMap])
+  })), [allGolfers, pickCounts, totalEntries, findScore])
 
-  const computeEntryScore = (golferIds) => {
-    const cutPenalty = worstMadeCutScore + 1
-    const players = (golferIds||[]).map(id => {
-      const g = allGolfers.find(x => x.id === id)
-      if (!g) return { score: 0, isCut: false, isWD: false }
-      const s = findScore(g.name)
-      return { score: s?.totalScore ?? 0, isCut: s?.isCut || false, isWD: s?.isWD || false }
-    }).sort((a,b) => a.score - b.score)
-    return players.slice(0, countingCount).reduce((sum, p) => sum + ((p.isCut || p.isWD) ? cutPenalty : p.score), 0)
-  }
 
   const rankedEntries = useMemo(() => {
-    const scored = entries.map(e => ({ ...e, score: computeEntryScore(e.golferIds) })).sort((a,b) => a.score - b.score)
+    const cutPenalty = worstMadeCutScore + 1
+    const scored = entries.map(e => {
+      const players = (e.golferIds||[]).map(id => {
+        const g = allGolfers.find(x => x.id === id)
+        if (!g) return { score: 0, isCut: false, isWD: false }
+        const s = findScore(g.name)
+        return { score: s?.totalScore ?? 0, isCut: s?.isCut || false, isWD: s?.isWD || false }
+      }).sort((a,b) => a.score - b.score)
+      const score = players.slice(0, countingCount).reduce((sum, p) => sum + ((p.isCut || p.isWD) ? cutPenalty : p.score), 0)
+      return { ...e, score }
+    }).sort((a,b) => a.score - b.score)
     let rank = 1
     return scored.map((e,i) => { if (i > 0 && e.score !== scored[i-1].score) rank = i+1; return { ...e, rank } })
-  }, [entries, allGolfers, scoreMap, countingCount])
+  }, [entries, allGolfers, findScore, countingCount, worstMadeCutScore])
 
   const myEntry = useMemo(() => user ? entries.find(e => e.userId === user.uid) : null, [user, entries])
 
@@ -144,7 +144,7 @@ export default function Stats() {
       .map(gl => ({ ...gl, picks: pickCounts[gl.id]||0, pct: totalEntries > 0 ? Math.round(((pickCounts[gl.id]||0)/totalEntries)*100) : 0, score: findScore(gl.name) }))
       .sort((a,b) => b.picks - a.picks)
     return { ...g, golfers }
-  }), [groups, pickCounts, totalEntries, scoreMap])
+  }), [groups, pickCounts, totalEntries, findScore])
 
   // Pick spread by group
   const groupSpread = useMemo(() => groups.map(g => {
@@ -155,7 +155,7 @@ export default function Stats() {
     const total = golfers.reduce((s,x) => s+x.picks, 0)
     const entropy = total > 0 ? golfers.reduce((s,x) => { const p = x.picks/total; return s - (p > 0 ? p*Math.log2(p) : 0) }, 0) : 0
     return { ...g, golfers, total, entropy: Math.round(entropy * 10) / 10, isChalk: entropy < 1.5 }
-  }), [groups, pickCounts, scoreMap])
+  }), [groups, pickCounts, findScore])
 
   // Potential difference makers — low owned AND top 25 in actual tournament
   const differencemakers = useMemo(() => {
