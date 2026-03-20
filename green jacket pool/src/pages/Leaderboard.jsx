@@ -264,10 +264,11 @@ export default function Leaderboard() {
         </div>
       ) : (
         <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
-          {/* Column headers — Pos | Total | Team (with inline search) */}
+          {/* Column headers — Pos | $ | Team | Total */}
           <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest">
             <div className="col-span-1 text-center flex-shrink-0">Pos</div>
-            <div className="col-span-8 flex items-center gap-1.5 pl-1 min-w-0">
+            <div className="col-span-2 text-center flex-shrink-0">$</div>
+            <div className="col-span-6 flex items-center gap-1.5 pl-1 min-w-0">
               {!showSearch && <span>Team</span>}
               <button onClick={() => setShowSearch(s => !s)}
                 className={`flex items-center gap-1 transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/40 hover:text-white/80'}`}>
@@ -335,24 +336,31 @@ export default function Leaderboard() {
                       ${isEven ? 'bg-white/60' : 'bg-masters-board'}
                       ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}
                   >
-                    {/* Rank cell — with dim jacket watermark for sole leader */}
-                    <div className="col-span-1 flex flex-col items-center justify-center gap-0.5 flex-shrink-0 relative">
+                    {/* Pos cell — dim jacket watermark behind sole leader */}
+                    <div className="col-span-1 flex items-center justify-center flex-shrink-0 relative overflow-visible">
                       {isFirst && (
                         <img src="/favicon-96x96.png" alt=""
-                          className="absolute inset-0 w-full h-full object-contain opacity-10 pointer-events-none select-none"
-                          style={{filter:'grayscale(30%)'}} />
+                          className="absolute pointer-events-none select-none"
+                          style={{width:'200%', height:'200%', objectFit:'contain', opacity:0.12, left:'-50%', top:'-50%', filter:'grayscale(20%)'}} />
                       )}
                       <span className={`text-sm font-bold leading-none relative z-10 ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
                         {rankLabel}
                       </span>
-                      {inPrize && payoutByRank[rankNum] ? (
-                        <span className="font-bold text-masters-green leading-none relative z-10" style={{fontSize:'9px'}}>
-                          ${payoutByRank[rankNum].toLocaleString()}
-                        </span>
-                      ) : null}
                     </div>
 
-                    <div className="col-span-8 pl-1 flex items-center gap-1.5 min-w-0">
+                    {/* Payout cell */}
+                    <div className="col-span-2 flex items-center justify-center flex-shrink-0">
+                      {inPrize && payoutByRank[rankNum] ? (
+                        <span className="font-bold text-masters-green" style={{fontSize:'10px'}}>
+                          ${payoutByRank[rankNum].toLocaleString()}
+                        </span>
+                      ) : (
+                        <span className="text-masters-dark/15" style={{fontSize:'10px'}}>—</span>
+                      )}
+                    </div>
+
+                    {/* Team cell */}
+                    <div className="col-span-6 pl-1 flex items-center gap-1.5 min-w-0">
                       <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
                         className={`p-0.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
                         <Star size={13} className={isFav ? 'fill-masters-green' : ''} />
@@ -365,6 +373,7 @@ export default function Leaderboard() {
                       </div>
                     </div>
 
+                    {/* Total cell */}
                     <div className="col-span-3 flex items-center justify-center flex-shrink-0">
                       <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
                         {fmtScore(entry.score)}
@@ -375,6 +384,8 @@ export default function Leaderboard() {
                   {/* Inline expanded picks row */}
                   {isExpanded && (
                     <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'} ${isFav ? 'bg-masters-gold/15' : ''}`}>
+                      {/* offset to align with Team column (col 4-9) */}
+                      <div className="pl-[25%]">
                       {(!settingsLoaded || !settings?.isActive) ? (
                         <p className="text-xs text-masters-dark/30 italic text-center py-1">Picks hidden until tournament starts</p>
                       ) : counting.length === 0 ? (
@@ -406,6 +417,7 @@ export default function Leaderboard() {
                           })}
                         </div>
                       )}
+                      </div>
                     </div>
                   )}
                   </>
