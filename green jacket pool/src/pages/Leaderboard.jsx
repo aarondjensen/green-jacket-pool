@@ -331,18 +331,25 @@ export default function Leaderboard() {
                   <>
                   <div
                     onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
-                    className={`grid grid-cols-12 gap-0 px-3 py-3 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border
+                    className={`grid grid-cols-12 gap-0 px-3 py-3 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border relative
                       ${isExpanded ? '' : 'last:border-0'}
                       ${isEven ? 'bg-white/60' : 'bg-masters-board'}
                       ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}
                   >
-                    {/* Pos cell — dim jacket watermark behind rank 1 (including ties) */}
-                    <div className="col-span-1 flex items-center justify-center flex-shrink-0 relative overflow-visible">
-                      {isFirst && (
-                        <img src="/favicon-96x96.png" alt=""
-                          className="absolute pointer-events-none select-none"
-                          style={{width:'220%', height:'220%', objectFit:'contain', opacity:0.13, left:'-60%', top:'-60%', filter:'grayscale(20%)', zIndex:0}} />
-                      )}
+                    {/* Jacket watermark — absolutely positioned over the Pos column (col-span-1 = ~8.33% of row) */}
+                    {isFirst && (
+                      <img src="/favicon-96x96.png" alt=""
+                        className="absolute pointer-events-none select-none"
+                        style={{
+                          left: '3px', top: '50%', transform: 'translateY(-50%)',
+                          width: '2.5rem', height: '2.5rem',
+                          objectFit: 'contain', opacity: 0.15,
+                          filter: 'grayscale(20%)', zIndex: 0,
+                        }} />
+                    )}
+
+                    {/* Pos cell */}
+                    <div className="col-span-1 flex items-center justify-center flex-shrink-0 relative">
                       <span className={`text-sm font-bold leading-none relative ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`} style={{zIndex:1}}>
                         {rankLabel}
                       </span>
