@@ -27,7 +27,7 @@ function Layout({ children }) {
   const navigate = useNavigate()
 
   const navItems = [
-    { to: '/', label: 'My Teams', icon: Users },
+    { to: '/my-teams', label: 'My Teams', icon: Users },
     { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
     { to: '/stats', label: 'Stats', icon: BarChart2 },
     { to: '/history', label: 'History', icon: Clock },
@@ -76,7 +76,7 @@ function Layout({ children }) {
       <div className="fixed bottom-0 left-0 right-0 z-40 bg-masters-dark/95 backdrop-blur-md border-t border-white/10">
         <div className="max-w-2xl mx-auto flex">
           {navItems.map(({ to, label, icon: Icon }) => {
-            const isActive = to === '/' ? location.pathname === '/' : location.pathname.startsWith(to)
+            const isActive = location.pathname.startsWith(to)
             return (
               <NavLink key={to} to={to}
                 className={`flex-1 flex flex-col items-center gap-0.5 py-3 transition-colors
@@ -117,7 +117,7 @@ function AppRoutes() {
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route path="/register" element={user ? <Navigate to="/" replace /> : <RegisterPage />} />
       <Route path="/verify" element={<VerifyPage />} />
-      <Route path="/" element={<ProtectedRoute><Layout>{home}</Layout></ProtectedRoute>} />
+      <Route path="/" element={<Navigate to={tournamentActive ? '/leaderboard' : '/my-teams'} replace />} />
       <Route path="/leaderboard" element={<ProtectedRoute><Layout><Leaderboard /></Layout></ProtectedRoute>} />
       <Route path="/my-teams" element={<ProtectedRoute><Layout><MyTeams /></Layout></ProtectedRoute>} />
       <Route path="/stats" element={<ProtectedRoute><Layout><Stats /></Layout></ProtectedRoute>} />
