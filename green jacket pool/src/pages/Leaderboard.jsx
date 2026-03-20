@@ -316,7 +316,7 @@ export default function Leaderboard() {
                 {isMoneyLine && (
                   <div className="flex items-center gap-2 px-3 py-1 bg-masters-dark/5 border-y-2 border-masters-green/30">
                     <div className="flex-1 h-px bg-masters-green/20" />
-                    <span className="text-xs font-bold text-masters-green/50 tracking-widest uppercase">Out of the money</span>
+                    <span className="text-xs font-bold text-masters-green/50 tracking-widest uppercase">Money Line</span>
                     <div className="flex-1 h-px bg-masters-green/20" />
                   </div>
                 )}
@@ -326,7 +326,7 @@ export default function Leaderboard() {
                   const counting = (entry.players || []).slice(0, countingCount)
                   const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
                   const rankLabel = tieCount > 1 ? `T${rankNum}` : `${rankNum}`
-                  const isFirst = rankNum === 1 && tieCount === 1
+                  const isFirst = rankNum === 1
                   return (
                   <>
                   <div
@@ -336,14 +336,14 @@ export default function Leaderboard() {
                       ${isEven ? 'bg-white/60' : 'bg-masters-board'}
                       ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}
                   >
-                    {/* Pos cell — dim jacket watermark behind sole leader */}
+                    {/* Pos cell — dim jacket watermark behind rank 1 (including ties) */}
                     <div className="col-span-1 flex items-center justify-center flex-shrink-0 relative overflow-visible">
                       {isFirst && (
                         <img src="/favicon-96x96.png" alt=""
                           className="absolute pointer-events-none select-none"
-                          style={{width:'200%', height:'200%', objectFit:'contain', opacity:0.12, left:'-50%', top:'-50%', filter:'grayscale(20%)'}} />
+                          style={{width:'220%', height:'220%', objectFit:'contain', opacity:0.13, left:'-60%', top:'-60%', filter:'grayscale(20%)', zIndex:0}} />
                       )}
-                      <span className={`text-sm font-bold leading-none relative z-10 ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
+                      <span className={`text-sm font-bold leading-none relative ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`} style={{zIndex:1}}>
                         {rankLabel}
                       </span>
                     </div>
