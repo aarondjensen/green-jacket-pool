@@ -3,6 +3,9 @@ import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, sc
 import { useAuth } from '../context/AuthContext'
 import { Plus, Edit3, Save, Trash2, Lock, X, Check, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
 
+// Module-level — safe from TDZ issues
+const myteamsNorm = (n) => (n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/gi,'').toLowerCase().trim()
+
 // Initials avatar for golfers without headshots
 const InitialsAvatar = ({ name }) => {
   const parts = (name || '').trim().split(' ')
@@ -338,17 +341,6 @@ export default function MyTeams() {
   // Build a flat golfer map from groups for display
   const allGolfers = groups.flatMap(g => g.golfers || [])
 
-  // Build a name-based score lookup (mirrors getEntryRank logic)
-  // golferScores is keyed by normalized ESPN name, NOT by group golfer ID
-  const normalizeName = (name) =>
-    (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/gi, '').toLowerCase().trim()
-
-  const scoreByName = {}
-  Object.values(golferScores).forEach(s => {
-    if (s.normalizedFullName) scoreByName[s.normalizedFullName] = s
-    if (s.normalizedLastName) scoreByName[s.normalizedLastName] = s
-  })
-
   const worstMadeCutScore = useMemo(() => {
     const madeCut = Object.values(golferScores).filter(s => !s.isCut && !s.isWD && s.totalScore !== undefined)
     if (madeCut.length === 0) return 0
@@ -394,38 +386,40 @@ export default function MyTeams() {
     return map
   }, [settings, allEntries])
 
-  const findGolferScore = (name) => {
-    const norm = normalizeName(name)
-    if (scoreByName[norm]) return scoreByName[norm]
-    const last = norm.split(' ').slice(-1)[0]
+  const scoreByName = useMemo(() => {
+    const m = {}
+    Object.values(golferScores).forEach(s => {
+      if (s.normalizedFullName) m[s.normalizedFullName] = s
+      if (s.normalizedLastName) m[s.normalizedLastName] = s
+    })
+    return m
+  }, [golferScores])
+
+  const findGolferScore = useMemo(() => (name) => {
+    const n = myteamsNorm(name)
+    if (scoreByName[n]) return scoreByName[n]
+    const last = n.split(' ').pop()
     if (scoreByName[last]) return scoreByName[last]
     for (const [key, val] of Object.entries(scoreByName)) {
-      if (key.includes(norm) || norm.includes(key)) return val
+      if (key.includes(n) || n.includes(key)) return val
       if (key.includes(last) && last.length > 3) return val
     }
     return null
-  }
+  }, [scoreByName])
 
   // Compute rank for a given entry across all entries
   const getEntryRank = (entryId) => {
     try {
     if (!entryId || !allEntries.length || !groups.length) return null
-    const normalizeName = (name) =>
-      (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/gi, '').toLowerCase().trim()
-
-    const scoreMap = {}
-    Object.values(golferScores).forEach(s => {
-      if (s.normalizedFullName) scoreMap[s.normalizedFullName] = s
-      if (s.normalizedLastName) scoreMap[s.normalizedLastName] = s
-    })
+    const sm = scoreByName
 
     const findScore = (name) => {
-      const norm = normalizeName(name)
-      if (scoreMap[norm]) return scoreMap[norm]
-      const last = norm.split(' ').slice(-1)[0]
-      if (scoreMap[last]) return scoreMap[last]
-      for (const [key, val] of Object.entries(scoreMap)) {
-        if (key.includes(norm) || norm.includes(key)) return val
+      const n = myteamsNorm(name)
+      if (sm[n]) return sm[n]
+      const last = n.split(' ').pop()
+      if (sm[last]) return sm[last]
+      for (const [key, val] of Object.entries(sm)) {
+        if (key.includes(n) || n.includes(key)) return val
       }
       return null
     }
