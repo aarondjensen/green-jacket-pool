@@ -5,14 +5,17 @@ import { TrendingUp, Zap, AlertTriangle, Users, Star, Award, BarChart2 } from 'l
 
 const fmtScore = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'E'; return n > 0 ? `+${n}` : `${n}` }
 const scoreColor = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-600' : 'text-blue-700' }
-const normalizeName = (n) => (n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/gi,'').toLowerCase().trim()
 
-function findScoreInMap(name, scoreMap) {
-  const norm = normalizeName(name)
-  if (scoreMap[norm]) return scoreMap[norm]
-  const last = norm.split(' ').slice(-1)[0]
-  if (scoreMap[last]) return scoreMap[last]
-  for (const [k, v] of Object.entries(scoreMap)) { if (k.includes(norm) || norm.includes(k)) return v }
+// Pure utility — no hooks, defined at module level
+function norm(n) {
+  return (n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/gi,'').toLowerCase().trim()
+}
+function lookup(name, map) {
+  const n = norm(name)
+  if (map[n]) return map[n]
+  const last = n.split(' ').pop()
+  if (map[last]) return map[last]
+  for (const [k, v] of Object.entries(map)) { if (k.includes(n) || n.includes(k)) return v }
   return null
 }
 
@@ -37,8 +40,8 @@ const SectionCard = ({ title, icon: Icon, children, sub }) => (
   </div>
 )
 
-const Row = ({ left, right, sub, avatar, headshot, highlight }) => (
-  <div className={`flex items-center gap-2.5 px-4 py-2.5 border-b border-gray-50 last:border-0 ${highlight ? 'bg-masters-gold/5' : ''}`}>
+const Row = ({ left, right, sub, headshot, avatar }) => (
+  <div className="flex items-center gap-2.5 px-4 py-2.5 border-b border-gray-50 last:border-0">
     {(avatar || headshot) && <Avatar headshot={headshot} name={avatar} />}
     <div className="flex-1 min-w-0">
       <p className="text-sm text-gray-800 font-medium truncate">{left}</p>
@@ -73,16 +76,10 @@ export default function Stats() {
   }, [])
 
   const isActive = settingsLoaded && !!settings.isActive
-  const allGolfers = useMemo(() => groups.flatMap(g => g.golfers || []), [groups])
   const countingCount = settings.countingPlayers || 6
   const totalEntries = entries.length
 
-  const worstMadeCutScore = useMemo(() => {
-    const madeCut = rawScores.filter(s => !s.isCut && !s.isWD && s.totalScore !== undefined)
-    if (madeCut.length === 0) return 0
-    return Math.max(...madeCut.map(s => s.totalScore))
-  }, [rawScores])
-
+  // Build score map — plain object, no hooks
   const scoreMap = useMemo(() => {
     const m = {}
     rawScores.forEach(s => {
@@ -92,7 +89,12 @@ export default function Stats() {
     return m
   }, [rawScores])
 
-  const findScore = useMemo(() => (name) => findScoreInMap(name, scoreMap), [scoreMap])
+  const allGolfers = useMemo(() => groups.flatMap(g => g.golfers || []), [groups])
+
+  const worstMadeCutScore = useMemo(() => {
+    const made = rawScores.filter(s => !s.isCut && !s.isWD && s.totalScore !== undefined)
+    return made.length === 0 ? 0 : Math.max(...made.map(s => s.totalScore))
+  }, [rawScores])
 
   const pickCounts = useMemo(() => {
     const c = {}
@@ -100,106 +102,95 @@ export default function Stats() {
     return c
   }, [entries])
 
-  const golferData = useMemo(() => allGolfers.map(g => ({
-    ...g,
-    picks: pickCounts[g.id] || 0,
-    pct: totalEntries > 0 ? Math.round(((pickCounts[g.id]||0) / totalEntries) * 100) : 0,
-    score: findScore(g.name),
-  })), [allGolfers, pickCounts, totalEntries, findScore])
+  // All derived data computed in one memo to avoid cross-memo closure issues
+  const derived = useMemo(() => {
+    const sm = scoreMap  // local reference — no closure over hook
 
+    const golferData = allGolfers.map(g => ({
+      ...g,
+      picks: pickCounts[g.id] || 0,
+      pct: totalEntries > 0 ? Math.round(((pickCounts[g.id]||0) / totalEntries) * 100) : 0,
+      score: lookup(g.name, sm),
+      group: groups.find(gr => gr.golfers?.some(x => x.id === g.id))?.name || '',
+    }))
 
-  const rankedEntries = useMemo(() => {
     const cutPenalty = worstMadeCutScore + 1
-    const scored = entries.map(e => {
+    const rankedEntries = entries.map(e => {
       const players = (e.golferIds||[]).map(id => {
         const g = allGolfers.find(x => x.id === id)
         if (!g) return { score: 0, isCut: false, isWD: false }
-        const s = findScore(g.name)
+        const s = lookup(g.name, sm)
         return { score: s?.totalScore ?? 0, isCut: s?.isCut || false, isWD: s?.isWD || false }
       }).sort((a,b) => a.score - b.score)
-      const score = players.slice(0, countingCount).reduce((sum, p) => sum + ((p.isCut || p.isWD) ? cutPenalty : p.score), 0)
-      return { ...e, score }
+      return { ...e, score: players.slice(0, countingCount).reduce((sum, p) => sum + ((p.isCut||p.isWD) ? cutPenalty : p.score), 0) }
     }).sort((a,b) => a.score - b.score)
     let rank = 1
-    return scored.map((e,i) => { if (i > 0 && e.score !== scored[i-1].score) rank = i+1; return { ...e, rank } })
-  }, [entries, allGolfers, findScore, countingCount, worstMadeCutScore])
+    rankedEntries.forEach((e,i) => { if (i > 0 && e.score !== rankedEntries[i-1].score) rank = i+1; e.rank = rank })
+
+    const popularPicks = [...golferData].filter(g => g.picks > 0).sort((a,b) => b.picks - a.picks).slice(0, 10)
+    const unpickedGolfers = golferData.filter(g => g.picks === 0)
+    const unpickedBelow = unpickedGolfers.filter(g => g.score && g.score.totalScore < 0 && !g.score.isCut && !g.score.isWD).sort((a,b) => a.score.totalScore - b.score.totalScore)
+    const unpickedOther = unpickedGolfers.filter(g => !g.score || g.score.totalScore >= 0 || g.score.isCut || g.score.isWD)
+
+    const hotHand = isActive ? golferData.filter(g => g.score && !g.score.isCut && g.picks > 0)
+      .map(g => ({ ...g, value: g.score.totalScore - (g.pct / 10) }))
+      .sort((a,b) => a.value - b.value).slice(0, 5) : []
+
+    const busts = isActive ? golferData.filter(g => g.score && (g.score.isCut || g.score.totalScore > 5) && g.pct >= 20)
+      .sort((a,b) => b.pct - a.pct).slice(0, 5) : []
+
+    const differencemakers = isActive ? golferData.filter(g => {
+      if (!g.score || g.score.isCut || g.score.isWD) return false
+      const pos = parseInt(g.score.position)
+      return g.pct < 25 && !isNaN(pos) && pos <= 25
+    }).sort((a,b) => a.score.totalScore - b.score.totalScore) : []
+
+    const ownershipByGroup = groups.map(g => ({
+      ...g,
+      golfers: (g.golfers||[]).map(gl => ({
+        ...gl,
+        picks: pickCounts[gl.id]||0,
+        pct: totalEntries > 0 ? Math.round(((pickCounts[gl.id]||0)/totalEntries)*100) : 0,
+        score: lookup(gl.name, sm),
+      })).sort((a,b) => b.picks - a.picks)
+    }))
+
+    const groupSpread = groups.map(g => {
+      const golfers = (g.golfers||[]).map(gl => ({
+        ...gl, picks: pickCounts[gl.id]||0, score: lookup(gl.name, sm)
+      })).filter(gl => gl.picks > 0).sort((a,b) => b.picks - a.picks)
+      const total = golfers.reduce((s,x) => s+x.picks, 0)
+      const entropy = total > 0 ? golfers.reduce((s,x) => { const p = x.picks/total; return s - (p > 0 ? p*Math.log2(p) : 0) }, 0) : 0
+      return { ...g, golfers, total, entropy: Math.round(entropy*10)/10, isChalk: entropy < 1.5 }
+    })
+
+    return { golferData, rankedEntries, popularPicks, unpickedBelow, unpickedOther, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, sm }
+  }, [scoreMap, allGolfers, pickCounts, totalEntries, groups, entries, countingCount, worstMadeCutScore, isActive])
+
+  const { golferData, rankedEntries, popularPicks, unpickedBelow, unpickedOther, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, sm } = derived
 
   const myEntry = useMemo(() => user ? entries.find(e => e.userId === user.uid) : null, [user, entries])
 
-  // My overlap with leader — show actual golfer names
   const myOverlap = useMemo(() => {
     if (!myEntry || rankedEntries.length === 0) return null
     const leader = rankedEntries[0]
     if (leader.id === myEntry.id) return null
     const myIds = new Set(myEntry.golferIds || [])
     const leaderIds = new Set(leader.golferIds || [])
-    const sharedIds = [...leaderIds].filter(id => myIds.has(id))
-    const diffIds = [...myIds].filter(id => !leaderIds.has(id))
-    const sharedGolfers = sharedIds.map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
-    const diffGolfers = diffIds.map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
+    const sharedGolfers = [...leaderIds].filter(id => myIds.has(id)).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
+    const diffGolfers = [...myIds].filter(id => !leaderIds.has(id)).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
     return { sharedGolfers, diffGolfers, leaderName: leader.entryName }
   }, [myEntry, rankedEntries, allGolfers])
 
-  // Ownership by group
-  const ownershipByGroup = useMemo(() => groups.map(g => {
-    const golfers = (g.golfers||[])
-      .map(gl => ({ ...gl, picks: pickCounts[gl.id]||0, pct: totalEntries > 0 ? Math.round(((pickCounts[gl.id]||0)/totalEntries)*100) : 0, score: findScore(gl.name) }))
-      .sort((a,b) => b.picks - a.picks)
-    return { ...g, golfers }
-  }), [groups, pickCounts, totalEntries, findScore])
-
-  // Pick spread by group
-  const groupSpread = useMemo(() => groups.map(g => {
-    const golfers = (g.golfers||[])
-      .map(gl => ({ ...gl, picks: pickCounts[gl.id]||0, score: findScore(gl.name) }))
-      .filter(gl => gl.picks > 0)
-      .sort((a,b) => b.picks - a.picks)
-    const total = golfers.reduce((s,x) => s+x.picks, 0)
-    const entropy = total > 0 ? golfers.reduce((s,x) => { const p = x.picks/total; return s - (p > 0 ? p*Math.log2(p) : 0) }, 0) : 0
-    return { ...g, golfers, total, entropy: Math.round(entropy * 10) / 10, isChalk: entropy < 1.5 }
-  }), [groups, pickCounts, findScore])
-
-  // Potential difference makers — low owned AND top 25 in actual tournament
-  const differencemakers = useMemo(() => {
-    if (!isActive) return []
-    return golferData
-      .filter(g => {
-        if (!g.score || g.score.isCut || g.score.isWD) return false
-        const pos = parseInt(g.score.position)
-        return g.pct < 25 && !isNaN(pos) && pos <= 25
-      })
-      .sort((a,b) => a.score.totalScore - b.score.totalScore)
-  }, [golferData, isActive])
-
-  const hotHand = useMemo(() => {
-    if (!isActive) return []
-    return golferData.filter(g => g.score && !g.score.isCut && g.picks > 0)
-      .map(g => ({ ...g, value: g.score.totalScore - (g.pct / 10) }))
-      .sort((a,b) => a.value - b.value).slice(0, 5)
-  }, [golferData, isActive])
-
-  const busts = useMemo(() => {
-    if (!isActive) return []
-    return golferData.filter(g => g.score && (g.score.isCut || g.score.totalScore > 5) && g.pct >= 20)
-      .sort((a,b) => b.pct - a.pct).slice(0, 5)
-  }, [golferData, isActive])
-
-  const popularPicks = useMemo(() => [...golferData].filter(g => g.picks > 0).sort((a,b) => b.picks - a.picks).slice(0, 10), [golferData])
-
-  const unpickedGolfers = useMemo(() => golferData.filter(g => g.picks === 0), [golferData])
-  const unpickedBelow = useMemo(() => unpickedGolfers.filter(g => g.score && g.score.totalScore < 0 && !g.score.isCut && !g.score.isWD).sort((a,b) => a.score.totalScore - b.score.totalScore), [unpickedGolfers])
-  const unpickedOther = useMemo(() => unpickedGolfers.filter(g => !g.score || g.score.totalScore >= 0 || g.score.isCut || g.score.isWD), [unpickedGolfers])
-
-  // Past champions with current leaderboard position
   const pastChampions = useMemo(() => {
-    if (greenJackets.length === 0) return []
+    if (!greenJackets.length) return []
     return greenJackets.sort((a,b) => b.year - a.year).map(jacket => {
       const championEntries = rankedEntries.filter(e => {
-        const profile = profiles[e.userId]
-        if (!profile) return false
-        const fullName = `${profile.firstName||''} ${profile.lastName||''}`.toLowerCase().trim()
-        const jacketName = jacket.name.toLowerCase()
-        return fullName === jacketName || fullName.includes(jacketName) || jacketName.includes(fullName)
+        const p = profiles[e.userId]
+        if (!p) return false
+        const fullName = `${p.firstName||''} ${p.lastName||''}`.toLowerCase().trim()
+        const jn = jacket.name.toLowerCase()
+        return fullName === jn || fullName.includes(jn) || jn.includes(fullName)
       })
       return { ...jacket, entries: championEntries }
     })
@@ -212,7 +203,6 @@ export default function Stats() {
       <p className="text-white/30 text-sm mt-2">Pool stats will be revealed when the tournament begins</p>
     </div>
   )
-
   if (entries.length === 0) return (
     <div className="max-w-2xl mx-auto text-center py-16">
       <p className="text-white/40 text-lg font-display">No entries yet</p>
@@ -237,7 +227,7 @@ export default function Stats() {
           {myOverlap.sharedGolfers.length > 0 ? (
             <div className="flex flex-wrap gap-1.5 mb-2">
               {myOverlap.sharedGolfers.map(g => {
-                const s = findScore(g.name)
+                const s = lookup(g.name, sm)
                 return (
                   <span key={g.id} className="flex items-center gap-1 bg-masters-green/20 border border-masters-green/30 rounded-lg px-2 py-0.5">
                     <span className="text-xs font-semibold text-masters-green">{g.name.split(' ').pop()}</span>
@@ -254,7 +244,7 @@ export default function Stats() {
               <p className="text-xs text-white/40 mb-1">Your picks they don't have</p>
               <div className="flex flex-wrap gap-1.5">
                 {myOverlap.diffGolfers.map(g => {
-                  const s = findScore(g.name)
+                  const s = lookup(g.name, sm)
                   return (
                     <span key={g.id} className="flex items-center gap-1 bg-white/10 border border-white/20 rounded-lg px-2 py-0.5">
                       <span className="text-xs font-semibold text-white/70">{g.name.split(' ').pop()}</span>
@@ -345,7 +335,7 @@ export default function Stats() {
         ))}
       </SectionCard>
 
-      {/* Pick spread by group — stacked proportion bar */}
+      {/* Pick spread by group */}
       <SectionCard title="Pick Spread by Group" icon={Users} sub="Chalk = one dominant pick · Spread = lots of variety">
         {groupSpread.map(g => {
           const barColors = ['bg-masters-green','bg-yellow-400','bg-blue-400','bg-orange-400','bg-purple-400','bg-pink-400','bg-teal-400','bg-red-400']
@@ -362,7 +352,7 @@ export default function Stats() {
                 {g.golfers.map((gl, i) => {
                   const width = g.total > 0 ? (gl.picks / g.total) * 100 : 0
                   return width > 0 ? (
-                    <div key={gl.id} className={`${barColors[i % barColors.length]} h-full transition-all`}
+                    <div key={gl.id} className={`${barColors[i % barColors.length]} h-full`}
                       style={{width:`${width}%`}} title={`${gl.name}: ${gl.picks}`} />
                   ) : null
                 })}
@@ -419,9 +409,9 @@ export default function Stats() {
       </SectionCard>
 
       {/* Unpicked golfers */}
-      {unpickedGolfers.length > 0 && (
-        <SectionCard title="Unpicked Golfers" sub={`${unpickedGolfers.length} golfers nobody picked`}>
-          {isActive && unpickedBelow.length > 0 && (
+      {(unpickedBelow.length > 0 || unpickedOther.length > 0) && (
+        <SectionCard title="Unpicked Golfers" sub={`${unpickedBelow.length + unpickedOther.length} golfers nobody picked`}>
+          {unpickedBelow.length > 0 && (
             <div className="px-4 pt-3 pb-2.5 border-b border-gray-100">
               <p className="text-xs font-bold text-red-500 mb-2 flex items-center gap-1">
                 <TrendingUp size={11} /> Under par — missed opportunities
@@ -436,22 +426,22 @@ export default function Stats() {
               </div>
             </div>
           )}
-          <div className="px-4 pt-2.5 pb-3">
-            {isActive && unpickedBelow.length > 0 && (
-              <p className="text-xs text-gray-400 font-semibold mb-2">Even par or over</p>
-            )}
-            <div className="flex flex-wrap gap-1">
-              {unpickedOther.map(g => (
-                <span key={g.id} className="text-xs border border-gray-100 bg-gray-50 text-gray-500 rounded-lg px-2 py-0.5 flex items-center gap-1">
-                  {g.name.split(' ').pop()}
-                  {isActive && g.score && !g.score.isCut && g.score.totalScore !== 0 && (
-                    <span className="font-bold text-gray-400">{fmtScore(g.score.totalScore)}</span>
-                  )}
-                  {isActive && g.score?.isCut && <span className="font-bold text-gray-300">CUT</span>}
-                </span>
-              ))}
+          {unpickedOther.length > 0 && (
+            <div className="px-4 pt-2.5 pb-3">
+              {unpickedBelow.length > 0 && <p className="text-xs text-gray-400 font-semibold mb-2">Even par or over</p>}
+              <div className="flex flex-wrap gap-1">
+                {unpickedOther.map(g => (
+                  <span key={g.id} className="text-xs border border-gray-100 bg-gray-50 text-gray-500 rounded-lg px-2 py-0.5 flex items-center gap-1">
+                    {g.name.split(' ').pop()}
+                    {isActive && g.score && !g.score.isCut && g.score.totalScore !== 0 && (
+                      <span className="font-bold text-gray-400">{fmtScore(g.score.totalScore)}</span>
+                    )}
+                    {isActive && g.score?.isCut && <span className="font-bold text-gray-300">CUT</span>}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </SectionCard>
       )}
     </div>
