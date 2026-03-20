@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { db, doc, collection, onSnapshot, getDocs, query, orderBy } from '../lib/firebase'
+import { db, doc, collection, onSnapshot, getDoc, getDocs } from '../lib/firebase'
 import { Trophy, ChevronDown, ChevronUp } from 'lucide-react'
 
 const YEARS = [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016]
@@ -36,10 +36,6 @@ export default function History() {
 
   // Load green jackets once
   useEffect(() => {
-    getDocs(doc(db, 'history', 'greenJackets')).then(snap => {
-      if (snap.exists()) setGreenJackets(snap.data().winners || [])
-    }).catch(() => {})
-    // onSnapshot version for real-time
     const unsub = onSnapshot(doc(db, 'history', 'greenJackets'), snap => {
       if (snap.exists()) setGreenJackets(snap.data().winners || [])
     })
@@ -57,9 +53,10 @@ export default function History() {
     })
 
     const entriesRef = collection(db, 'history', String(selectedYear), 'entries')
-    const q = query(entriesRef, orderBy('rankNum', 'asc'))
-    const unsubEntries = onSnapshot(q, snap => {
-      setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() })))
+    const unsubEntries = onSnapshot(entriesRef, snap => {
+      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      docs.sort((a, b) => (a.rankNum || 999) - (b.rankNum || 999))
+      setEntries(docs)
       setLoading(false)
     }, () => setLoading(false))
 
