@@ -305,7 +305,7 @@ export default function Stats() {
                 <div className="px-3 py-2.5">
                   <div className="flex items-center gap-1.5 mb-2">
                     <p className="text-xs font-bold text-masters-dark/60 tracking-widest uppercase">{label}</p>
-                    {playerName && <p className="text-xs text-masters-dark/40">{playerName}</p>}
+                    {playerName && <p className="text-xs text-masters-dark/40 font-medium">{playerName}</p>}
                   </div>
                   <div className="grid gap-x-1 gap-y-2" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
                     {roster.map(g => {
@@ -370,17 +370,12 @@ export default function Stats() {
                   <div key={g.id} className="flex items-center gap-2">
                     <Avatar headshot={g.headshot} name={g.name} />
                     <span className="text-xs font-medium text-gray-700 flex-1 truncate">{g.name}</span>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <div className="w-20 bg-gray-100 rounded-full h-1.5">
-                        <div className="bg-masters-green h-1.5 rounded-full" style={{width:`${g.pct}%`}} />
-                      </div>
-                      <span className="text-xs text-gray-500 w-7 text-right font-semibold">{g.pct}%</span>
-                      {isActive && g.score && (
-                        <span className={`text-xs font-bold w-8 text-right ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
-                          {g.score.isCut ? 'CUT' : fmtScore(g.score.totalScore)}
-                        </span>
-                      )}
-                    </div>
+                    <span className="text-xs text-gray-500 font-semibold flex-shrink-0">{g.pct}%</span>
+                    {isActive && g.score && (
+                      <span className={`text-xs font-bold w-10 text-right flex-shrink-0 ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
+                        {g.score.isCut ? 'CUT' : fmtScore(g.score.totalScore)}
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -416,8 +411,10 @@ export default function Stats() {
                   <div className="col-span-7 pl-1 flex items-center gap-1.5 min-w-0">
                     <img src="/favicon-96x96.png" alt="jacket" className="w-4 h-4 flex-shrink-0 opacity-60" />
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-masters-dark truncate">{e.entryName}</p>
-                      <p className="text-xs text-masters-green font-medium leading-tight">{champ.name} · {champ.year}</p>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p className="text-sm font-bold text-masters-dark truncate">{e.entryName}</p>
+                        <p className="text-xs text-masters-green font-medium flex-shrink-0">{champ.name} · {champ.year}</p>
+                      </div>
                     </div>
                   </div>
                   {/* Total */}
@@ -438,7 +435,7 @@ export default function Stats() {
         <SectionCard title="Difference Makers 🔥" icon={Zap} sub="Ranked by score × inverse ownership — who can swing the pool">
           {hotHand.map(g => (
             <Row key={g.id} headshot={g.headshot} avatar={g.name} left={g.name}
-              sub={`${g.pct}% owned`}
+              sub={`${g.group ? g.group + ' · ' : ''}${g.pct}% owned`}
               right={<span className={`text-sm font-bold ${scoreColor(g.score?.totalScore)}`}>{fmtScore(g.score?.totalScore)}</span>} />
           ))}
         </SectionCard>
