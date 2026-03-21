@@ -213,9 +213,12 @@ export default function Stats() {
         return { entryName: e.entryName, fullRoster }
       })
 
+    const leaderProfile = profiles[leader.userId]
+    const leaderPlayerName = leaderProfile ? `${leaderProfile.firstName || ''} ${leaderProfile.lastName || ''}`.trim() : ''
+
     if (!entryOverlaps.length) return null
-    return { entryOverlaps, leaderRoster, leaderName: leader.entryName, isLeader: iAmLeader }
-  }, [myEntries, rankedEntries, allGolfers])
+    return { entryOverlaps, leaderRoster, leaderName: leader.entryName, leaderPlayerName, isLeader: iAmLeader }
+  }, [myEntries, rankedEntries, allGolfers, profiles])
 
   const pastChampions = useMemo(() => {
     if (!greenJackets.length) return []
@@ -265,23 +268,25 @@ export default function Stats() {
         <SectionCard
           title={myOverlap.isLeader ? "You're Leading! 🏆" : "Picks in Common with Leader"}
           icon={Star}
-          sub={myOverlap.isLeader ? `vs. ${myOverlap.leaderName} (your lead)` : myOverlap.leaderName}
         >
           {(() => {
-            const RosterRow = ({ label, roster, allShared }) => {
+            const RosterRow = ({ label, playerName, roster, isLeader }) => {
               const cols = roster.length
               return (
                 <div className="px-3 py-2.5">
-                  <p className="text-xs font-bold text-masters-dark/40 tracking-widest uppercase mb-2">{label}</p>
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <p className="text-xs font-bold text-masters-dark/60 tracking-widest uppercase">{label}</p>
+                    {playerName && <p className="text-xs text-masters-dark/40">{playerName}</p>}
+                  </div>
                   <div className="grid gap-x-1 gap-y-2" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
                     {roster.map(g => {
                       const s = lookup(g.name, sm)
                       const gData = golferData.find(x => x.id === g.id)
-                      const shared = allShared || g.isShared
+                      const shared = g.isShared
                       return (
                         <div key={g.id} className={`flex flex-col items-center text-center transition-opacity ${shared ? 'opacity-100' : 'opacity-25'}`}>
                           <Avatar headshot={gData?.headshot} name={g.name} size="lg" />
-                          <span className="text-xs font-semibold text-masters-dark/70 leading-tight truncate w-full mt-0.5" style={{fontSize:'10px'}}>
+                          <span className="font-semibold text-masters-dark/70 leading-tight truncate w-full mt-0.5" style={{fontSize:'10px'}}>
                             {g.name.split(' ').pop()}
                           </span>
                           {s && (
@@ -297,20 +302,24 @@ export default function Stats() {
               )
             }
 
-            // Determine which leader golfers are shared with ANY of my entries
             const allMyIds = new Set(myEntries.flatMap(e => e.golferIds || []))
             const leaderRosterWithShared = myOverlap.leaderRoster.map(g => ({ ...g, isShared: allMyIds.has(g.id) }))
 
             return (
               <>
-                <RosterRow
-                  label={myOverlap.leaderName}
-                  roster={leaderRosterWithShared}
-                  allShared={false}
-                />
+                {/* Leader section — green border */}
+                <div className="mx-3 mt-2 mb-1 rounded-xl border-2 border-masters-green/40 bg-masters-green/5">
+                  <RosterRow
+                    label={myOverlap.leaderName}
+                    playerName={myOverlap.leaderPlayerName}
+                    roster={leaderRosterWithShared}
+                    isLeader
+                  />
+                </div>
+                {/* My entries */}
                 {myOverlap.entryOverlaps.map((eo, i) => (
                   <div key={i} className="border-t border-gray-100">
-                    <RosterRow label={eo.entryName} roster={eo.fullRoster} allShared={false} />
+                    <RosterRow label={eo.entryName} roster={eo.fullRoster} />
                   </div>
                 ))}
               </>
