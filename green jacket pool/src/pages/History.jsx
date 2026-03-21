@@ -119,11 +119,11 @@ export default function History() {
         <Trophy size={18} className="text-masters-gold" />
       </div>
 
-      {/* Year selector */}
-      <div className="flex gap-2 overflow-x-auto pb-1 mb-4 scrollbar-hide">
+      {/* Year selector — wraps on mobile */}
+      <div className="flex flex-wrap gap-2 mb-4">
         {YEARS.map(year => (
           <button key={year} onClick={() => setSelectedYear(year)}
-            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-bold transition-all
+            className={`px-3 py-1.5 rounded-full text-sm font-bold transition-all
               ${selectedYear === year
                 ? 'bg-masters-gold text-masters-dark'
                 : 'bg-white/10 text-white/50 hover:bg-white/20 hover:text-white'}`}>
@@ -132,24 +132,19 @@ export default function History() {
         ))}
       </div>
 
-      {/* Tournament meta */}
+      {/* Winner card + entry count */}
       {yearMeta && (
-        <div className="bg-white/5 rounded-2xl border border-white/10 p-4 mb-4">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <p className="text-white font-bold">{yearMeta.tournament} {selectedYear}</p>
-              <p className="text-white/40 text-xs mt-0.5">{yearMeta.entryCount} entries · {PRIZE_MONEY_YEARS.includes(selectedYear) ? 'prize money scoring' : 'to-par scoring'}</p>
-            </div>
-            {greenJacketThisYear && (
-              <div className="flex items-center gap-2 bg-masters-gold/10 border border-masters-gold/30 rounded-xl px-3 py-2">
-                <GreenJacketBadge />
-                <div>
-                  <p className="text-masters-gold text-xs font-bold leading-tight">{greenJacketThisYear.name}</p>
-                  <p className="text-masters-gold/60 text-xs leading-tight">Green Jacket</p>
-                </div>
+        <div className="mb-4 flex flex-col items-center gap-2">
+          {greenJacketThisYear && (
+            <div className="flex items-center gap-3 bg-masters-gold/10 border border-masters-gold/30 rounded-2xl px-5 py-3">
+              <img src="/favicon-96x96.png" alt="jacket" className="w-10 h-10 flex-shrink-0" />
+              <div>
+                <p className="text-masters-gold font-bold text-base leading-tight">{greenJacketThisYear.name}</p>
+                <p className="text-masters-gold/60 text-xs leading-tight">{selectedYear} Green Jacket</p>
               </div>
-            )}
-          </div>
+            </div>
+          )}
+          <p className="text-white/40 text-xs">{yearMeta.entryCount} entries</p>
         </div>
       )}
 
