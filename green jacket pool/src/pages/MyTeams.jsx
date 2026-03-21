@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, scoreDisplay, scoreColor } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Plus, Edit3, Save, Trash2, Lock, X, Check, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
@@ -308,6 +308,7 @@ export default function MyTeams() {
   const [groups, setGroups] = useState([])
   const [golferScores, setGolferScores] = useState({})
   const [settings, setSettings] = useState({})
+  const [syncMeta, setSyncMeta] = useState(null)
   const [editing, setEditing] = useState(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -332,7 +333,10 @@ export default function MyTeams() {
     const unsubSettings = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
       if (snap.exists()) setSettings(snap.data())
     })
-    return () => { unsubEntries(); unsubGroups(); unsubScores(); unsubSettings() }
+    const unsubSyncMeta = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
+      if (snap.exists()) setSyncMeta(snap.data())
+    })
+    return () => { unsubEntries(); unsubGroups(); unsubScores(); unsubSettings(); unsubSyncMeta() }
   }, [user])
 
   const isLocked = settings.isLocked || settings.isActive
@@ -341,11 +345,37 @@ export default function MyTeams() {
   // Build a flat golfer map from groups for display
   const allGolfers = groups.flatMap(g => g.golfers || [])
 
-  const worstMadeCutScore = useMemo(() => {
-    const madeCut = Object.values(golferScores).filter(s => !s.isCut && !s.isWD && s.totalScore !== undefined)
-    if (madeCut.length === 0) return 0
-    return Math.max(...madeCut.map(s => s.totalScore))
-  }, [golferScores])
+  const worstRoundScores = useMemo(() => {
+    const fromMeta = {
+      rd1: syncMeta?.worstRd1 ?? null,
+      rd2: syncMeta?.worstRd2 ?? null,
+      rd3: syncMeta?.worstRd3 ?? null,
+      rd4: syncMeta?.worstRd4 ?? null,
+    }
+    const active = Object.values(golferScores).filter(s => !s.isWD && !s.isCut)
+    const liveWorst = (rdKey, laterRdKey) => {
+      const played = active.filter(s =>
+        s[rdKey] !== 0 || (laterRdKey && s[laterRdKey] !== undefined && s[laterRdKey] !== 0)
+      )
+      if (played.length === 0) return null
+      return Math.max(...played.map(s => s[rdKey]))
+    }
+    return {
+      rd1: fromMeta.rd1 !== null ? fromMeta.rd1 : liveWorst('rd1', 'rd2'),
+      rd2: fromMeta.rd2 !== null ? fromMeta.rd2 : liveWorst('rd2', 'rd3'),
+      rd3: fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4'),
+      rd4: fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null),
+    }
+  }, [syncMeta, golferScores])
+
+  const mcEffectiveScore = useCallback((s) => {
+    if (!s) return 0
+    if (!s.isCut && !s.isWD) return s.totalScore ?? 0
+    let score = (s.rd1 || 0) + (s.rd2 || 0)
+    if (worstRoundScores.rd3 !== null) score += worstRoundScores.rd3 + 1
+    if (worstRoundScores.rd4 !== null) score += worstRoundScores.rd4 + 1
+    return score
+  }, [worstRoundScores])
 
   const ordinal = (n) => {
     const s = ['th','st','nd','rd']
@@ -394,16 +424,13 @@ export default function MyTeams() {
 
     const computeScore = (golferIds) => {
       const allG = groups.flatMap(g => g.golfers || [])
-      const cutPenalty = worstMadeCutScore + 1
       const players = (golferIds || []).map(id => {
         const g = allG.find(x => x.id === id)
-        if (!g) return { score: 0, isCut: false, isWD: false }
+        if (!g) return { effectiveScore: 0 }
         const s = findScore(g.name)
-        return { score: s?.totalScore ?? 0, isCut: s?.isCut || false, isWD: s?.isWD || false }
-      }).sort((a, b) => a.score - b.score)
-      return players.slice(0, countingCount).reduce((sum, p) => {
-        return sum + ((p.isCut || p.isWD) ? cutPenalty : p.score)
-      }, 0)
+        return { effectiveScore: mcEffectiveScore(s), isCut: s?.isCut || false, isWD: s?.isWD || false }
+      }).sort((a, b) => a.effectiveScore - b.effectiveScore)
+      return players.slice(0, countingCount).reduce((sum, p) => sum + p.effectiveScore, 0)
     }
 
     const scored = allEntries.map(e => ({ id: e.id, score: computeScore(e.golferIds) }))
@@ -518,20 +545,21 @@ export default function MyTeams() {
             const golferDetails = (entry.golferIds || []).map(id => {
               const golfer = allGolfers.find(g => g.id === id)
               const espnScore = golfer ? findGolferScore(golfer.name) : null
+              const effectiveScore = mcEffectiveScore(espnScore)
               return {
                 id, name: golfer?.name || id,
                 headshot: golfer?.headshot || '',
                 score: espnScore?.totalScore ?? 0,
+                effectiveScore,
                 thru: espnScore?.thru || '-',
                 position: espnScore?.position || '-',
                 isCut: espnScore?.isCut || false,
                 isWD: espnScore?.isWD || false,
+                rd1: espnScore?.rd1 ?? 0,
+                rd2: espnScore?.rd2 ?? 0,
               }
-            }).sort((a, b) => a.score - b.score)
-            const cutPenalty = worstMadeCutScore + 1
-            const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => {
-              return sum + ((g.isCut || g.isWD) ? cutPenalty : g.score)
-            }, 0)
+            }).sort((a, b) => a.effectiveScore - b.effectiveScore)
+            const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => sum + g.effectiveScore, 0)
             const rankInfo = getEntryRank(entry.id)
             const rankNum = rankInfo?.rank ?? null
             const isTie = rankInfo?.isTie ?? false
@@ -580,7 +608,11 @@ export default function MyTeams() {
                       <span className="flex items-center justify-center gap-0.5 w-full leading-none">
                         <span className="text-xs text-gray-700 font-semibold truncate">{g.name.split(' ').pop()}</span>
                         <span className={`text-xs font-bold flex-shrink-0 ${g.isCut || g.isWD ? 'text-gray-400' : scoreColor(g.score)}`}>
-                          {g.isCut ? 'CUT' : g.isWD ? 'WD' : notStarted ? 'E' : scoreDisplay(g.score)}
+                          {g.isCut
+                            ? `MC (${g.effectiveScore > 0 ? '+' : ''}${g.effectiveScore})`
+                            : g.isWD
+                            ? `WD (${g.effectiveScore > 0 ? '+' : ''}${g.effectiveScore})`
+                            : notStarted ? 'E' : scoreDisplay(g.score)}
                         </span>
                       </span>
                       <span className="text-xs text-gray-400 leading-none">
