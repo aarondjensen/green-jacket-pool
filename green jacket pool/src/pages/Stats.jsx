@@ -3,6 +3,12 @@ import { db, collection, doc, onSnapshot } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { TrendingUp, Zap, AlertTriangle, Users, Star, Award, BarChart2 } from 'lucide-react'
 
+const fmtScore = (s) => {
+const ordinal = (n) => {
+  const s = ['th','st','nd','rd'], v = n % 100
+  return n + (s[(v-20)%10] || s[v] || s[0])
+}
+
 const fmtScore = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'E'; return n > 0 ? `+${n}` : `${n}` }
 const scoreColor = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-600' : 'text-blue-700' }
 
@@ -294,31 +300,45 @@ export default function Stats() {
 
       {/* Past Champions */}
       {pastChampions.length > 0 && (
-        <SectionCard title="Past Pool Champions" icon={Award} sub="Year won · current leaderboard position">
-          {pastChampions.map((champ, i) => (
-            <div key={i} className="flex items-center gap-3 px-4 py-2.5 border-b border-gray-50 last:border-0">
-              <img src="/favicon-96x96.png" alt="jacket" className="w-6 h-6 flex-shrink-0 opacity-80" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-gray-800">{champ.name}</p>
-                <p className="text-xs text-masters-green font-medium">{champ.year} champion</p>
-              </div>
-              {champ.entries.length > 0 ? (
-                <div className="flex gap-3 flex-shrink-0">
-                  {champ.entries.map(e => (
-                    <div key={e.id} className="text-right">
-                      <p className="text-xs text-gray-400 leading-none truncate max-w-24">{e.entryName}</p>
-                      <div className="flex items-center gap-1 justify-end mt-0.5">
-                        <span className="text-xs font-bold text-masters-green">{e.rank}</span>
-                        <span className={`text-sm font-bold ${scoreColor(e.score)}`}>{fmtScore(e.score)}</span>
-                      </div>
+        <SectionCard title="Past Pool Champions" icon={Award}>
+          {/* Leaderboard-style header */}
+          <div className="grid grid-cols-12 gap-0 bg-masters-dark/5 border-b border-gray-100 px-3 py-1.5 text-xs font-bold text-masters-dark/40 tracking-widest">
+            <div className="col-span-2 text-center">Pos</div>
+            <div className="col-span-7 pl-1">Team</div>
+            <div className="col-span-3 text-center">Total</div>
+          </div>
+          {pastChampions.flatMap((champ) =>
+            champ.entries.map((e, ei) => {
+              const tieCount = rankedEntries.filter(x => x.score === e.score).length
+              const isTied = tieCount > 1
+              const rankLabel = isTied ? `T${e.rank}` : ordinal(e.rank)
+              const rankNum = e.rank
+              return (
+                <div key={e.id} className="grid grid-cols-12 gap-0 px-3 py-2.5 border-b border-gray-50 last:border-0 items-center">
+                  {/* Pos */}
+                  <div className="col-span-2 flex flex-col items-center justify-center">
+                    <span className={`text-sm font-bold leading-none ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
+                      {rankLabel}
+                    </span>
+                  </div>
+                  {/* Team */}
+                  <div className="col-span-7 pl-1 flex items-center gap-1.5 min-w-0">
+                    <img src="/favicon-96x96.png" alt="jacket" className="w-4 h-4 flex-shrink-0 opacity-60" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-masters-dark truncate">{e.entryName}</p>
+                      <p className="text-xs text-masters-green font-medium leading-tight">{champ.name} · {champ.year}</p>
                     </div>
-                  ))}
+                  </div>
+                  {/* Total */}
+                  <div className="col-span-3 flex items-center justify-center">
+                    <span className={`text-lg font-bold font-display ${scoreColor(e.score)}`}>
+                      {fmtScore(e.score)}
+                    </span>
+                  </div>
                 </div>
-              ) : (
-                <span className="text-xs text-gray-300 flex-shrink-0 italic">Not entered</span>
-              )}
-            </div>
-          ))}
+              )
+            })
+          )}
         </SectionCard>
       )}
 
