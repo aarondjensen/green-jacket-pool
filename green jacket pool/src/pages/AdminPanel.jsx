@@ -726,20 +726,29 @@ function ScoresTab() {
       if (batchCount > 0) await batch.commit()
 
       // Compute worst round score per round across all active (non-WD) players
-      // Used for MC penalty: golfer gets worst_rdN + 1 for each round they didn't play
+      // For in-progress rounds, ESPN may have displayValue='-' but value= the running score
+      // We use both displayValue and value to capture partial round scores
       const activeComps = competitors.filter(p => {
         const status = p.status?.displayValue || ''
         return !['WD', 'DQ'].includes(status)
       })
-      const parseScore = (val) => {
-        if (!val || val === '-') return null
-        if (val === 'E') return 0
-        const n = parseInt(val)
-        return isNaN(n) ? null : n
+      const parseRoundScore = (linescore) => {
+        if (!linescore) return null
+        // Try displayValue first (completed rounds)
+        const dv = linescore.displayValue
+        if (dv && dv !== '-' && dv !== '') {
+          if (dv === 'E') return 0
+          const n = parseInt(dv)
+          if (!isNaN(n)) return n
+        }
+        // Fall back to value field (in-progress rounds — ESPN stores running to-par here)
+        const v = linescore.value
+        if (v !== undefined && v !== null && !isNaN(Number(v))) return Number(v)
+        return null
       }
       const worstPerRound = [1, 2, 3, 4].map(rd => {
         const scores = activeComps
-          .map(p => parseScore(p.linescores?.[rd - 1]?.displayValue))
+          .map(p => parseRoundScore(p.linescores?.[rd - 1]))
           .filter(s => s !== null)
         return scores.length > 0 ? Math.max(...scores) : null
       })
