@@ -65,10 +65,26 @@ async function importYear(year, entries) {
 }
 
 async function main() {
-  await importYear(2018, require('./masters_2018_full.json'))
-  await importYear(2017, require('./masters_2017_full.json'))
-  await importYear(2016, require('./masters_2016_full.json'))
-  console.log('\nAll imports complete!')
+  await importYear(2025, require('./masters_2025_full.json'))
+
+  // Update green jackets with correct 2025 winner
+  await db.collection('history').doc('greenJackets').set({
+    winners: [
+      { name: 'Daniel McGrath', year: 2025 },
+      { name: 'Patrick Patton', year: 2024 },
+      { name: 'Kurt Jensen', year: 2023 },
+      { name: 'Ryan McKenzie', year: 2022 },
+      { name: 'Ann Marie Jensen', year: 2021 },
+      { name: 'Tim Conlin', year: 2020 },
+      { name: 'Grant Sininger', year: 2019 },
+      { name: 'Prib', year: 2018 },
+      { name: 'Paul Sauter', year: 2017 },
+      { name: 'Andy Harris', year: 2016 },
+    ],
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  })
+  console.log('\nGreen Jackets updated (2025 winner: Daniel McGrath)')
+  console.log('\nImport complete!')
   process.exit(0)
 }
 main().catch(err=>{console.error(err);process.exit(1)})

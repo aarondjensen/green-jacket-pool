@@ -4,13 +4,17 @@ import { Trophy, ChevronDown, ChevronUp } from 'lucide-react'
 
 const YEARS = [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016]
 
-const fmtScore = (s) => {
+const PRIZE_MONEY_YEARS = [2016, 2017, 2018, 2019, 2020, 2021]
+
+const fmtScore = (s, isPrizeMoney) => {
   const n = Number(s)
+  if (isPrizeMoney) return n > 0 ? `$${n.toLocaleString()}` : '-'
   if (!n) return 'E'
   return n > 0 ? `+${n}` : `${n}`
 }
 
-const scoreColor = (s) => {
+const scoreColor = (s, isPrizeMoney) => {
+  if (isPrizeMoney) return 'text-masters-green'
   const n = Number(s)
   if (n < 0) return 'text-red-500'
   if (n > 0) return 'text-blue-600'
@@ -91,7 +95,7 @@ export default function History() {
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <p className="text-white font-bold">{yearMeta.tournament} {selectedYear}</p>
-              <p className="text-white/40 text-xs mt-0.5">{yearMeta.entryCount} entries · ${yearMeta.prizePool?.toLocaleString()} prize pool</p>
+              <p className="text-white/40 text-xs mt-0.5">{yearMeta.entryCount} entries · {PRIZE_MONEY_YEARS.includes(selectedYear) ? 'prize money scoring' : 'to-par scoring'}</p>
             </div>
             {greenJacketThisYear && (
               <div className="flex items-center gap-2 bg-masters-gold/10 border border-masters-gold/30 rounded-xl px-3 py-2">
@@ -123,7 +127,7 @@ export default function History() {
           <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest">
             <div className="col-span-1 text-center">Pos</div>
             <div className="col-span-8 pl-2">Team</div>
-            <div className="col-span-3 text-center">Total</div>
+            <div className="col-span-3 text-center">{PRIZE_MONEY_YEARS.includes(selectedYear) ? 'Earnings' : 'Total'}</div>
           </div>
 
           {entries.map((entry, idx) => {
@@ -136,6 +140,7 @@ export default function History() {
             const picks = entry.picks || {}
             const groupScores = entry.groupScores || {}
             const groupKeys = Object.keys(picks)
+            const isPrizeMoney = PRIZE_MONEY_YEARS.includes(selectedYear)
 
             return (
               <div key={entry.id}>
@@ -165,8 +170,8 @@ export default function History() {
 
                   {/* Total */}
                   <div className="col-span-3 flex items-center justify-center">
-                    <span className={`text-lg font-bold font-display ${scoreColor(entry.total)}`}>
-                      {fmtScore(entry.total)}
+                    <span className={`text-lg font-bold font-display ${scoreColor(entry.total, isPrizeMoney)}`}>
+                      {fmtScore(entry.total, isPrizeMoney)}
                     </span>
                   </div>
                 </div>
