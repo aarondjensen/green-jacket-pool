@@ -54,16 +54,13 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
     const { rd1, rd2, rd3, rd4, isCut, isWD } = s
     if (!isCut && !isWD) return s.totalScore ?? 0
 
-    // Sum rounds actually played
+    // Sum rounds actually played (R1+R2 only — MC golfers don't play R3/R4)
     let played = (rd1 || 0) + (rd2 || 0)
-    // Add penalty for each round not played (rounds 3 and 4 post-cut)
-    // Only add penalty if that round has actually been played by the field
-    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) {
-      played += (worstRoundScores.rd3 + 1)
-    }
-    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) {
-      played += (worstRoundScores.rd4 + 1)
-    }
+    const penalty3 = worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined ? worstRoundScores.rd3 + 1 : 0
+    const penalty4 = worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined ? worstRoundScores.rd4 + 1 : 0
+    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) played += penalty3
+    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) played += penalty4
+    console.log(`[MC Penalty] ${s.fullName}: rd1=${rd1} rd2=${rd2} worstRd3=${worstRoundScores.rd3} pen3=${penalty3} worstRd4=${worstRoundScores.rd4} pen4=${penalty4} total=${played}`)
     return played
   }
 
@@ -190,44 +187,16 @@ export default function Leaderboard() {
   }, [rawScores])
 
   // Per-round worst scores from syncMeta — used for MC penalty calculation
-  // Also compute live fallback from rawScores in case syncMeta lags or ESPN linescores are missing
   const worstRoundScores = useMemo(() => {
-    // Live fallback: compute worst per-round from stored rd1-rd4 in golferScores
-    const active = rawScores.filter(s => !s.isWD)
-    const liveWorst = (rd) => {
-      const scores = active.map(s => s[rd]).filter(v => v !== undefined && v !== null && v !== 0 || v === 0)
-      // Only use non-zero scores — 0 means either even par (valid) or not played (invalid)
-      // Use totalScore presence to detect if a round was played
-      const played = active.filter(s => {
-        if (rd === 'rd3') return s.rd3 !== 0 || (s.rd1 !== 0 || s.rd2 !== 0) // rough heuristic
-        if (rd === 'rd4') return s.rd4 !== 0
-        return true
-      }).map(s => s[rd]).filter(v => v !== undefined && v !== null)
-      return played.length > 0 ? Math.max(...played) : null
-    }
-
-    const fromMeta = {
+    const result = {
       rd1: syncMeta?.worstRd1 ?? null,
       rd2: syncMeta?.worstRd2 ?? null,
       rd3: syncMeta?.worstRd3 ?? null,
       rd4: syncMeta?.worstRd4 ?? null,
     }
-
-    // For R3: if syncMeta has it use it, otherwise compute from stored rd3 scores
-    // During in-progress R3, some golfers have rd3 stored from ESPN's totalScore tracking
-    const rd3Live = fromMeta.rd3 !== null ? fromMeta.rd3 : (() => {
-      const rd3scores = active.filter(s => s.rd3 !== undefined && s.rd3 !== 0).map(s => s.rd3)
-      return rd3scores.length > 0 ? Math.max(...rd3scores) : null
-    })()
-    const rd4Live = fromMeta.rd4 !== null ? fromMeta.rd4 : (() => {
-      const rd4scores = active.filter(s => s.rd4 !== undefined && s.rd4 !== 0).map(s => s.rd4)
-      return rd4scores.length > 0 ? Math.max(...rd4scores) : null
-    })()
-
-    console.log('[MC Penalty] worstRd3 from meta:', fromMeta.rd3, '| live fallback:', rd3Live)
-
-    return { rd1: fromMeta.rd1, rd2: fromMeta.rd2, rd3: rd3Live, rd4: rd4Live }
-  }, [syncMeta, rawScores])
+    console.log('[MC Penalty] worstRoundScores from syncMeta:', result)
+    return result
+  }, [syncMeta])
 
   const countingCount = settings.countingPlayers || 6
   // Drive prizeCount from the actual number of payout splits configured in admin
