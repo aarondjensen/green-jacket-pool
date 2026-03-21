@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { db, doc, collection, onSnapshot, getDoc, getDocs } from '../lib/firebase'
-import { Trophy, ChevronDown, ChevronUp } from 'lucide-react'
+import { Trophy, ChevronDown, ChevronUp, Search } from 'lucide-react'
 
 const YEARS = [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016]
 
@@ -59,6 +59,8 @@ export default function History() {
   const [expandedId, setExpandedId] = useState(null)
   const [golferScores, setGolferScores] = useState({})
   const [settings, setSettings] = useState({})
+  const [search, setSearch] = useState('')
+  const [showSearch, setShowSearch] = useState(false)
 
   // Load live scores + settings once
   useEffect(() => {
@@ -90,6 +92,8 @@ export default function History() {
     setLoading(true)
     setEntries([])
     setExpandedId(null)
+    setSearch('')
+    setShowSearch(false)
 
     const unsubMeta = onSnapshot(doc(db, 'history', String(selectedYear)), snap => {
       setYearMeta(snap.exists() ? snap.data() : null)
@@ -162,14 +166,30 @@ export default function History() {
         </div>
       ) : (
         <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
-          {/* Header */}
+          {/* Header — Pos | $ | Team (search) | Total */}
           <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest">
             <div className="col-span-1 text-center">Pos</div>
-            <div className="col-span-8 pl-2">Team</div>
+            <div className="col-span-2 text-center">$</div>
+            <div className="col-span-6 flex items-center gap-1.5 pl-1 min-w-0">
+              {!showSearch && <span>Team</span>}
+              <button onClick={() => setShowSearch(s => !s)}
+                className={`flex items-center gap-1 transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/40 hover:text-white/80'}`}>
+                <Search size={12} />
+              </button>
+              {showSearch && (
+                <input value={search} onChange={e => setSearch(e.target.value)} autoFocus
+                  placeholder="Search..."
+                  className="flex-1 min-w-0 bg-transparent border-b border-white/30 text-white placeholder-white/30 focus:outline-none focus:border-masters-gold/70 text-xs py-0.5" />
+              )}
+            </div>
             <div className="col-span-3 text-center">{PRIZE_MONEY_YEARS.includes(selectedYear) ? 'Earnings' : 'Total'}</div>
           </div>
 
-          {entries.map((entry, idx) => {
+          {entries.filter(e => {
+            if (!search) return true
+            const q = search.toLowerCase()
+            return (e.playerName||'').toLowerCase().includes(q) || (e.teamName||'').toLowerCase().includes(q)
+          }).map((entry, idx) => {
             const isExpanded = expandedId === entry.id
             const rankNum = entry.rankNum || 999
             const isTied = String(entry.rank).startsWith('T')
@@ -181,9 +201,6 @@ export default function History() {
               entry.playerName?.toLowerCase().includes(gjName) ||
               gjName.includes(entry.playerName?.toLowerCase() || '')
             )
-            const picks = entry.picks || {}
-            const groupScores = entry.groupScores || {}
-            const groupKeys = Object.keys(picks)
             const isPrizeMoney = PRIZE_MONEY_YEARS.includes(selectedYear)
 
             return (
@@ -195,19 +212,21 @@ export default function History() {
                     ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}
                 >
                   {/* Pos */}
-                  <div className="col-span-1 flex flex-col items-center justify-center gap-0.5">
-                    <span className={`text-sm font-bold leading-none ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
+                  <div className="col-span-1 flex items-center justify-center">
+                    <span className={`text-sm font-bold ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
                       {rankLabel}
                     </span>
+                  </div>
+
+                  {/* Payout */}
+                  <div className="col-span-2 flex items-center justify-center">
                     {entry.payout > 0 && (
-                      <span className="font-bold text-masters-green leading-none" style={{fontSize:'9px'}}>
-                        ${entry.payout.toLocaleString()}
-                      </span>
+                      <span className="text-xs font-bold text-masters-green">${entry.payout.toLocaleString()}</span>
                     )}
                   </div>
 
-                  {/* Team */}
-                  <div className="col-span-8 pl-1 flex items-center gap-1.5 min-w-0">
+                  {/* Name */}
+                  <div className="col-span-6 pl-1 flex items-center gap-1.5 min-w-0">
                     {isGreenJacket && <GreenJacketBadge />}
                     <div className="min-w-0">
                       <p className="font-bold text-masters-dark text-sm truncate">
