@@ -140,18 +140,34 @@ export default function Stats() {
       return !isNaN(pos) && pos <= 50
     }).sort((a,b) => a.score.totalScore - b.score.totalScore)
 
-    const hotHand = isActive ? golferData.filter(g => g.score && !g.score.isCut && g.picks > 0)
-      .map(g => ({ ...g, value: g.score.totalScore - (g.pct / 10) }))
-      .sort((a,b) => a.value - b.value).slice(0, 5) : []
+    // Tournament leader score — the benchmark for "how good is this score"
+    const activeTourneyScores = Object.values(sm).filter(s => !s.isCut && !s.isWD && s.totalScore !== undefined)
+    const tourneyLeaderScore = activeTourneyScores.length > 0
+      ? Math.min(...activeTourneyScores.map(s => s.totalScore))
+      : 0
+
+    const hotHand = isActive ? golferData
+      .filter(g => g.score && !g.score.isCut && !g.score.isWD && g.picks > 0)
+      .map(g => {
+        // Score relative to tournament leader (0 = leading, positive = strokes back)
+        // A golfer at -1 when leader is -2 is 1 back — pretty good
+        // A golfer at -1 when leader is -10 is 9 back — not great
+        const strokesBack = g.score.totalScore - tourneyLeaderScore
+        // Normalize to 0-1 scale: 0 strokes back = 1.0, 10+ strokes back = ~0
+        const scoreQuality = Math.max(0, 1 - strokesBack / 10)
+        // Low ownership amplifier: 0% owned = 2x, 100% owned = 1x
+        const ownershipFactor = 1 + (1 - g.pct / 100)
+        // Power rank: higher = better. Negate for ascending sort.
+        const powerRank = -(scoreQuality * ownershipFactor)
+        return { ...g, powerRank }
+      })
+      .sort((a, b) => a.powerRank - b.powerRank)
+      .slice(0, 8) : []
 
     const busts = isActive ? golferData.filter(g => g.score && (g.score.isCut || g.score.totalScore > 5) && g.pct >= 20)
       .sort((a,b) => b.pct - a.pct).slice(0, 5) : []
 
-    const differencemakers = isActive ? golferData.filter(g => {
-      if (!g.score || g.score.isCut || g.score.isWD) return false
-      const pos = parseInt(g.score.position)
-      return g.pct < 25 && !isNaN(pos) && pos <= 25
-    }).sort((a,b) => a.score.totalScore - b.score.totalScore) : []
+    const differencemakers = []  // consolidated into hotHand above
 
     const ownershipByGroup = groups.map(g => ({
       ...g,
@@ -374,10 +390,10 @@ export default function Stats() {
 
       {/* Difference Makers 🔥 */}
       {hotHand.length > 0 && (
-        <SectionCard title="🔥 Difference Makers" icon={Zap} sub="Low owned, scoring well — biggest value plays">
+        <SectionCard title="Difference Makers 🔥" icon={Zap} sub="Ranked by score × inverse ownership — who can swing the pool">
           {hotHand.map(g => (
             <Row key={g.id} headshot={g.headshot} avatar={g.name} left={g.name}
-              sub={`${g.pct}% ownership`}
+              sub={`${g.pct}% owned`}
               right={<span className={`text-sm font-bold ${scoreColor(g.score?.totalScore)}`}>{fmtScore(g.score?.totalScore)}</span>} />
           ))}
         </SectionCard>
@@ -425,18 +441,6 @@ export default function Stats() {
           </div>
         )})}
       </SectionCard>
-
-      {/* Potential Difference Makers */}
-      {differencemakers.length > 0 && (
-        <SectionCard title="Potential Difference Makers" icon={Star}
-          sub="Under 25% owned, top 25 in the actual tournament — could swing the pool">
-          {differencemakers.map(g => (
-            <Row key={g.id} headshot={g.headshot} avatar={g.name} left={g.name}
-              sub={`${g.pct}% owned · T${g.score?.position || '?'} in field`}
-              right={<span className={`text-sm font-bold ${scoreColor(g.score?.totalScore)}`}>{fmtScore(g.score?.totalScore)}</span>} />
-          ))}
-        </SectionCard>
-      )}
 
       {/* Most Picked */}
       <SectionCard title="Most Picked" icon={BarChart2}>
