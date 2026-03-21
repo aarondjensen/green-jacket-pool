@@ -129,8 +129,11 @@ export default function Stats() {
 
     const popularPicks = [...golferData].filter(g => g.picks > 0).sort((a,b) => b.picks - a.picks).slice(0, 10)
     const unpickedGolfers = golferData.filter(g => g.picks === 0)
-    const unpickedBelow = unpickedGolfers.filter(g => g.score && g.score.totalScore < 0 && !g.score.isCut && !g.score.isWD).sort((a,b) => a.score.totalScore - b.score.totalScore)
-    const unpickedOther = unpickedGolfers.filter(g => !g.score || g.score.totalScore >= 0 || g.score.isCut || g.score.isWD)
+    const unpickedMissed = unpickedGolfers.filter(g => {
+      if (!g.score || g.score.isCut || g.score.isWD) return false
+      const pos = parseInt(g.score.position)
+      return !isNaN(pos) && pos <= 50
+    }).sort((a,b) => a.score.totalScore - b.score.totalScore)
 
     const hotHand = isActive ? golferData.filter(g => g.score && !g.score.isCut && g.picks > 0)
       .map(g => ({ ...g, value: g.score.totalScore - (g.pct / 10) }))
@@ -164,10 +167,19 @@ export default function Stats() {
       return { ...g, golfers, total, entropy: Math.round(entropy*10)/10, isChalk: entropy < 1.5 }
     })
 
-    return { golferData, rankedEntries, popularPicks, unpickedBelow, unpickedOther, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, sm }
+    // Best golfer per group by score (active only)
+    const optimalRoster = isActive ? groups.map(g => {
+      const best = (g.golfers||[])
+        .map(gl => ({ ...gl, score: lookup(gl.name, sm) }))
+        .filter(gl => gl.score && !gl.score.isCut && !gl.score.isWD)
+        .sort((a,b) => a.score.totalScore - b.score.totalScore)[0] || null
+      return { groupName: g.name, golfer: best }
+    }).filter(g => g.golfer) : []
+
+    return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, sm }
   }, [scoreMap, allGolfers, pickCounts, totalEntries, groups, entries, countingCount, worstMadeCutScore, isActive])
 
-  const { golferData, rankedEntries, popularPicks, unpickedBelow, unpickedOther, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, sm } = derived
+  const { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, sm } = derived
 
   const myEntry = useMemo(() => user ? entries.find(e => e.userId === user.uid) : null, [user, entries])
 
@@ -230,7 +242,7 @@ export default function Stats() {
         <SectionCard title="Picks in Common with Leader" icon={Star} sub={myOverlap.leaderName}>
           <div className="px-4 pt-2.5 pb-3">
             {myOverlap.sharedGolfers.length > 0 ? (
-              <div className="flex flex-wrap gap-x-3 gap-y-0.5 mb-2.5">
+              <div className="flex flex-wrap gap-x-3 gap-y-0.5">
                 {myOverlap.sharedGolfers.map(g => {
                   const s = lookup(g.name, sm)
                   return (
@@ -242,23 +254,7 @@ export default function Stats() {
                 })}
               </div>
             ) : (
-              <p className="text-xs text-gray-400 mb-2.5">No picks in common with the leader</p>
-            )}
-            {myOverlap.diffGolfers.length > 0 && (
-              <>
-                <p className="text-xs text-gray-400 font-semibold mb-1">Your picks they don't have</p>
-                <div className="flex flex-wrap gap-x-3 gap-y-0.5">
-                  {myOverlap.diffGolfers.map(g => {
-                    const s = lookup(g.name, sm)
-                    return (
-                      <span key={g.id} className="text-sm font-semibold text-gray-600">
-                        {g.name.split(' ').pop()}
-                        {s && <span className={`ml-1 text-xs font-bold ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`}>{s.isCut ? 'CUT' : fmtScore(s.totalScore)}</span>}
-                      </span>
-                    )
-                  })}
-                </div>
-              </>
+              <p className="text-xs text-gray-400">No picks in common with the leader</p>
             )}
           </div>
         </SectionCard>
@@ -280,7 +276,7 @@ export default function Stats() {
                     <div key={e.id} className="text-right">
                       <p className="text-xs text-gray-400 leading-none truncate max-w-24">{e.entryName}</p>
                       <div className="flex items-center gap-1 justify-end mt-0.5">
-                        <span className="text-xs font-bold text-masters-green">#{e.rank}</span>
+                        <span className="text-xs font-bold text-masters-green">{e.rank}</span>
                         <span className={`text-sm font-bold ${scoreColor(e.score)}`}>{fmtScore(e.score)}</span>
                       </div>
                     </div>
@@ -294,9 +290,9 @@ export default function Stats() {
         </SectionCard>
       )}
 
-      {/* Hot Hand */}
+      {/* Difference Makers 🔥 */}
       {hotHand.length > 0 && (
-        <SectionCard title="Hot Hand" icon={Zap} sub="Low owned, scoring well — biggest value plays">
+        <SectionCard title="🔥 Difference Makers" icon={Zap} sub="Low owned, scoring well — biggest value plays">
           {hotHand.map(g => (
             <Row key={g.id} headshot={g.headshot} avatar={g.name} left={g.name}
               sub={`${g.pct}% ownership`}
@@ -376,40 +372,37 @@ export default function Stats() {
         ))}
       </SectionCard>
 
-      {/* Unpicked golfers */}
-      {(unpickedBelow.length > 0 || unpickedOther.length > 0) && (
-        <SectionCard title="Unpicked Golfers" sub={`${unpickedBelow.length + unpickedOther.length} golfers nobody picked`}>
-          {unpickedBelow.length > 0 && (
-            <div className="px-4 pt-3 pb-2.5 border-b border-gray-100">
-              <p className="text-xs font-bold text-red-500 mb-2 flex items-center gap-1">
-                <TrendingUp size={11} /> Under par — missed opportunities
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {unpickedBelow.map(g => (
-                  <span key={g.id} className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1">
-                    <span className="text-xs text-gray-700 font-medium">{g.name.split(' ').pop()}</span>
-                    <span className={`text-xs font-bold ${scoreColor(g.score.totalScore)}`}>{fmtScore(g.score.totalScore)}</span>
-                  </span>
-                ))}
+      {/* Missed Opportunities */}
+      {unpickedMissed.length > 0 && (
+        <SectionCard title="Missed Opportunities" sub="Unpicked golfers inside the top 50">
+          <div className="px-4 pt-2.5 pb-3 flex flex-wrap gap-x-3 gap-y-0.5">
+            {unpickedMissed.map(g => (
+              <span key={g.id} className="text-sm font-semibold text-gray-700">
+                {g.name.split(' ').pop()}
+                <span className={`ml-1 text-xs font-bold ${scoreColor(g.score.totalScore)}`}>{fmtScore(g.score.totalScore)}</span>
+              </span>
+            ))}
+          </div>
+        </SectionCard>
+      )}
+
+      {/* Optimal Roster */}
+      {optimalRoster.length > 0 && (
+        <SectionCard title="Optimal Roster" sub="Best available pick from each group">
+          {optimalRoster.map(({ groupName, golfer }) => (
+            <div key={groupName} className="flex items-center justify-between px-4 py-2.5 border-b border-gray-50 last:border-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Avatar headshot={golfer.headshot} name={golfer.name} />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-800 truncate">{golfer.name}</p>
+                  <p className="text-xs text-gray-400 truncate">{groupName}</p>
+                </div>
               </div>
+              <span className={`text-sm font-bold flex-shrink-0 ${scoreColor(golfer.score.totalScore)}`}>
+                {fmtScore(golfer.score.totalScore)}
+              </span>
             </div>
-          )}
-          {unpickedOther.length > 0 && (
-            <div className="px-4 pt-2.5 pb-3">
-              {unpickedBelow.length > 0 && <p className="text-xs text-gray-400 font-semibold mb-2">Even par or over</p>}
-              <div className="flex flex-wrap gap-1">
-                {unpickedOther.map(g => (
-                  <span key={g.id} className="text-xs border border-gray-100 bg-gray-50 text-gray-500 rounded-lg px-2 py-0.5 flex items-center gap-1">
-                    {g.name.split(' ').pop()}
-                    {isActive && g.score && !g.score.isCut && g.score.totalScore !== 0 && (
-                      <span className="font-bold text-gray-400">{fmtScore(g.score.totalScore)}</span>
-                    )}
-                    {isActive && g.score?.isCut && <span className="font-bold text-gray-300">CUT</span>}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+          ))}
         </SectionCard>
       )}
     </div>
