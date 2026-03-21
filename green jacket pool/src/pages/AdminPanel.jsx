@@ -727,29 +727,38 @@ function ScoresTab() {
 
       // Compute worst round score per round across all active (non-WD) players
       // For in-progress rounds, ESPN may have displayValue='-' but value= the running score
-      // We use both displayValue and value to capture partial round scores
       const activeComps = competitors.filter(p => {
         const status = p.status?.displayValue || ''
         return !['WD', 'DQ'].includes(status)
       })
       const parseRoundScore = (linescore) => {
         if (!linescore) return null
-        // Try displayValue first (completed rounds)
         const dv = linescore.displayValue
         if (dv && dv !== '-' && dv !== '') {
           if (dv === 'E') return 0
           const n = parseInt(dv)
           if (!isNaN(n)) return n
         }
-        // Fall back to value field (in-progress rounds — ESPN stores running to-par here)
+        // value field — ESPN stores running to-par here for in-progress rounds
         const v = linescore.value
         if (v !== undefined && v !== null && !isNaN(Number(v))) return Number(v)
         return null
       }
+
+      // Debug: log first few players' R3 linescore data
+      const debugSample = activeComps.slice(0, 3).map(p => ({
+        name: p.athlete?.displayName,
+        ls2: p.linescores?.[2],
+        ls2dv: p.linescores?.[2]?.displayValue,
+        ls2val: p.linescores?.[2]?.value,
+      }))
+      console.log('[MC Debug] R3 linescore sample:', debugSample)
+
       const worstPerRound = [1, 2, 3, 4].map(rd => {
         const scores = activeComps
           .map(p => parseRoundScore(p.linescores?.[rd - 1]))
           .filter(s => s !== null)
+        console.log(`[MC Debug] Rd${rd}: ${scores.length} scores, worst=${scores.length ? Math.max(...scores) : null}`)
         return scores.length > 0 ? Math.max(...scores) : null
       })
 

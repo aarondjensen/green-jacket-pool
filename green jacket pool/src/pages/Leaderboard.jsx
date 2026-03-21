@@ -190,13 +190,44 @@ export default function Leaderboard() {
   }, [rawScores])
 
   // Per-round worst scores from syncMeta — used for MC penalty calculation
-  // MC golfer gets (actual R1+R2) + (worstRd3+1) + (worstRd4+1) for rounds they didn't play
-  const worstRoundScores = useMemo(() => ({
-    rd1: syncMeta?.worstRd1 ?? null,
-    rd2: syncMeta?.worstRd2 ?? null,
-    rd3: syncMeta?.worstRd3 ?? null,
-    rd4: syncMeta?.worstRd4 ?? null,
-  }), [syncMeta])
+  // Also compute live fallback from rawScores in case syncMeta lags or ESPN linescores are missing
+  const worstRoundScores = useMemo(() => {
+    // Live fallback: compute worst per-round from stored rd1-rd4 in golferScores
+    const active = rawScores.filter(s => !s.isWD)
+    const liveWorst = (rd) => {
+      const scores = active.map(s => s[rd]).filter(v => v !== undefined && v !== null && v !== 0 || v === 0)
+      // Only use non-zero scores — 0 means either even par (valid) or not played (invalid)
+      // Use totalScore presence to detect if a round was played
+      const played = active.filter(s => {
+        if (rd === 'rd3') return s.rd3 !== 0 || (s.rd1 !== 0 || s.rd2 !== 0) // rough heuristic
+        if (rd === 'rd4') return s.rd4 !== 0
+        return true
+      }).map(s => s[rd]).filter(v => v !== undefined && v !== null)
+      return played.length > 0 ? Math.max(...played) : null
+    }
+
+    const fromMeta = {
+      rd1: syncMeta?.worstRd1 ?? null,
+      rd2: syncMeta?.worstRd2 ?? null,
+      rd3: syncMeta?.worstRd3 ?? null,
+      rd4: syncMeta?.worstRd4 ?? null,
+    }
+
+    // For R3: if syncMeta has it use it, otherwise compute from stored rd3 scores
+    // During in-progress R3, some golfers have rd3 stored from ESPN's totalScore tracking
+    const rd3Live = fromMeta.rd3 !== null ? fromMeta.rd3 : (() => {
+      const rd3scores = active.filter(s => s.rd3 !== undefined && s.rd3 !== 0).map(s => s.rd3)
+      return rd3scores.length > 0 ? Math.max(...rd3scores) : null
+    })()
+    const rd4Live = fromMeta.rd4 !== null ? fromMeta.rd4 : (() => {
+      const rd4scores = active.filter(s => s.rd4 !== undefined && s.rd4 !== 0).map(s => s.rd4)
+      return rd4scores.length > 0 ? Math.max(...rd4scores) : null
+    })()
+
+    console.log('[MC Penalty] worstRd3 from meta:', fromMeta.rd3, '| live fallback:', rd3Live)
+
+    return { rd1: fromMeta.rd1, rd2: fromMeta.rd2, rd3: rd3Live, rd4: rd4Live }
+  }, [syncMeta, rawScores])
 
   const countingCount = settings.countingPlayers || 6
   // Drive prizeCount from the actual number of payout splits configured in admin
