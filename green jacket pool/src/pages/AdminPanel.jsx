@@ -910,7 +910,56 @@ function EditProfileModal({ profile, onSave, onClose }) {
 }
 
 // ─── PAYMENTS TAB ─────────────────────────────────────────────────────────────
-const PAYMENT_TYPES = ['Venmo', 'PayPal', 'Cash', 'Other']
+const PAYMENT_METHODS = [
+  { value: 'Venmo',  label: 'Venmo',  icon: '💜' },
+  { value: 'PayPal', label: 'PayPal', icon: '🅿' },
+  { value: 'Cash',   label: 'Cash',   icon: '💵' },
+  { value: 'Other',  label: 'Other',  icon: '✓'  },
+]
+
+// Compact payment chip — tapping cycles through states, long-press menu via state
+function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
+  const [open, setOpen] = useState(false)
+
+  const current = PAYMENT_METHODS.find(m => m.value === paymentType)
+
+  return (
+    <div className="relative flex items-center gap-1.5 flex-shrink-0">
+      {hasPaid && paidAt && (
+        <span className="text-xs text-gray-400 font-medium">
+          {new Date(paidAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' })}
+        </span>
+      )}
+      <button
+        onClick={() => setOpen(o => !o)}
+        className={`text-xs rounded-lg px-2.5 py-1.5 font-semibold border transition-colors flex items-center gap-1
+          ${hasPaid ? 'bg-masters-green text-white border-masters-green' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
+        {hasPaid && current ? <span>{current.icon}</span> : null}
+        <span>{hasPaid ? current?.label || '✓' : 'Unpaid'}</span>
+        <span className="opacity-60 text-xs">▾</span>
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 bottom-full mb-1 z-50 bg-white rounded-xl shadow-xl border border-gray-200 overflow-hidden min-w-[120px]">
+            <button
+              onClick={() => { onSet(''); setOpen(false) }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-50 border-b border-gray-100">
+              <span>✕</span><span>Unpaid</span>
+            </button>
+            {PAYMENT_METHODS.map(m => (
+              <button key={m.value}
+                onClick={() => { onSet(m.value); setOpen(false) }}
+                className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold hover:bg-masters-green/5 ${paymentType === m.value ? 'text-masters-green bg-masters-green/5' : 'text-gray-700'}`}>
+                <span>{m.icon}</span><span>{m.label}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
 
 function PaymentsTab({ profiles, entries }) {
   const [search, setSearch] = useState('')
@@ -982,12 +1031,7 @@ function PaymentsTab({ profiles, entries }) {
           const teamCount = entries.filter(e => e.userId === p.id).length
           return (
           <div key={p.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-white border-gray-100'}`}>
-            {/* Past winner jacket */}
-            <button onClick={() => togglePastWinner(p.id, !p.isPastWinner)} className="flex-shrink-0">
-              <img src="/favicon-96x96.png" alt="past winner"
-                className={`w-6 h-6 transition-all ${p.isPastWinner ? 'opacity-100' : 'opacity-15 grayscale hover:opacity-50 hover:grayscale-0'}`} />
-            </button>
-            {/* Name + inline date */}
+            {/* Name */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {(p.firstName || p.lastName)
@@ -1007,11 +1051,8 @@ function PaymentsTab({ profiles, entries }) {
                     {teamCount}
                   </span>
                 )}
-                {p.hasPaid && p.paidAt && (
-                  <span className="text-xs text-gray-400 flex-shrink-0">{new Date(p.paidAt).toLocaleDateString()}</span>
-                )}
               </div>
-              {/* Show entry names so admins can identify unknown users */}
+              {/* Entry names */}
               {(() => {
                 const userEntries = entries.filter(e => e.userId === p.id)
                 if (!userEntries.length) return null
@@ -1022,19 +1063,14 @@ function PaymentsTab({ profiles, entries }) {
                 )
               })()}
             </div>
-            {/* Combined payment method selector */}
-            <select
-              value={p.paymentType || ''}
-              onChange={e => setPaymentMethod(p.id, e.target.value)}
-              className={`text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-masters-green flex-shrink-0 font-semibold border transition-colors
-                ${p.hasPaid
-                  ? 'bg-masters-green text-white border-masters-green'
-                  : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
-              <option value="">Unpaid</option>
-              {PAYMENT_TYPES.map(t => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
+            {/* Date + payment chip */}
+            <PaymentChip
+              profileId={p.id}
+              paymentType={p.paymentType}
+              hasPaid={p.hasPaid}
+              paidAt={p.paidAt}
+              onSet={val => setPaymentMethod(p.id, val)}
+            />
           </div>
           )
         })}
