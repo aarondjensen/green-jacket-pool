@@ -1642,7 +1642,7 @@ export default function AdminPanel() {
 
       {activeTab === 'Groups' && <GroupsTab />}
       {activeTab === 'Setup' && <SetupTab settings={settings} entries={entries} />}
-      {activeTab === 'Payments' && <PaymentsTab profiles={profiles} entries={entries} />}
+      {activeTab === 'Payments' && <PaymentsTab profiles={profiles.filter(p => entries.some(e => e.userId === p.id))} entries={entries} />}
       {activeTab === 'Rosters' && <RostersTab entries={entries} profiles={profiles} />}
     </div>
   )
