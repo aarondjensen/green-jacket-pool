@@ -21,7 +21,7 @@ const InitialsAvatar = ({ name, size = 'sm' }) => {
   )
 }
 
-const tabs = ['Groups', 'Scores', 'Payments', 'Rosters', 'Settings']
+const tabs = ['Groups', 'Setup', 'Payments', 'Rosters']
 
 
 // ─── GROUPS TAB ───────────────────────────────────────────────────────────────
@@ -1400,7 +1400,7 @@ function PayoutBreakdown({ form, setForm, entries }) {
 }
 
 // ─── SETTINGS TAB ─────────────────────────────────────────────────────────────
-function SettingsTab({ settings, entries }) {
+function SetupTab({ settings, entries }) {
   const [form, setForm] = useState({
     isActive: false,
     isLocked: false,
@@ -1458,15 +1458,8 @@ function SettingsTab({ settings, entries }) {
 
   return (
     <div className="space-y-4">
-      {/* Tournament status */}
-      <div className="bg-white rounded-2xl border border-masters-light p-4" style={{overflow:'hidden', boxSizing:'border-box'}}>
-        <p className="text-xs font-bold text-gray-500 tracking-wider mb-1">Tournament Status</p>
-        {(saving || saved) && (
-          <p className="text-xs text-masters-green mb-2">{saved ? '✓ Saved' : 'Saving…'}</p>
-        )}
-        <Toggle field="isActive" label="Tournament Active" desc="Reveals picks, stats, and scores to all users" />
-        <Toggle field="isLocked" label="Lock Rosters" desc="Prevents entrants from changing picks" activeColor="#f59e0b" />
-      </div>
+      {/* Embed Scores section */}
+      <ScoresTab />
 
       {/* Scoring config */}
       <div className="bg-white rounded-2xl border border-masters-light p-4">
@@ -1478,6 +1471,12 @@ function SettingsTab({ settings, entries }) {
               onChange={e => setForm(prev => ({ ...prev, countingPlayers: parseInt(e.target.value) || 6 }))}
               className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
             <p className="text-xs text-gray-400 mt-1">e.g. 6 = best 6 of 7, or 7 = best 7 of 8</p>
+          </div>
+          <div className="pt-2 border-t border-gray-100">
+            <p className="text-xs font-semibold text-gray-600 mb-1">Missed Cut / WD / DQ Rule</p>
+            <p className="text-xs text-gray-500 leading-relaxed">
+              A golfer who misses the cut, withdraws, or is disqualified receives the <strong>worst score of the day + 1 stroke</strong> as their penalty score.
+            </p>
           </div>
         </div>
       </div>
@@ -1601,7 +1600,17 @@ export default function AdminPanel() {
     </div>
   )
 
-  const tabIcons = {}
+  const handleHeaderToggle = async (field) => {
+    const currentVal = settings[field]
+    if (currentVal) {
+      const warnings = {
+        isActive: 'Turn off "Tournament Active"? This will hide picks and stats from all users.',
+        isLocked: 'Unlock rosters? This will allow entrants to change their picks again.',
+      }
+      if (!confirm(warnings[field] || `Turn off ${field}?`)) return
+    }
+    await setDoc(doc(db, 'settings', 'tournament'), { [field]: !currentVal }, { merge: true })
+  }
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -1609,8 +1618,24 @@ export default function AdminPanel() {
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl text-white">Admin Panel</h2>
           <div className="flex items-center gap-2">
-            {settings.isLocked && <span className="text-xs font-semibold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full">Locked</span>}
-            {settings.isActive && <span className="text-xs font-semibold text-green-400 bg-green-400/10 px-2 py-0.5 rounded-full">Live</span>}
+            {/* Lock Rosters toggle */}
+            <button onClick={() => handleHeaderToggle('isLocked')}
+              className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full transition-all border
+                ${settings.isLocked
+                  ? 'bg-amber-400/20 text-amber-400 border-amber-400/30'
+                  : 'bg-white/5 text-white/30 border-white/10 hover:text-white/60'}`}>
+              <span className={`w-2 h-2 rounded-full ${settings.isLocked ? 'bg-amber-400' : 'bg-white/20'}`} />
+              Lock
+            </button>
+            {/* Tournament Active toggle */}
+            <button onClick={() => handleHeaderToggle('isActive')}
+              className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full transition-all border
+                ${settings.isActive
+                  ? 'bg-green-400/20 text-green-400 border-green-400/30'
+                  : 'bg-white/5 text-white/30 border-white/10 hover:text-white/60'}`}>
+              <span className={`w-2 h-2 rounded-full ${settings.isActive ? 'bg-green-400' : 'bg-white/20'}`} />
+              Live
+            </button>
           </div>
         </div>
       </div>
@@ -1628,10 +1653,9 @@ export default function AdminPanel() {
       </div>
 
       {activeTab === 'Groups' && <GroupsTab />}
-      {activeTab === 'Scores' && <ScoresTab />}
+      {activeTab === 'Setup' && <SetupTab settings={settings} entries={entries} />}
       {activeTab === 'Payments' && <PaymentsTab profiles={profiles} entries={entries} />}
       {activeTab === 'Rosters' && <RostersTab entries={entries} profiles={profiles} />}
-      {activeTab === 'Settings' && <SettingsTab settings={settings} entries={entries} />}
     </div>
   )
 }
