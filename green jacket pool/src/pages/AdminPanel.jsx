@@ -911,10 +911,10 @@ function EditProfileModal({ profile, onSave, onClose }) {
 
 // ─── PAYMENTS TAB ─────────────────────────────────────────────────────────────
 const PAYMENT_METHODS = [
-  { value: 'Venmo',  label: 'Venmo',  icon: '💜' },
-  { value: 'PayPal', label: 'PayPal', icon: '🅿' },
-  { value: 'Cash',   label: 'Cash',   icon: '💵' },
-  { value: 'Other',  label: 'Other',  icon: '✓'  },
+  { value: 'Venmo',  label: 'Venmo',  icon: <img src="https://cdn.simpleicons.org/venmo/white" alt="Venmo" className="w-3.5 h-3.5 object-contain flex-shrink-0" /> ,  iconDark: <img src="https://cdn.simpleicons.org/venmo/008CFF" alt="Venmo" className="w-3.5 h-3.5 object-contain flex-shrink-0" /> },
+  { value: 'PayPal', label: 'PayPal', icon: <img src="https://cdn.simpleicons.org/paypal/white" alt="PayPal" className="w-3.5 h-3.5 object-contain flex-shrink-0" />, iconDark: <img src="https://cdn.simpleicons.org/paypal/003087" alt="PayPal" className="w-3.5 h-3.5 object-contain flex-shrink-0" /> },
+  { value: 'Cash',   label: 'Cash',   icon: '💵', iconDark: '💵' },
+  { value: 'Other',  label: 'Other',  icon: '✓',  iconDark: '✓'  },
 ]
 
 // Compact payment chip — tapping cycles through states, long-press menu via state
@@ -934,7 +934,7 @@ function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
         onClick={() => setOpen(o => !o)}
         className={`text-xs rounded-lg px-2.5 py-1.5 font-semibold border transition-colors flex items-center gap-1
           ${hasPaid ? 'bg-masters-green text-white border-masters-green' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
-        {hasPaid && current ? <span>{current.icon}</span> : null}
+        {hasPaid && current ? <span className="flex items-center">{current.icon}</span> : null}
         <span>{hasPaid ? current?.label || '✓' : 'Unpaid'}</span>
         <span className="opacity-60 text-xs">▾</span>
       </button>
@@ -951,7 +951,7 @@ function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
               <button key={m.value}
                 onClick={() => { onSet(m.value); setOpen(false) }}
                 className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold hover:bg-masters-green/5 ${paymentType === m.value ? 'text-masters-green bg-masters-green/5' : 'text-gray-700'}`}>
-                <span>{m.icon}</span><span>{m.label}</span>
+                <span className="flex items-center">{m.iconDark}</span><span>{m.label}</span>
               </button>
             ))}
           </div>
