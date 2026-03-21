@@ -848,14 +848,74 @@ function ScoresTab() {
   )
 }
 
+// ─── EDIT PROFILE MODAL ───────────────────────────────────────────────────────
+function EditProfileModal({ profile, onSave, onClose }) {
+  const [firstName, setFirstName] = useState(profile.firstName || '')
+  const [lastName, setLastName] = useState(profile.lastName || '')
+  const [saving, setSaving] = useState(false)
+
+  const save = async () => {
+    if (!firstName.trim() && !lastName.trim()) return
+    setSaving(true)
+    await setDoc(doc(db, 'profiles', profile.id), {
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+    }, { merge: true })
+    setSaving(false)
+    onClose()
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 px-6">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xs p-6">
+        <div className="flex items-center justify-between mb-1">
+          <h3 className="font-bold text-masters-dark text-base">Edit Profile</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1"><X size={18} /></button>
+        </div>
+        <p className="text-xs text-gray-400 mb-4 truncate">{profile.email}</p>
+        <div className="space-y-3 mb-5">
+          <div>
+            <label className="text-xs font-semibold text-gray-500 block mb-1">First Name</label>
+            <input
+              value={firstName}
+              onChange={e => setFirstName(e.target.value)}
+              className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
+              placeholder="First name"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-gray-500 block mb-1">Last Name</label>
+            <input
+              value={lastName}
+              onChange={e => setLastName(e.target.value)}
+              className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
+              placeholder="Last name"
+              onKeyDown={e => e.key === 'Enter' && save()}
+            />
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={onClose}
+            className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 font-medium hover:bg-gray-50">
+            Cancel
+          </button>
+          <button onClick={save} disabled={saving}
+            className="flex-1 py-2.5 rounded-xl bg-masters-green text-white text-sm font-semibold disabled:opacity-50">
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ─── PAYMENTS TAB ─────────────────────────────────────────────────────────────
 const PAYMENT_TYPES = ['Venmo', 'PayPal', 'Cash', 'Other']
 
 function PaymentsTab({ profiles, entries }) {
   const [search, setSearch] = useState('')
   const [unpaidFilter, setUnpaidFilter] = useState(false)
-  const [editingProfile, setEditingProfile] = useState(null) // { id, firstName, lastName, email }
-  const [profileSaving, setProfileSaving] = useState(false)
+  const [editingProfile, setEditingProfile] = useState(null)
   const paid = profiles.filter(p => p.hasPaid).length
   const unpaidCount = profiles.length - paid
 
@@ -864,17 +924,6 @@ function PaymentsTab({ profiles, entries }) {
     const q = search.toLowerCase()
     return !q || p.firstName?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q) || p.email?.toLowerCase().includes(q)
   })
-
-  const saveProfile = async () => {
-    if (!editingProfile) return
-    setProfileSaving(true)
-    await setDoc(doc(db, 'profiles', editingProfile.id), {
-      firstName: editingProfile.firstName.trim(),
-      lastName: editingProfile.lastName.trim(),
-    }, { merge: true })
-    setProfileSaving(false)
-    setEditingProfile(null)
-  }
 
   const togglePastWinner = async (profileId, isPastWinner) => {
     await setDoc(doc(db, 'profiles', profileId), { isPastWinner }, { merge: true })
@@ -898,47 +947,11 @@ function PaymentsTab({ profiles, entries }) {
 
   return (
     <div>
-      {/* Edit Profile Modal */}
       {editingProfile && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm px-4 pb-4 sm:pb-0">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-masters-dark">Edit Profile</h3>
-              <button onClick={() => setEditingProfile(null)} className="text-gray-400 hover:text-gray-600"><X size={18} /></button>
-            </div>
-            <p className="text-xs text-gray-400 mb-3 truncate">{editingProfile.email}</p>
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-semibold text-gray-500 block mb-1">First Name</label>
-                <input
-                  value={editingProfile.firstName}
-                  onChange={e => setEditingProfile(p => ({ ...p, firstName: e.target.value }))}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
-                  placeholder="First name"
-                  autoFocus
-                />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-gray-500 block mb-1">Last Name</label>
-                <input
-                  value={editingProfile.lastName}
-                  onChange={e => setEditingProfile(p => ({ ...p, lastName: e.target.value }))}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
-                  placeholder="Last name"
-                  onKeyDown={e => e.key === 'Enter' && saveProfile()}
-                />
-              </div>
-            </div>
-            <div className="flex gap-2 mt-4">
-              <button onClick={() => setEditingProfile(null)}
-                className="flex-1 py-2 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">Cancel</button>
-              <button onClick={saveProfile} disabled={profileSaving}
-                className="flex-1 py-2 rounded-lg bg-masters-green text-white text-sm font-semibold disabled:opacity-50">
-                {profileSaving ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <EditProfileModal
+          profile={editingProfile}
+          onClose={() => setEditingProfile(null)}
+        />
       )}
       {/* Compact payment summary bar */}
       <div className="bg-white rounded-xl border border-masters-light p-3 mb-4">
@@ -1044,18 +1057,6 @@ function RostersTab({ entries, profiles }) {
   const [incompleteOnly, setIncompleteOnly] = useState(false)
   const [withdrawnFilter, setWithdrawnFilter] = useState(false)
   const [editingProfile, setEditingProfile] = useState(null)
-  const [profileSaving, setProfileSaving] = useState(false)
-
-  const saveProfile = async () => {
-    if (!editingProfile) return
-    setProfileSaving(true)
-    await setDoc(doc(db, 'profiles', editingProfile.id), {
-      firstName: editingProfile.firstName.trim(),
-      lastName: editingProfile.lastName.trim(),
-    }, { merge: true })
-    setProfileSaving(false)
-    setEditingProfile(null)
-  }
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'settings', 'groups'), snap => {
@@ -1109,41 +1110,11 @@ function RostersTab({ entries, profiles }) {
 
   return (
     <div>
-      {/* Edit Profile Modal */}
       {editingProfile && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm px-4 pb-4 sm:pb-0">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-masters-dark">Edit Profile</h3>
-              <button onClick={() => setEditingProfile(null)} className="text-gray-400 hover:text-gray-600"><X size={18} /></button>
-            </div>
-            <p className="text-xs text-gray-400 mb-3 truncate">{editingProfile.email}</p>
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-semibold text-gray-500 block mb-1">First Name</label>
-                <input value={editingProfile.firstName}
-                  onChange={e => setEditingProfile(p => ({ ...p, firstName: e.target.value }))}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
-                  placeholder="First name" autoFocus />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-gray-500 block mb-1">Last Name</label>
-                <input value={editingProfile.lastName}
-                  onChange={e => setEditingProfile(p => ({ ...p, lastName: e.target.value }))}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
-                  placeholder="Last name" onKeyDown={e => e.key === 'Enter' && saveProfile()} />
-              </div>
-            </div>
-            <div className="flex gap-2 mt-4">
-              <button onClick={() => setEditingProfile(null)}
-                className="flex-1 py-2 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">Cancel</button>
-              <button onClick={saveProfile} disabled={profileSaving}
-                className="flex-1 py-2 rounded-lg bg-masters-green text-white text-sm font-semibold disabled:opacity-50">
-                {profileSaving ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <EditProfileModal
+          profile={editingProfile}
+          onClose={() => setEditingProfile(null)}
+        />
       )}
       <div className="flex gap-2 mb-3">
         <div className="relative flex-1">
