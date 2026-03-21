@@ -100,7 +100,17 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
   return { score, players: playersWithEffective }
 }
 
-// TeamCard replaced by inline expanded row
+// Format a golfer's score display — MC/WD/DQ shows status + effective score in parens
+const fmtGolferScore = (isCut, isWD, totalScore, effectiveScore, notStarted, thru) => {
+  if (isCut) return effectiveScore !== undefined && effectiveScore !== totalScore
+    ? `MC (${effectiveScore > 0 ? '+' : ''}${effectiveScore})`
+    : 'MC'
+  if (isWD) return effectiveScore !== undefined && effectiveScore !== totalScore
+    ? `WD (${effectiveScore > 0 ? '+' : ''}${effectiveScore})`
+    : 'WD'
+  if (notStarted) return thru
+  return fmtScore(totalScore)
+}
 
 // Small green jacket icon for past winners
 const GreenJacket = () => (
@@ -419,24 +429,22 @@ export default function Leaderboard() {
                         <div className="grid gap-x-2 gap-y-1" style={{gridTemplateColumns: `repeat(${Math.min(counting.length, 6)}, 1fr)`}}>
                           {counting.map((p, i) => {
                             const notStarted = !p.isCut && !p.isWD && p.thru && p.thru !== '-' && p.thru !== 'F' && !/^\d+$/.test(p.thru)
+                            const display = fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, notStarted, p.thru)
+                            const isMC = p.isCut || p.isWD
                             return (
                               <div key={p.id} className={`flex flex-col items-center text-center ${p.penalized ? 'opacity-70' : ''}`}>
                                 <span className="text-xs text-masters-dark/70 font-semibold truncate w-full leading-tight">
                                   {p.lastName}
                                 </span>
-                                {p.penalized ? (
-                                  <span className="text-xs font-bold text-orange-400 leading-none">+{p.effectiveScore}</span>
-                                ) : (
-                                  <span className={`text-xs font-bold leading-none ${
-                                    p.isCut || p.isWD ? 'text-gray-400'
-                                    : notStarted ? 'text-masters-dark/40'
-                                    : p.totalScore < 0 ? 'text-red-400/80'
-                                    : p.totalScore > 0 ? 'text-blue-600'
-                                    : 'text-masters-dark/50'
-                                  }`}>
-                                    {p.isCut ? 'CUT' : p.isWD ? 'WD' : notStarted ? p.thru : fmtScore(p.totalScore)}
-                                  </span>
-                                )}
+                                <span className={`text-xs font-bold leading-none ${
+                                  isMC ? 'text-gray-400'
+                                  : notStarted ? 'text-masters-dark/40'
+                                  : p.totalScore < 0 ? 'text-red-400/80'
+                                  : p.totalScore > 0 ? 'text-blue-600'
+                                  : 'text-masters-dark/50'
+                                }`}>
+                                  {display}
+                                </span>
                               </div>
                             )
                           })}

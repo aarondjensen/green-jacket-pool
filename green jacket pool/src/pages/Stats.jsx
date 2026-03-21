@@ -11,6 +11,25 @@ const ordinal = (n) => {
 const fmtScore = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'E'; return n > 0 ? `+${n}` : `${n}` }
 const scoreColor = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-600' : 'text-blue-700' }
 
+// Format golfer score with MC/WD status + effective score in parens
+const fmtGolferScore = (score) => {
+  if (!score) return '-'
+  const { isCut, isWD, totalScore } = score
+  const label = isCut ? 'MC' : isWD ? 'WD' : null
+  if (!label) return fmtScore(totalScore)
+  return label
+}
+const fmtGolferScoreWithPenalty = (score, effectiveScore) => {
+  if (!score) return '-'
+  const { isCut, isWD, totalScore } = score
+  const label = isCut ? 'MC' : isWD ? 'WD' : null
+  if (!label) return fmtScore(totalScore)
+  if (effectiveScore !== undefined && effectiveScore !== totalScore) {
+    return `${label} (${effectiveScore > 0 ? '+' : ''}${effectiveScore})`
+  }
+  return label
+}
+
 // Pure utility — no hooks, defined at module level
 function norm(n) {
   return (n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/gi,'').toLowerCase().trim()
@@ -342,7 +361,7 @@ export default function Stats() {
                         </span>
                         {s && (
                           <span className={`font-bold leading-none ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`} style={{fontSize:'10px'}}>
-                            {s.isCut ? 'CUT' : fmtScore(s.totalScore)}
+                            {s.isCut ? `MC (${fmtScore(mcEffectiveScore(s))})` : s.isWD ? `WD (${fmtScore(mcEffectiveScore(s))})` : fmtScore(s.totalScore)}
                           </span>
                         )}
                       </div>
@@ -395,7 +414,7 @@ export default function Stats() {
                     <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
                       {isActive && g.score && (
                         <span className={`text-xs font-bold ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
-                          {g.score.isCut ? 'CUT' : fmtScore(g.score.totalScore)}
+                          {g.score.isCut ? `MC (${fmtScore(mcEffectiveScore(g.score))})` : g.score.isWD ? `WD (${fmtScore(mcEffectiveScore(g.score))})` : fmtScore(g.score.totalScore)}
                         </span>
                       )}
                     </div>
@@ -485,7 +504,7 @@ export default function Stats() {
               <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
               <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
                 <span className={`text-sm font-bold ${g.score?.isCut ? 'text-gray-400' : scoreColor(g.score?.totalScore)}`}>
-                  {g.score?.isCut ? 'CUT' : fmtScore(g.score?.totalScore)}
+                  {g.score?.isCut ? `MC (${fmtScore(mcEffectiveScore(g.score))})` : g.score?.isWD ? `WD (${fmtScore(mcEffectiveScore(g.score))})` : fmtScore(g.score?.totalScore)}
                 </span>
               </div>
             </div>
@@ -513,7 +532,7 @@ export default function Stats() {
                   <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
                     {isActive && gl.score && (
                       <span className={`text-xs font-bold ${gl.score.isCut ? 'text-gray-400' : scoreColor(gl.score.totalScore)}`}>
-                        {gl.score.isCut ? 'CUT' : fmtScore(gl.score.totalScore)}
+                        {gl.score.isCut ? `MC (${fmtScore(mcEffectiveScore(gl.score))})` : gl.score.isWD ? `WD (${fmtScore(mcEffectiveScore(gl.score))})` : fmtScore(gl.score.totalScore)}
                       </span>
                     )}
                   </div>
@@ -537,7 +556,7 @@ export default function Stats() {
             <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
               {isActive && g.score && (
                 <span className={`text-sm font-bold ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
-                  {g.score.isCut ? 'CUT' : fmtScore(g.score.totalScore)}
+                  {g.score.isCut ? `MC (${fmtScore(mcEffectiveScore(g.score))})` : g.score.isWD ? `WD (${fmtScore(mcEffectiveScore(g.score))})` : fmtScore(g.score.totalScore)}
                 </span>
               )}
             </div>
@@ -580,12 +599,12 @@ export default function Stats() {
                         {golfer.name.split(' ').pop()}
                       </span>
                       <span className={`text-xs font-bold leading-none ${
-                        s.isCut ? 'text-gray-400'
+                        s.isCut || s.isWD ? 'text-gray-400'
                         : s.totalScore < 0 ? 'text-red-400/80'
                         : s.totalScore > 0 ? 'text-blue-600'
                         : 'text-masters-dark/50'
                       }`}>
-                        {s.isCut ? 'CUT' : fmtScore(s.totalScore)}
+                        {s.isCut ? `MC (${fmtScore(mcEffectiveScore(s))})` : s.isWD ? `WD (${fmtScore(mcEffectiveScore(s))})` : fmtScore(s.totalScore)}
                       </span>
                     </div>
                   )
