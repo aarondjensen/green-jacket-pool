@@ -16,8 +16,9 @@ const stripSuffix = (s) => (s || '')
 
 const fmtScore = (s, isPrizeMoney) => {
   const n = Number(s)
-  if (isPrizeMoney) return n > 0 ? `$${n.toLocaleString()}` : '-'
-  if (!n) return 'E'
+  if (isNaN(n)) return '-'
+  if (isPrizeMoney) return n > 0 ? `$${Math.round(n).toLocaleString()}` : (n === 0 ? '-' : '-')
+  if (n === 0) return 'E'
   return n > 0 ? `+${n}` : `${n}`
 }
 
