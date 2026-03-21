@@ -210,6 +210,19 @@ export default function Stats() {
   const myEntries = useMemo(() => user ? entries.filter(e => e.userId === user.uid) : [], [user, entries])
   const myEntry = myEntries[0] || null
 
+  const myRosterOwnership = useMemo(() => {
+    if (!myEntries.length) return []
+    return myEntries.map(e => {
+      const golfers = (e.golferIds || []).map(id => {
+        const g = golferData.find(x => x.id === id)
+        if (!g) return null
+        const s = lookup(g.name, sm)
+        return { ...g, score: s }
+      }).filter(Boolean)
+      return { entryName: e.entryName, golfers }
+    })
+  }, [myEntries, golferData, sm])
+
   const myOverlap = useMemo(() => {
     if (!myEntries.length || rankedEntries.length === 0) return null
     const leader = rankedEntries[0]
@@ -341,6 +354,38 @@ export default function Stats() {
               </>
             )
           })()}
+        </SectionCard>
+      )}
+
+      {/* My Roster Ownership */}
+      {myRosterOwnership.length > 0 && (
+        <SectionCard title="My Roster Ownership" icon={Users}>
+          {myRosterOwnership.map((entry, ei) => (
+            <div key={ei} className={ei > 0 ? 'border-t border-gray-100' : ''}>
+              {myRosterOwnership.length > 1 && (
+                <p className="text-xs font-bold text-masters-dark/40 tracking-widest uppercase px-4 pt-2.5 pb-1">{entry.entryName}</p>
+              )}
+              <div className="px-4 pb-2.5 pt-1 space-y-1.5">
+                {entry.golfers.map(g => (
+                  <div key={g.id} className="flex items-center gap-2">
+                    <Avatar headshot={g.headshot} name={g.name} />
+                    <span className="text-xs font-medium text-gray-700 flex-1 truncate">{g.name}</span>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <div className="w-20 bg-gray-100 rounded-full h-1.5">
+                        <div className="bg-masters-green h-1.5 rounded-full" style={{width:`${g.pct}%`}} />
+                      </div>
+                      <span className="text-xs text-gray-500 w-7 text-right font-semibold">{g.pct}%</span>
+                      {isActive && g.score && (
+                        <span className={`text-xs font-bold w-8 text-right ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
+                          {g.score.isCut ? 'CUT' : fmtScore(g.score.totalScore)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </SectionCard>
       )}
 
