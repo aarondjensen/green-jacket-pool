@@ -200,24 +200,33 @@ export default function History() {
                 </div>
 
                 {/* Expanded picks row */}
-                {isExpanded && groupKeys.length > 0 && (
-                  <div className={`px-3 py-3 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}>
-                    <div className={`grid gap-x-2 gap-y-1.5`} style={{gridTemplateColumns: `repeat(${Math.min(groupKeys.length, 4)}, 1fr)`}}>
-                      {groupKeys.map(group => {
-                        const shortGroup = group.replace('The ', '').replace('OWGR Top 50', 'OWGR').replace('J Bombs', 'J')
-                        const scoreKey = group.replace('The Big 3','BIG3').replace('TGL Boyz','TGL').replace('Internationals','INT').replace('Americans','USA').replace('Major Winners','MAJ').replace('Debutants','DEB').replace('OWGR Top 50','OWGR').replace('J Bombs','J')
-                        const score = groupScores[scoreKey]
-                        return (
-                          <div key={group} className="flex flex-col">
-                            <span className="text-xs text-masters-dark/40 font-semibold leading-none truncate">{shortGroup}</span>
-                            <span className="text-xs text-masters-dark/70 font-bold truncate">{picks[group]}</span>
-                            {score !== undefined && (
-                              <span className={`text-xs font-bold leading-none ${scoreColor(score)}`}>{fmtScore(score)}</span>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
+                {isExpanded && (
+                  <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}>
+                    {entry.picks && typeof entry.picks === 'object' && !Array.isArray(entry.picks) && Object.keys(entry.picks).length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {Object.values(entry.picks).map((golfer, i) => {
+                          const lastName = String(golfer).split(' ').pop()
+                          return (
+                            <span key={i} className="text-xs bg-masters-dark/5 border border-masters-dark/10 rounded-lg px-2 py-1 font-semibold text-masters-dark/70">
+                              {lastName}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    ) : Array.isArray(entry.picks) && entry.picks.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {entry.picks.map((golfer, i) => {
+                          const lastName = String(golfer).split(' ').pop()
+                          return (
+                            <span key={i} className="text-xs bg-masters-dark/5 border border-masters-dark/10 rounded-lg px-2 py-1 font-semibold text-masters-dark/70">
+                              {lastName}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-masters-dark/30 italic">No pick data available</p>
+                    )}
                   </div>
                 )}
               </div>
