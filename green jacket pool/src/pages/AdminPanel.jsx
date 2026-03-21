@@ -525,19 +525,11 @@ function LeaderboardTab() {
   )
 }
 
-// Known PGA Tour events — keeps the selector useful all season
-// espnId is the ESPN event ID used for leaderboard API calls
+// Known PGA Tour events — only up to The Masters (our tournament)
 const PGA_EVENTS_2026 = [
-  { id: '401811938', name: 'Valspar Championship',       dates: 'Mar 19–23' },
-  { id: '401811940', name: 'Texas Children\'s Houston Open', dates: 'Mar 26–30' },
-  { id: '401811942', name: 'The Masters',                dates: 'Apr 10–13' },
-  { id: '401811944', name: 'RBC Heritage',               dates: 'Apr 17–20' },
-  { id: '401811946', name: 'Zurich Classic',             dates: 'Apr 24–27' },
-  { id: '401811948', name: 'Wells Fargo Championship',   dates: 'May 1–4'   },
-  { id: '401811950', name: 'PGA Championship',           dates: 'May 15–18' },
-  { id: '401811952', name: 'Charles Schwab Challenge',   dates: 'May 22–25' },
-  { id: '401811954', name: 'the Memorial Tournament',    dates: 'May 29–Jun 1' },
-  { id: '401811956', name: 'U.S. Open',                  dates: 'Jun 12–15' },
+  { id: '401811938', name: 'Valspar Championship',          dates: 'Mar 19–23' },
+  { id: '401811940', name: "Texas Children's Houston Open", dates: 'Mar 26–30' },
+  { id: '401811942', name: 'The Masters',                   dates: 'Apr 10–13' },
 ]
 
 // ─── SCORES TAB ───────────────────────────────────────────────────────────────
@@ -964,7 +956,7 @@ function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
 
 function PaymentsTab({ profiles, entries }) {
   const [search, setSearch] = useState('')
-  const [unpaidFilter, setUnpaidFilter] = useState(false)
+  const [unpaidFilter, setUnpaidFilter] = useState(true)
   const [editingProfile, setEditingProfile] = useState(null)
   const paid = profiles.filter(p => p.hasPaid).length
   const unpaidCount = profiles.length - paid
@@ -1559,7 +1551,7 @@ function ResetTournamentCard() {
 // ─── MAIN ─────────────────────────────────────────────────────────────────────
 export default function AdminPanel() {
   const { profile } = useAuth()
-  const [activeTab, setActiveTab] = useState('Leaderboard')
+  const [activeTab, setActiveTab] = useState('Payments')
   const [entries, setEntries] = useState([])
   const [profiles, setProfiles] = useState([])
   const [settings, setSettings] = useState({})
