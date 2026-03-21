@@ -34,11 +34,12 @@ const Avatar = ({ headshot, name, size = 'sm' }) => {
   return <div className={`${sz} rounded-full flex items-center justify-center flex-shrink-0 text-white font-bold text-xs`} style={{backgroundColor: color}}>{initials.toUpperCase()}</div>
 }
 
-const SectionCard = ({ title, icon: Icon, children, sub }) => (
+const SectionCard = ({ title, icon: Icon, children, sub, right }) => (
   <div className="bg-white/95 rounded-2xl overflow-hidden border border-masters-board-border shadow-sm mb-4">
     <div className="flex items-center gap-2 px-4 py-3 bg-masters-dark border-b border-masters-board-border">
       {Icon && <Icon size={14} className="text-masters-gold flex-shrink-0" />}
-      <p className="text-xs font-bold text-white tracking-widest uppercase">{title}</p>
+      <p className="text-xs font-bold text-white tracking-widest uppercase flex-1">{title}</p>
+      {right && <div className="flex-shrink-0">{right}</div>}
     </div>
     {sub && <p className="text-xs text-gray-400 px-4 pt-2 pb-1">{sub}</p>}
     {children}
@@ -233,13 +234,16 @@ export default function Stats() {
     const leaderRoster = (leader.golferIds || []).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
 
     // Build per-entry full roster with isShared flag
+    const myProfile = profiles[myEntries[0]?.userId]
+    const myPlayerName = myProfile ? `${myProfile.firstName || ''} ${myProfile.lastName || ''}`.trim() : ''
+
     const entryOverlaps = myEntries
       .filter(e => e.id !== leader.id)
       .map(e => {
         const myIds = new Set(e.golferIds || [])
         const fullRoster = (e.golferIds || []).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
           .map(g => ({ ...g, isShared: leaderIds.has(g.id) }))
-        return { entryName: e.entryName, fullRoster }
+        return { entryName: e.entryName, playerName: myPlayerName, fullRoster }
       })
 
     const leaderProfile = profiles[leader.userId]
@@ -349,7 +353,7 @@ export default function Stats() {
                 {/* My entries */}
                 {myOverlap.entryOverlaps.map((eo, i) => (
                   <div key={i} className="border-t border-gray-100">
-                    <RosterRow label={eo.entryName} roster={eo.fullRoster.map(g => ({ ...g, isShared: true }))} />
+                    <RosterRow label={eo.entryName} playerName={eo.playerName} roster={eo.fullRoster.map(g => ({ ...g, isShared: true }))} />
                   </div>
                 ))}
               </>
@@ -454,7 +458,7 @@ export default function Stats() {
 
       {/* Busts */}
       {busts.length > 0 && (
-        <SectionCard title="🧊 Busts" icon={AlertTriangle} sub="Highly owned players struggling or cut">
+        <SectionCard title="🧊 Busts" icon={AlertTriangle}>
           {busts.map(g => (
             <div key={g.id} className="flex items-center gap-2.5 px-4 py-2.5 border-b border-gray-50 last:border-0">
               <Avatar headshot={g.headshot} name={g.name} />
@@ -547,8 +551,8 @@ export default function Stats() {
         const total = sorted.slice(0, countingCount).reduce((sum, {golfer}) => sum + (golfer.score?.totalScore || 0), 0)
         const cols = optimalRoster.length <= 6 ? optimalRoster.length : 4
         return (
-          <SectionCard title="Optimal Roster">
-            <div className="px-3 pt-2.5 pb-2">
+          <SectionCard title="Optimal Roster" right={<span className={`text-lg font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span>}>
+            <div className="px-3 pt-2.5 pb-3">
               <div className="grid gap-x-2 gap-y-3" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
                 {optimalRoster.map(({ golfer }) => {
                   const s = golfer.score
@@ -571,10 +575,6 @@ export default function Stats() {
                   )
                 })}
               </div>
-            </div>
-            <div className="flex flex-col items-center justify-center py-3 border-t border-gray-100">
-              <p className="text-xs text-gray-400 font-semibold tracking-widest uppercase mb-0.5">Best {countingCount} of {optimalRoster.length}</p>
-              <span className={`text-3xl font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span>
             </div>
           </SectionCard>
         )
