@@ -854,6 +854,8 @@ const PAYMENT_TYPES = ['Venmo', 'PayPal', 'Cash', 'Other']
 function PaymentsTab({ profiles, entries }) {
   const [search, setSearch] = useState('')
   const [unpaidFilter, setUnpaidFilter] = useState(false)
+  const [editingProfile, setEditingProfile] = useState(null) // { id, firstName, lastName, email }
+  const [profileSaving, setProfileSaving] = useState(false)
   const paid = profiles.filter(p => p.hasPaid).length
   const unpaidCount = profiles.length - paid
 
@@ -862,6 +864,17 @@ function PaymentsTab({ profiles, entries }) {
     const q = search.toLowerCase()
     return !q || p.firstName?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q) || p.email?.toLowerCase().includes(q)
   })
+
+  const saveProfile = async () => {
+    if (!editingProfile) return
+    setProfileSaving(true)
+    await setDoc(doc(db, 'profiles', editingProfile.id), {
+      firstName: editingProfile.firstName.trim(),
+      lastName: editingProfile.lastName.trim(),
+    }, { merge: true })
+    setProfileSaving(false)
+    setEditingProfile(null)
+  }
 
   const togglePastWinner = async (profileId, isPastWinner) => {
     await setDoc(doc(db, 'profiles', profileId), { isPastWinner }, { merge: true })
@@ -875,7 +888,6 @@ function PaymentsTab({ profiles, entries }) {
   }
 
   const setPaymentMethod = async (profileId, method) => {
-    // Selecting a method marks as paid; selecting blank marks as unpaid
     const hasPaid = method !== ''
     await setDoc(doc(db, 'profiles', profileId), {
       paymentType: method,
@@ -886,6 +898,48 @@ function PaymentsTab({ profiles, entries }) {
 
   return (
     <div>
+      {/* Edit Profile Modal */}
+      {editingProfile && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm px-4 pb-4 sm:pb-0">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-masters-dark">Edit Profile</h3>
+              <button onClick={() => setEditingProfile(null)} className="text-gray-400 hover:text-gray-600"><X size={18} /></button>
+            </div>
+            <p className="text-xs text-gray-400 mb-3 truncate">{editingProfile.email}</p>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-gray-500 block mb-1">First Name</label>
+                <input
+                  value={editingProfile.firstName}
+                  onChange={e => setEditingProfile(p => ({ ...p, firstName: e.target.value }))}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
+                  placeholder="First name"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-500 block mb-1">Last Name</label>
+                <input
+                  value={editingProfile.lastName}
+                  onChange={e => setEditingProfile(p => ({ ...p, lastName: e.target.value }))}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
+                  placeholder="Last name"
+                  onKeyDown={e => e.key === 'Enter' && saveProfile()}
+                />
+              </div>
+            </div>
+            <div className="flex gap-2 mt-4">
+              <button onClick={() => setEditingProfile(null)}
+                className="flex-1 py-2 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">Cancel</button>
+              <button onClick={saveProfile} disabled={profileSaving}
+                className="flex-1 py-2 rounded-lg bg-masters-green text-white text-sm font-semibold disabled:opacity-50">
+                {profileSaving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Compact payment summary bar */}
       <div className="bg-white rounded-xl border border-masters-light p-3 mb-4">
         <div className="flex items-center justify-between mb-2">
@@ -924,8 +978,16 @@ function PaymentsTab({ profiles, entries }) {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {(p.firstName || p.lastName)
-                  ? <p className="font-semibold text-sm text-gray-800 truncate">{p.firstName} {p.lastName}</p>
-                  : <p className="text-sm text-orange-400 font-medium truncate">⚠ {p.email || 'No name/email'}</p>
+                  ? <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="font-semibold text-sm text-gray-800 truncate">{p.firstName} {p.lastName}</p>
+                      <button onClick={() => setEditingProfile({ id: p.id, firstName: p.firstName || '', lastName: p.lastName || '', email: p.email })}
+                        className="text-gray-300 hover:text-masters-green flex-shrink-0"><Edit2 size={12} /></button>
+                    </div>
+                  : <button onClick={() => setEditingProfile({ id: p.id, firstName: '', lastName: '', email: p.email })}
+                      className="flex items-center gap-1 text-sm text-orange-400 font-medium truncate hover:text-orange-600">
+                      <AlertTriangle size={13} className="flex-shrink-0" />
+                      <span className="truncate">{p.email || 'No name/email'}</span>
+                    </button>
                 }
                 {teamCount > 0 && (
                   <span className="text-xs bg-masters-green/10 text-masters-green font-bold px-1.5 py-0.5 rounded-full flex-shrink-0">
@@ -936,6 +998,16 @@ function PaymentsTab({ profiles, entries }) {
                   <span className="text-xs text-gray-400 flex-shrink-0">{new Date(p.paidAt).toLocaleDateString()}</span>
                 )}
               </div>
+              {/* Show entry names so admins can identify unknown users */}
+              {(() => {
+                const userEntries = entries.filter(e => e.userId === p.id)
+                if (!userEntries.length) return null
+                return (
+                  <p className="text-xs text-gray-400 mt-0.5 truncate">
+                    {userEntries.map(e => e.entryName).filter(Boolean).join(' · ')}
+                  </p>
+                )
+              })()}
             </div>
             {/* Combined payment method selector */}
             <select
@@ -945,7 +1017,7 @@ function PaymentsTab({ profiles, entries }) {
                 ${p.hasPaid
                   ? 'bg-masters-green text-white border-masters-green'
                   : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
-              <option value="">{p.hasPaid ? p.paymentType || '✓' : 'Unpaid'}</option>
+              <option value="">Unpaid</option>
               {PAYMENT_TYPES.map(t => (
                 <option key={t} value={t}>{t}</option>
               ))}
@@ -971,6 +1043,19 @@ function RostersTab({ entries, profiles }) {
   const [groups, setGroups] = useState([])
   const [incompleteOnly, setIncompleteOnly] = useState(false)
   const [withdrawnFilter, setWithdrawnFilter] = useState(false)
+  const [editingProfile, setEditingProfile] = useState(null)
+  const [profileSaving, setProfileSaving] = useState(false)
+
+  const saveProfile = async () => {
+    if (!editingProfile) return
+    setProfileSaving(true)
+    await setDoc(doc(db, 'profiles', editingProfile.id), {
+      firstName: editingProfile.firstName.trim(),
+      lastName: editingProfile.lastName.trim(),
+    }, { merge: true })
+    setProfileSaving(false)
+    setEditingProfile(null)
+  }
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'settings', 'groups'), snap => {
@@ -1024,6 +1109,42 @@ function RostersTab({ entries, profiles }) {
 
   return (
     <div>
+      {/* Edit Profile Modal */}
+      {editingProfile && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm px-4 pb-4 sm:pb-0">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-masters-dark">Edit Profile</h3>
+              <button onClick={() => setEditingProfile(null)} className="text-gray-400 hover:text-gray-600"><X size={18} /></button>
+            </div>
+            <p className="text-xs text-gray-400 mb-3 truncate">{editingProfile.email}</p>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-gray-500 block mb-1">First Name</label>
+                <input value={editingProfile.firstName}
+                  onChange={e => setEditingProfile(p => ({ ...p, firstName: e.target.value }))}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
+                  placeholder="First name" autoFocus />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-500 block mb-1">Last Name</label>
+                <input value={editingProfile.lastName}
+                  onChange={e => setEditingProfile(p => ({ ...p, lastName: e.target.value }))}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
+                  placeholder="Last name" onKeyDown={e => e.key === 'Enter' && saveProfile()} />
+              </div>
+            </div>
+            <div className="flex gap-2 mt-4">
+              <button onClick={() => setEditingProfile(null)}
+                className="flex-1 py-2 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">Cancel</button>
+              <button onClick={saveProfile} disabled={profileSaving}
+                className="flex-1 py-2 rounded-lg bg-masters-green text-white text-sm font-semibold disabled:opacity-50">
+                {profileSaving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex gap-2 mb-3">
         <div className="relative flex-1">
           <Search size={14} className="absolute left-3 top-3 text-gray-400" />
@@ -1068,8 +1189,15 @@ function RostersTab({ entries, profiles }) {
                 />
                 <span className="text-gray-300 flex-shrink-0 text-sm">·</span>
                 {userLabel
-                  ? <p className="text-xs text-gray-500 truncate flex-1 mt-0.5">{userLabel}</p>
-                  : <p className="text-xs text-orange-400 font-medium mt-0.5 flex-1">⚠ No profile · uid: {entry.userId?.slice(0,8)}…</p>
+                  ? <button onClick={() => setEditingProfile({ id: entry.userId, firstName: prof.firstName || '', lastName: prof.lastName || '', email: prof.email })}
+                      className="text-xs text-gray-500 truncate flex-1 mt-0.5 text-left hover:text-masters-green flex items-center gap-1">
+                      {userLabel}
+                      <Edit2 size={10} className="flex-shrink-0 opacity-50" />
+                    </button>
+                  : <button onClick={() => setEditingProfile({ id: entry.userId, firstName: '', lastName: '', email: prof.email || '' })}
+                      className="text-xs text-orange-400 font-medium mt-0.5 flex-1 text-left hover:text-orange-600">
+                      ⚠ No profile · {entry.userId?.slice(0,8)}…
+                    </button>
                 }
                 {affectedEntryIds.has(entry.id) && (
                   <span className="text-xs font-semibold bg-red-100 text-red-600 px-2 py-0.5 rounded-full flex-shrink-0">🚫 WD</span>
