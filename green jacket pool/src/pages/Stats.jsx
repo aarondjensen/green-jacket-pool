@@ -434,11 +434,19 @@ export default function Stats() {
 
       {/* Difference Makers 🔥 */}
       {hotHand.length > 0 && (
-        <SectionCard title="Difference Makers 🔥" icon={Zap} sub="Ranked by score × inverse ownership — who can swing the pool">
+        <SectionCard title="Difference Makers 🔥" icon={Zap}>
           {hotHand.map(g => (
-            <Row key={g.id} headshot={g.headshot} avatar={g.name} left={g.name}
-              sub={`${g.group ? g.group + ' · ' : ''}${g.pct}% owned`}
-              right={<span className={`text-sm font-bold ${scoreColor(g.score?.totalScore)}`}>{fmtScore(g.score?.totalScore)}</span>} />
+            <div key={g.id} className="flex items-center gap-2.5 px-4 py-2.5 border-b border-gray-50 last:border-0">
+              <Avatar headshot={g.headshot} name={g.name} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-gray-800 font-medium truncate">{g.name}</p>
+                {g.group && <p className="text-xs text-gray-400 truncate">{g.group}</p>}
+              </div>
+              <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
+              <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
+                <span className={`text-sm font-bold ${scoreColor(g.score?.totalScore)}`}>{fmtScore(g.score?.totalScore)}</span>
+              </div>
+            </div>
           ))}
         </SectionCard>
       )}
@@ -447,9 +455,19 @@ export default function Stats() {
       {busts.length > 0 && (
         <SectionCard title="🧊 Busts" icon={AlertTriangle} sub="Highly owned players struggling or cut">
           {busts.map(g => (
-            <Row key={g.id} headshot={g.headshot} avatar={g.name} left={g.name}
-              sub={`${g.pct}% ownership`}
-              right={<span className={`text-sm font-bold ${g.score?.isCut ? 'text-gray-400' : scoreColor(g.score?.totalScore)}`}>{g.score?.isCut ? 'CUT' : fmtScore(g.score?.totalScore)}</span>} />
+            <div key={g.id} className="flex items-center gap-2.5 px-4 py-2.5 border-b border-gray-50 last:border-0">
+              <Avatar headshot={g.headshot} name={g.name} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-gray-800 font-medium truncate">{g.name}</p>
+                {g.group && <p className="text-xs text-gray-400 truncate">{g.group}</p>}
+              </div>
+              <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
+              <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
+                <span className={`text-sm font-bold ${g.score?.isCut ? 'text-gray-400' : scoreColor(g.score?.totalScore)}`}>
+                  {g.score?.isCut ? 'CUT' : fmtScore(g.score?.totalScore)}
+                </span>
+              </div>
+            </div>
           ))}
         </SectionCard>
       )}
@@ -470,11 +488,8 @@ export default function Stats() {
               {g.golfers.filter(x => x.picks > 0).slice(0, 5).map(gl => (
                 <div key={gl.id} className="flex items-center gap-2">
                   <span className="text-xs font-medium text-gray-700 flex-1 truncate">{gl.name.split(' ').pop()}</span>
-                  <div className="w-16 bg-gray-100 rounded-full h-1.5 flex-shrink-0">
-                    <div className="bg-masters-green h-1.5 rounded-full" style={{width:`${gl.pct}%`}} />
-                  </div>
-                  <div className="w-[25%] flex-shrink-0 flex items-center justify-center gap-1.5">
-                    <span className="text-xs text-gray-400">{gl.pct}%</span>
+                  <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{gl.pct}%</span>
+                  <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
                     {isActive && gl.score && (
                       <span className={`text-xs font-bold ${gl.score.isCut ? 'text-gray-400' : scoreColor(gl.score.totalScore)}`}>
                         {gl.score.isCut ? 'CUT' : fmtScore(gl.score.totalScore)}
@@ -495,13 +510,9 @@ export default function Stats() {
             <Avatar headshot={g.headshot} name={g.name} />
             <div className="flex-1 min-w-0">
               <p className="text-sm text-gray-800 font-medium truncate">{g.name}</p>
-              <div className="flex items-center gap-2 mt-0.5">
-                <div className="flex-1 bg-gray-100 rounded-full h-1.5">
-                  <div className="bg-masters-green h-1.5 rounded-full" style={{width:`${g.pct}%`}} />
-                </div>
-                <span className="text-xs text-gray-400 flex-shrink-0">{g.pct}%</span>
-              </div>
+              {g.group && <p className="text-xs text-gray-400 truncate">{g.group}</p>}
             </div>
+            <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
             <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
               {isActive && g.score && (
                 <span className={`text-sm font-bold ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
