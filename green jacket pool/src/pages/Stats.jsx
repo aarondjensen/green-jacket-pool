@@ -303,7 +303,7 @@ export default function Stats() {
 
       {/* Busts */}
       {busts.length > 0 && (
-        <SectionCard title="Busts" icon={AlertTriangle} sub="Highly owned players struggling or cut">
+        <SectionCard title="🧊 Busts" icon={AlertTriangle} sub="Highly owned players struggling or cut">
           {busts.map(g => (
             <Row key={g.id} headshot={g.headshot} avatar={g.name} left={g.name}
               sub={`${g.pct}% ownership`}
@@ -387,24 +387,39 @@ export default function Stats() {
       )}
 
       {/* Optimal Roster */}
-      {optimalRoster.length > 0 && (
-        <SectionCard title="Optimal Roster" sub="Best available pick from each group">
-          {optimalRoster.map(({ groupName, golfer }) => (
-            <div key={groupName} className="flex items-center justify-between px-4 py-2.5 border-b border-gray-50 last:border-0">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Avatar headshot={golfer.headshot} name={golfer.name} />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-800 truncate">{golfer.name}</p>
-                  <p className="text-xs text-gray-400 truncate">{groupName}</p>
-                </div>
+      {optimalRoster.length > 0 && (() => {
+        const total = optimalRoster.reduce((sum, {golfer}) => sum + (golfer.score?.totalScore || 0), 0)
+        return (
+          <SectionCard title="Optimal Roster" sub="Best scoring pick from each group">
+            <div className="px-3 pt-2.5 pb-1">
+              <div className="grid gap-x-2 gap-y-1" style={{gridTemplateColumns: `repeat(${Math.min(optimalRoster.length, 6)}, 1fr)`}}>
+                {optimalRoster.map(({ golfer }) => {
+                  const s = golfer.score
+                  return (
+                    <div key={golfer.id} className="flex flex-col items-center text-center">
+                      <span className="text-xs text-masters-dark/70 font-semibold truncate w-full leading-tight">
+                        {golfer.name.split(' ').pop()}
+                      </span>
+                      <span className={`text-xs font-bold leading-none ${
+                        s.isCut ? 'text-gray-400'
+                        : s.totalScore < 0 ? 'text-red-400/80'
+                        : s.totalScore > 0 ? 'text-blue-600'
+                        : 'text-masters-dark/50'
+                      }`}>
+                        {s.isCut ? 'CUT' : fmtScore(s.totalScore)}
+                      </span>
+                    </div>
+                  )
+                })}
               </div>
-              <span className={`text-sm font-bold flex-shrink-0 ${scoreColor(golfer.score.totalScore)}`}>
-                {fmtScore(golfer.score.totalScore)}
-              </span>
             </div>
-          ))}
-        </SectionCard>
-      )}
+            <div className="flex items-center justify-between px-4 py-2.5 border-t border-gray-100 mt-1">
+              <span className="text-xs font-semibold text-gray-400">Team Total</span>
+              <span className={`text-lg font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span>
+            </div>
+          </SectionCard>
+        )
+      })()}
     </div>
   )
 }

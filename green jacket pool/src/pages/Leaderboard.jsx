@@ -392,8 +392,6 @@ export default function Leaderboard() {
                   {/* Inline expanded picks row */}
                   {isExpanded && (
                     <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'} ${isFav ? 'bg-masters-gold/15' : ''}`}>
-                      {/* offset to align with Team column (col 4-9) */}
-                      <div className="pl-[25%]">
                       {(!settingsLoaded || !settings?.isActive) ? (
                         <p className="text-xs text-masters-dark/30 italic text-center py-1">Picks hidden until tournament starts</p>
                       ) : counting.length === 0 ? (
@@ -425,7 +423,6 @@ export default function Leaderboard() {
                           })}
                         </div>
                       )}
-                      </div>
                     </div>
                   )}
                   </>
