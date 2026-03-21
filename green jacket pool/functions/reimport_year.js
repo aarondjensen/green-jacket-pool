@@ -19,16 +19,18 @@ function rankLabel(r) {
 }
 
 async function deleteCollection(colRef) {
-  const snap = await colRef.get()
-  if (snap.empty) return
-  const BATCH = 400
-  let batch = db.batch(), count = 0
-  for (const doc of snap.docs) {
-    batch.delete(doc.ref)
-    if (++count % BATCH === 0) { await batch.commit(); batch = db.batch() }
+  let totalDeleted = 0
+  while (true) {
+    const snap = await colRef.limit(400).get()
+    if (snap.empty) break
+    const batch = db.batch()
+    snap.docs.forEach(doc => batch.delete(doc.ref))
+    await batch.commit()
+    totalDeleted += snap.docs.length
+    console.log(`  Deleted ${totalDeleted} docs so far...`)
+    if (snap.docs.length < 400) break
   }
-  if (count % BATCH !== 0) await batch.commit()
-  console.log(`  Deleted ${count} existing docs`)
+  console.log(`  Total deleted: ${totalDeleted} existing docs`)
 }
 
 async function main() {
