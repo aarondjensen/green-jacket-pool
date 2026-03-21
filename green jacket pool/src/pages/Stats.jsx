@@ -227,44 +227,41 @@ export default function Stats() {
 
       {/* My overlap with leader */}
       {myOverlap && (
-        <div className="bg-masters-gold/10 border border-masters-gold/30 rounded-2xl px-4 py-3 mb-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Star size={14} className="text-masters-gold flex-shrink-0" />
-            <p className="text-sm font-semibold text-white">Picks in common with leader</p>
-            <span className="text-xs text-white/40 ml-auto truncate">{myOverlap.leaderName}</span>
-          </div>
-          {myOverlap.sharedGolfers.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5 mb-2">
-              {myOverlap.sharedGolfers.map(g => {
-                const s = lookup(g.name, sm)
-                return (
-                  <span key={g.id} className="flex items-center gap-1 bg-masters-green/20 border border-masters-green/30 rounded-lg px-2 py-0.5">
-                    <span className="text-xs font-semibold text-masters-green">{g.name.split(' ').pop()}</span>
-                    {s && <span className={`text-xs font-bold ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`}>{s.isCut ? 'CUT' : fmtScore(s.totalScore)}</span>}
-                  </span>
-                )
-              })}
-            </div>
-          ) : (
-            <p className="text-xs text-white/40 mb-2">No picks in common with the leader</p>
-          )}
-          {myOverlap.diffGolfers.length > 0 && (
-            <>
-              <p className="text-xs text-white/40 mb-1">Your picks they don't have</p>
-              <div className="flex flex-wrap gap-1.5">
-                {myOverlap.diffGolfers.map(g => {
+        <SectionCard title="Picks in Common with Leader" icon={Star} sub={myOverlap.leaderName}>
+          <div className="px-4 pt-2.5 pb-3">
+            {myOverlap.sharedGolfers.length > 0 ? (
+              <div className="flex flex-wrap gap-x-3 gap-y-0.5 mb-2.5">
+                {myOverlap.sharedGolfers.map(g => {
                   const s = lookup(g.name, sm)
                   return (
-                    <span key={g.id} className="flex items-center gap-1 bg-white/10 border border-white/20 rounded-lg px-2 py-0.5">
-                      <span className="text-xs font-semibold text-white/70">{g.name.split(' ').pop()}</span>
-                      {s && <span className={`text-xs font-bold ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`}>{s.isCut ? 'CUT' : fmtScore(s.totalScore)}</span>}
+                    <span key={g.id} className="text-sm font-semibold text-masters-green">
+                      {g.name.split(' ').pop()}
+                      {s && <span className={`ml-1 text-xs font-bold ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`}>{s.isCut ? 'CUT' : fmtScore(s.totalScore)}</span>}
                     </span>
                   )
                 })}
               </div>
-            </>
-          )}
-        </div>
+            ) : (
+              <p className="text-xs text-gray-400 mb-2.5">No picks in common with the leader</p>
+            )}
+            {myOverlap.diffGolfers.length > 0 && (
+              <>
+                <p className="text-xs text-gray-400 font-semibold mb-1">Your picks they don't have</p>
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+                  {myOverlap.diffGolfers.map(g => {
+                    const s = lookup(g.name, sm)
+                    return (
+                      <span key={g.id} className="text-sm font-semibold text-gray-600">
+                        {g.name.split(' ').pop()}
+                        {s && <span className={`ml-1 text-xs font-bold ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`}>{s.isCut ? 'CUT' : fmtScore(s.totalScore)}</span>}
+                      </span>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </SectionCard>
       )}
 
       {/* Past Champions */}
@@ -342,44 +339,6 @@ export default function Stats() {
             </div>
           </div>
         ))}
-      </SectionCard>
-
-      {/* Pick spread by group */}
-      <SectionCard title="Pick Spread by Group" icon={Users} sub="Chalk = one dominant pick · Spread = lots of variety">
-        {groupSpread.map(g => {
-          const barColors = ['bg-masters-green','bg-yellow-400','bg-blue-400','bg-orange-400','bg-purple-400','bg-pink-400','bg-teal-400','bg-red-400']
-          const textColors = ['text-masters-green','text-yellow-600','text-blue-500','text-orange-500','text-purple-500','text-pink-500','text-teal-600','text-red-500']
-          return (
-            <div key={g.id} className="px-4 py-3 border-b border-gray-50 last:border-0">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-xs font-bold text-masters-dark">{g.name}</p>
-                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${g.isChalk ? 'bg-orange-50 text-orange-500' : 'bg-masters-green/10 text-masters-green'}`}>
-                  {g.isChalk ? 'Chalk' : 'Spread'}
-                </span>
-              </div>
-              <div className="flex h-3 rounded-full overflow-hidden gap-px bg-gray-100">
-                {g.golfers.map((gl, i) => {
-                  const width = g.total > 0 ? (gl.picks / g.total) * 100 : 0
-                  return width > 0 ? (
-                    <div key={gl.id} className={`${barColors[i % barColors.length]} h-full`}
-                      style={{width:`${width}%`}} title={`${gl.name}: ${gl.picks}`} />
-                  ) : null
-                })}
-              </div>
-              <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5">
-                {g.golfers.map((gl, i) => (
-                  <span key={gl.id} className={`text-xs font-medium ${textColors[i % textColors.length]}`}>
-                    {gl.name.split(' ').pop()} <span className="font-bold">{gl.picks}</span>
-                    {isActive && gl.score && !gl.score.isCut && (
-                      <span className={`ml-0.5 ${scoreColor(gl.score.totalScore)}`}> {fmtScore(gl.score.totalScore)}</span>
-                    )}
-                    {isActive && gl.score?.isCut && <span className="text-gray-400 ml-0.5"> CUT</span>}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )
-        })}
       </SectionCard>
 
       {/* Potential Difference Makers */}
