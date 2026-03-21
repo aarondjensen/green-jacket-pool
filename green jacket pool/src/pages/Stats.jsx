@@ -120,12 +120,28 @@ export default function Stats() {
 
   const allGolfers = useMemo(() => groups.flatMap(g => g.golfers || []), [groups])
 
-  const worstRoundScores = useMemo(() => ({
-    rd1: syncMeta?.worstRd1 ?? null,
-    rd2: syncMeta?.worstRd2 ?? null,
-    rd3: syncMeta?.worstRd3 ?? null,
-    rd4: syncMeta?.worstRd4 ?? null,
-  }), [syncMeta])
+  const worstRoundScores = useMemo(() => {
+    const fromMeta = {
+      rd1: syncMeta?.worstRd1 ?? null,
+      rd2: syncMeta?.worstRd2 ?? null,
+      rd3: syncMeta?.worstRd3 ?? null,
+      rd4: syncMeta?.worstRd4 ?? null,
+    }
+    const active = rawScores.filter(s => !s.isWD && !s.isCut)
+    const liveWorst = (rdKey, laterRdKey) => {
+      const played = active.filter(s =>
+        s[rdKey] !== 0 || (laterRdKey && s[laterRdKey] !== undefined && s[laterRdKey] !== 0)
+      )
+      if (played.length === 0) return null
+      return Math.max(...played.map(s => s[rdKey]))
+    }
+    return {
+      rd1: fromMeta.rd1 !== null ? fromMeta.rd1 : liveWorst('rd1', 'rd2'),
+      rd2: fromMeta.rd2 !== null ? fromMeta.rd2 : liveWorst('rd2', 'rd3'),
+      rd3: fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4'),
+      rd4: fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null),
+    }
+  }, [syncMeta, rawScores])
 
   const mcEffectiveScore = useCallback((s) => {
     if (!s) return 0

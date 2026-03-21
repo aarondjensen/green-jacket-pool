@@ -186,17 +186,39 @@ export default function Leaderboard() {
     return map
   }, [rawScores])
 
-  // Per-round worst scores from syncMeta — used for MC penalty calculation
+  // Per-round worst scores — prefer syncMeta (written by Cloud Function),
+  // but fall back to computing live from rawScores for rounds not yet in syncMeta.
+  // rawScores has rd1/rd2/rd3/rd4 per golfer written by the sync.
+  // For active (non-WD, non-cut) players, rd3>0 means they played/are playing R3.
   const worstRoundScores = useMemo(() => {
-    const result = {
+    const fromMeta = {
       rd1: syncMeta?.worstRd1 ?? null,
       rd2: syncMeta?.worstRd2 ?? null,
       rd3: syncMeta?.worstRd3 ?? null,
       rd4: syncMeta?.worstRd4 ?? null,
     }
-    console.log('[MC Penalty] worstRoundScores from syncMeta:', result)
-    return result
-  }, [syncMeta])
+
+    // Live fallback: find worst rdN among non-cut, non-WD golfers who have a score for that round
+    // A golfer has played rdN if their rdN value is non-zero OR if they have a later round score
+    const active = rawScores.filter(s => !s.isWD && !s.isCut)
+
+    const liveWorst = (rdKey, laterRdKey) => {
+      // Include golfer if they have a non-zero score for this round,
+      // OR if they have any score in a later round (meaning this round is complete at 0/even)
+      const played = active.filter(s =>
+        s[rdKey] !== 0 ||
+        (laterRdKey && s[laterRdKey] !== undefined && s[laterRdKey] !== 0)
+      )
+      if (played.length === 0) return null
+      return Math.max(...played.map(s => s[rdKey]))
+    }
+
+    const rd3 = fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4')
+    const rd4 = fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null)
+
+    console.log('[MC Penalty] worstRoundScores:', { ...fromMeta, rd3Live: rd3, rd4Live: rd4 })
+    return { rd1: fromMeta.rd1, rd2: fromMeta.rd2, rd3, rd4 }
+  }, [syncMeta, rawScores])
 
   const countingCount = settings.countingPlayers || 6
   // Drive prizeCount from the actual number of payout splits configured in admin
