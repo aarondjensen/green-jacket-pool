@@ -754,8 +754,22 @@ function ScoresTab() {
       const worstRd3 = roundScores.rd3.length ? Math.max(...roundScores.rd3) : null
       const worstRd4 = roundScores.rd4.length ? Math.max(...roundScores.rd4) : null
 
+      // Debug: show what R3 scores were captured and a sample of players with finished R3
+      const finishedR3 = competitors.filter(p => {
+        const thru = p.status?.thru
+        const dv = p.status?.displayValue || ''
+        const isCut = p.status?.type?.name === 'STATUS_CUT' || dv === 'CUT'
+        const isWD = ['WD','DQ'].includes(dv)
+        return !isCut && !isWD && p.linescores?.[2]
+      })
       console.log('[MC Sync] worst per round — R1:', worstRd1, 'R2:', worstRd2, 'R3:', worstRd3, 'R4:', worstRd4)
-      console.log('[MC Sync] R3 sample scores:', roundScores.rd3.slice(0, 10))
+      console.log('[MC Sync] R3 scores captured:', roundScores.rd3)
+      console.log('[MC Sync] Players with ls[2]:', finishedR3.slice(0,5).map(p => ({
+        name: p.athlete?.displayName,
+        ls2dv: p.linescores[2]?.displayValue,
+        ls2val: p.linescores[2]?.value,
+        ls2: p.linescores[2],
+      })))
 
       // Update sync metadata including worst round scores
       await setDoc(doc(db, 'settings', 'syncMeta'), {
