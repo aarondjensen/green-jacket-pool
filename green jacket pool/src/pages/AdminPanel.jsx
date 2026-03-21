@@ -911,10 +911,10 @@ function EditProfileModal({ profile, onSave, onClose }) {
 
 // ─── PAYMENTS TAB ─────────────────────────────────────────────────────────────
 const PAYMENT_METHODS = [
-  { value: 'Venmo',  label: 'Venmo',  icon: <img src="https://cdn.simpleicons.org/venmo/white" alt="Venmo" className="w-3.5 h-3.5 object-contain flex-shrink-0" /> ,  iconDark: <img src="https://cdn.simpleicons.org/venmo/008CFF" alt="Venmo" className="w-3.5 h-3.5 object-contain flex-shrink-0" /> },
-  { value: 'PayPal', label: 'PayPal', icon: <img src="https://cdn.simpleicons.org/paypal/white" alt="PayPal" className="w-3.5 h-3.5 object-contain flex-shrink-0" />, iconDark: <img src="https://cdn.simpleicons.org/paypal/003087" alt="PayPal" className="w-3.5 h-3.5 object-contain flex-shrink-0" /> },
-  { value: 'Cash',   label: 'Cash',   icon: '💵', iconDark: '💵' },
-  { value: 'Other',  label: 'Other',  icon: '✓',  iconDark: '✓'  },
+  { value: 'Venmo',  label: 'Venmo',  icon: <img src="https://cdn.simpleicons.org/venmo/white" alt="Venmo" className="w-5 h-5 object-contain flex-shrink-0" /> ,  iconDark: <img src="https://cdn.simpleicons.org/venmo/008CFF" alt="Venmo" className="w-5 h-5 object-contain flex-shrink-0" /> },
+  { value: 'PayPal', label: 'PayPal', icon: <img src="https://cdn.simpleicons.org/paypal/white" alt="PayPal" className="w-5 h-5 object-contain flex-shrink-0" />, iconDark: <img src="https://cdn.simpleicons.org/paypal/003087" alt="PayPal" className="w-5 h-5 object-contain flex-shrink-0" /> },
+  { value: 'Cash',   label: 'Cash',   icon: <span className="text-base leading-none">💵</span>, iconDark: <span className="text-base leading-none">💵</span> },
+  { value: 'Other',  label: 'Other',  icon: <span className="text-base leading-none">✓</span>,  iconDark: <span className="text-base leading-none">✓</span>  },
 ]
 
 // Compact payment chip — tapping cycles through states, long-press menu via state
