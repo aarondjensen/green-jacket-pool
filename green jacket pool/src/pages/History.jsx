@@ -14,6 +14,17 @@ const stripSuffix = (s) => (s || '')
   .replace(/\s+\d+$/, '')           // " 2"
   .trim()
 
+function findGolferScore(name, scoreMap) {
+  const n = String(name || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim()
+  if (scoreMap[n]) return scoreMap[n]
+  const last = n.split(' ').pop()
+  if (last && last.length > 3 && scoreMap[last]) return scoreMap[last]
+  for (const [k, v] of Object.entries(scoreMap)) {
+    if (k.includes(n) || n.includes(k)) return v
+  }
+  return null
+}
+
 const fmtScore = (s, isPrizeMoney) => {
   const n = Number(s)
   if (isNaN(n)) return '-'
@@ -46,6 +57,25 @@ export default function History() {
   const [greenJackets, setGreenJackets] = useState([])
   const [loading, setLoading] = useState(true)
   const [expandedId, setExpandedId] = useState(null)
+  const [golferScores, setGolferScores] = useState({})
+  const [settings, setSettings] = useState({})
+
+  // Load live scores + settings once
+  useEffect(() => {
+    const u1 = onSnapshot(collection(db, 'golferScores'), snap => {
+      const m = {}
+      snap.forEach(d => {
+        const data = d.data()
+        if (data.normalizedFullName) m[data.normalizedFullName] = data
+        if (data.normalizedLastName) m[data.normalizedLastName] = data
+      })
+      setGolferScores(m)
+    })
+    const u2 = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
+      if (snap.exists()) setSettings(snap.data())
+    })
+    return () => { u1(); u2() }
+  }, [])
 
   // Load green jackets once
   useEffect(() => {
@@ -202,31 +232,33 @@ export default function History() {
                 {/* Expanded picks row */}
                 {isExpanded && (
                   <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}>
-                    {entry.picks && typeof entry.picks === 'object' && !Array.isArray(entry.picks) && Object.keys(entry.picks).length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {Object.values(entry.picks).map((golfer, i) => {
-                          const lastName = String(golfer).split(' ').pop()
-                          return (
-                            <span key={i} className="text-xs bg-masters-dark/5 border border-masters-dark/10 rounded-lg px-2 py-1 font-semibold text-masters-dark/70">
-                              {lastName}
-                            </span>
-                          )
-                        })}
-                      </div>
-                    ) : Array.isArray(entry.picks) && entry.picks.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {entry.picks.map((golfer, i) => {
-                          const lastName = String(golfer).split(' ').pop()
-                          return (
-                            <span key={i} className="text-xs bg-masters-dark/5 border border-masters-dark/10 rounded-lg px-2 py-1 font-semibold text-masters-dark/70">
-                              {lastName}
-                            </span>
-                          )
-                        })}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-masters-dark/30 italic">No pick data available</p>
-                    )}
+                    {(() => {
+                      const isActiveYear = settings.isActive && selectedYear === new Date().getFullYear()
+                      const pickList = Array.isArray(entry.picks)
+                        ? entry.picks
+                        : Object.values(entry.picks || {})
+                      if (!pickList.length) return <p className="text-xs text-masters-dark/30 italic">No pick data available</p>
+                      return (
+                        <div className="flex flex-wrap gap-1.5">
+                          {pickList.map((golfer, i) => {
+                            const lastName = String(golfer).split(' ').pop()
+                            const scoreData = isActiveYear ? findGolferScore(golfer, golferScores) : null
+                            const score = scoreData?.totalScore
+                            const isCut = scoreData?.isCut
+                            return (
+                              <span key={i} className="flex items-center gap-1 bg-masters-dark/5 border border-masters-dark/10 rounded-lg px-2 py-1">
+                                <span className="text-xs font-semibold text-masters-dark/70">{lastName}</span>
+                                {scoreData && (
+                                  <span className={`text-xs font-bold ${isCut ? 'text-gray-400' : scoreColor(score)}`}>
+                                    {isCut ? 'CUT' : (score === 0 ? 'E' : score > 0 ? `+${score}` : `${score}`)}
+                                  </span>
+                                )}
+                              </span>
+                            )
+                          })}
+                        </div>
+                      )
+                    })()}
                   </div>
                 )}
               </div>
