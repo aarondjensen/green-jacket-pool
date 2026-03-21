@@ -6,6 +6,14 @@ const YEARS = [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016]
 
 const PRIZE_MONEY_YEARS = [2016, 2017, 2018, 2019, 2020, 2021]
 
+// Strip trailing entry number suffixes: " 2", " - 3", " #2", " (2)", " 2nd" etc.
+const stripSuffix = (s) => (s || '')
+  .replace(/\s*[-–]\s*\d+$/, '')   // " - 3"
+  .replace(/\s+#\d+$/, '')          // " #5"
+  .replace(/\s+\(\d+\)$/, '')       // " (2)"
+  .replace(/\s+\d+$/, '')           // " 2"
+  .trim()
+
 const fmtScore = (s, isPrizeMoney) => {
   const n = Number(s)
   if (isPrizeMoney) return n > 0 ? `$${n.toLocaleString()}` : '-'
@@ -136,7 +144,12 @@ export default function History() {
             const isTied = String(entry.rank).startsWith('T')
             const rankLabel = rankNum < 999 ? (isTied ? entry.rank : ordinal(rankNum)) : '-'
             const isEven = idx % 2 === 0
-            const isGreenJacket = greenJacketThisYear?.name === entry.teamName
+            const gjName = greenJacketThisYear?.name?.toLowerCase() || ''
+            const isGreenJacket = entry.rankNum === 1 && gjName && (
+              entry.teamName?.toLowerCase().includes(gjName) ||
+              entry.playerName?.toLowerCase().includes(gjName) ||
+              gjName.includes(entry.playerName?.toLowerCase() || '')
+            )
             const picks = entry.picks || {}
             const groupScores = entry.groupScores || {}
             const groupKeys = Object.keys(picks)
@@ -165,7 +178,16 @@ export default function History() {
                   {/* Team */}
                   <div className="col-span-8 pl-1 flex items-center gap-1.5 min-w-0">
                     {isGreenJacket && <GreenJacketBadge />}
-                    <p className="font-bold text-masters-dark text-sm truncate">{entry.teamName}</p>
+                    <div className="min-w-0">
+                      <p className="font-bold text-masters-dark text-sm truncate">
+                        {stripSuffix(entry.playerName || entry.teamName)}
+                      </p>
+                      {entry.teamName && entry.teamName !== entry.playerName && (
+                        <p className="text-xs text-masters-dark/40 truncate leading-tight">
+                          {stripSuffix(entry.teamName)}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   {/* Total */}

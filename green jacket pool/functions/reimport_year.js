@@ -52,7 +52,7 @@ async function main() {
   let batch = db.batch(), count = 0
   for (const entry of entries) {
     const rn = entry.rankNum || 999
-    const docId = entry.teamName.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase().slice(0, 80)
+    const docId = ('r' + String(rn).padStart(4,'0') + '_' + entry.teamName.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase().slice(0, 60))
     batch.set(entriesCol.doc(docId), {
       teamName: entry.teamName,
       playerName: entry.playerName || '',
