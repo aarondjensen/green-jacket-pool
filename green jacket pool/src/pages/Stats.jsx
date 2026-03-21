@@ -370,8 +370,8 @@ export default function Stats() {
                   <div key={g.id} className="flex items-center gap-2">
                     <Avatar headshot={g.headshot} name={g.name} />
                     <span className="text-xs font-medium text-gray-700 flex-1 truncate">{g.name}</span>
-                    <div className="w-[25%] flex items-center justify-center gap-2 flex-shrink-0">
-                      <span className="text-xs text-gray-500 font-semibold">{g.pct}%</span>
+                    <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
+                    <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
                       {isActive && g.score && (
                         <span className={`text-xs font-bold ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
                           {g.score.isCut ? 'CUT' : fmtScore(g.score.totalScore)}
@@ -469,16 +469,18 @@ export default function Stats() {
             <div className="space-y-1.5">
               {g.golfers.filter(x => x.picks > 0).slice(0, 5).map(gl => (
                 <div key={gl.id} className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-gray-700 w-24 truncate flex-shrink-0">{gl.name.split(' ').pop()}</span>
-                  <div className="flex-1 bg-gray-100 rounded-full h-1.5">
+                  <span className="text-xs font-medium text-gray-700 flex-1 truncate">{gl.name.split(' ').pop()}</span>
+                  <div className="w-16 bg-gray-100 rounded-full h-1.5 flex-shrink-0">
                     <div className="bg-masters-green h-1.5 rounded-full" style={{width:`${gl.pct}%`}} />
                   </div>
-                  <span className="text-xs text-gray-400 w-7 text-right flex-shrink-0">{gl.pct}%</span>
-                  {isActive && gl.score && (
-                    <span className={`text-xs font-bold w-8 text-right flex-shrink-0 ${gl.score.isCut ? 'text-gray-400' : scoreColor(gl.score.totalScore)}`}>
-                      {gl.score.isCut ? 'CUT' : fmtScore(gl.score.totalScore)}
-                    </span>
-                  )}
+                  <div className="w-[25%] flex-shrink-0 flex items-center justify-center gap-1.5">
+                    <span className="text-xs text-gray-400">{gl.pct}%</span>
+                    {isActive && gl.score && (
+                      <span className={`text-xs font-bold ${gl.score.isCut ? 'text-gray-400' : scoreColor(gl.score.totalScore)}`}>
+                        {gl.score.isCut ? 'CUT' : fmtScore(gl.score.totalScore)}
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -500,11 +502,13 @@ export default function Stats() {
                 <span className="text-xs text-gray-400 flex-shrink-0">{g.pct}%</span>
               </div>
             </div>
-            {isActive && g.score && (
-              <span className={`text-sm font-bold flex-shrink-0 ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
-                {g.score.isCut ? 'CUT' : fmtScore(g.score.totalScore)}
-              </span>
-            )}
+            <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
+              {isActive && g.score && (
+                <span className={`text-sm font-bold ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
+                  {g.score.isCut ? 'CUT' : fmtScore(g.score.totalScore)}
+                </span>
+              )}
+            </div>
           </div>
         ))}
       </SectionCard>
