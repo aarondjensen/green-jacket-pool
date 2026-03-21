@@ -725,52 +725,44 @@ function ScoresTab() {
       }
       if (batchCount > 0) await batch.commit()
 
-      // Compute worst round score per round across all active (non-WD) players
-      // For in-progress rounds, ESPN may have displayValue='-' but value= the running score
-      const activeComps = competitors.filter(p => {
-        const status = p.status?.displayValue || ''
-        return !['WD', 'DQ'].includes(status)
-      })
-      const parseRoundScore = (linescore) => {
-        if (!linescore) return null
-        const dv = linescore.displayValue
-        if (dv && dv !== '-' && dv !== '') {
+      // Compute worst per-round score from the values we just parsed and stored
+      // These rd1/rd2/rd3/rd4 values come from linescores[N].displayValue — already correct
+      // Only use non-cut, non-WD players. A value of 0 = even par (valid), so we track
+      // whether a round was actually played by checking if the player has that linescore
+      const roundScores = { rd1: [], rd2: [], rd3: [], rd4: [] }
+      for (const player of competitors) {
+        const statusDisplay = player.status?.displayValue || ''
+        const isCut = player.status?.type?.name === 'STATUS_CUT' || statusDisplay === 'CUT'
+        const isWD = ['WD', 'DQ'].includes(statusDisplay)
+        if (isCut || isWD) continue
+        const ls = player.linescores || []
+        const parseLS = (linescore) => {
+          if (!linescore) return null
+          const dv = linescore.displayValue
+          if (!dv || dv === '-') return null
           if (dv === 'E') return 0
           const n = parseInt(dv)
-          if (!isNaN(n)) return n
+          return isNaN(n) ? null : n
         }
-        // value field — ESPN stores running to-par here for in-progress rounds
-        const v = linescore.value
-        if (v !== undefined && v !== null && !isNaN(Number(v))) return Number(v)
-        return null
+        const r1 = parseLS(ls[0]); if (r1 !== null) roundScores.rd1.push(r1)
+        const r2 = parseLS(ls[1]); if (r2 !== null) roundScores.rd2.push(r2)
+        const r3 = parseLS(ls[2]); if (r3 !== null) roundScores.rd3.push(r3)
+        const r4 = parseLS(ls[3]); if (r4 !== null) roundScores.rd4.push(r4)
       }
+      const worstRd1 = roundScores.rd1.length ? Math.max(...roundScores.rd1) : null
+      const worstRd2 = roundScores.rd2.length ? Math.max(...roundScores.rd2) : null
+      const worstRd3 = roundScores.rd3.length ? Math.max(...roundScores.rd3) : null
+      const worstRd4 = roundScores.rd4.length ? Math.max(...roundScores.rd4) : null
 
-      // Debug: log first few players' R3 linescore data
-      const debugSample = activeComps.slice(0, 3).map(p => ({
-        name: p.athlete?.displayName,
-        ls2: p.linescores?.[2],
-        ls2dv: p.linescores?.[2]?.displayValue,
-        ls2val: p.linescores?.[2]?.value,
-      }))
-      console.log('[MC Debug] R3 linescore sample:', debugSample)
-
-      const worstPerRound = [1, 2, 3, 4].map(rd => {
-        const scores = activeComps
-          .map(p => parseRoundScore(p.linescores?.[rd - 1]))
-          .filter(s => s !== null)
-        console.log(`[MC Debug] Rd${rd}: ${scores.length} scores, worst=${scores.length ? Math.max(...scores) : null}`)
-        return scores.length > 0 ? Math.max(...scores) : null
-      })
+      console.log('[MC Sync] worst per round — R1:', worstRd1, 'R2:', worstRd2, 'R3:', worstRd3, 'R4:', worstRd4)
+      console.log('[MC Sync] R3 sample scores:', roundScores.rd3.slice(0, 10))
 
       // Update sync metadata including worst round scores
       await setDoc(doc(db, 'settings', 'syncMeta'), {
         lastSync: serverTimestamp(),
         playerCount: updated,
         eventId: espnEventId,
-        worstRd1: worstPerRound[0],
-        worstRd2: worstPerRound[1],
-        worstRd3: worstPerRound[2],
-        worstRd4: worstPerRound[3],
+        worstRd1, worstRd2, worstRd3, worstRd4,
       }, { merge: true })
 
       setSyncResult({ success: true, updated, eventId: espnEventId })
