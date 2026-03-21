@@ -934,24 +934,25 @@ function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
         onClick={() => setOpen(o => !o)}
         className={`text-xs rounded-lg px-2.5 py-1.5 font-semibold border transition-colors flex items-center gap-1
           ${hasPaid ? 'bg-masters-green text-white border-masters-green' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
-        {hasPaid && current ? <span className="flex items-center">{current.icon}</span> : null}
-        <span>{hasPaid ? current?.label || '✓' : 'Unpaid'}</span>
+        {hasPaid && current
+          ? <span className="flex items-center">{current.icon}</span>
+          : <span>Unpaid</span>}
         <span className="opacity-60 text-xs">▾</span>
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 bottom-full mb-1 z-50 bg-white rounded-xl shadow-xl border border-gray-200 overflow-hidden min-w-[120px]">
+          <div className="absolute right-0 bottom-full mb-1 z-50 bg-white rounded-xl shadow-xl border border-gray-200 overflow-hidden">
             <button
               onClick={() => { onSet(''); setOpen(false) }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-50 border-b border-gray-100">
-              <span>✕</span><span>Unpaid</span>
+              className="w-full flex items-center justify-center px-4 py-2.5 text-xs font-semibold text-gray-500 hover:bg-gray-50 border-b border-gray-100">
+              Unpaid
             </button>
             {PAYMENT_METHODS.map(m => (
               <button key={m.value}
                 onClick={() => { onSet(m.value); setOpen(false) }}
-                className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold hover:bg-masters-green/5 ${paymentType === m.value ? 'text-masters-green bg-masters-green/5' : 'text-gray-700'}`}>
-                <span className="flex items-center">{m.iconDark}</span><span>{m.label}</span>
+                className={`w-full flex items-center justify-center px-4 py-2.5 hover:bg-masters-green/5 ${paymentType === m.value ? 'bg-masters-green/5' : ''}`}>
+                <span className="flex items-center text-base">{m.iconDark}</span>
               </button>
             ))}
           </div>
