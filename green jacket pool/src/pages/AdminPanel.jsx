@@ -621,7 +621,6 @@ function ScoresTab() {
   }
 
   const handleSync = async () => {
-    if (!liveScoring) return
     setSyncing(true)
     setSyncResult(null)
     try {
@@ -852,14 +851,18 @@ function ScoresTab() {
         </div>
       </div>
 
-      {/* ── 3. Last sync info ── */}
-      {syncMeta?.lastSync && (
-        <div className="bg-white rounded-2xl border border-masters-light px-4 py-3 flex items-center gap-2 text-xs text-gray-400">
+      {/* ── 3. Manual sync + last sync info ── */}
+      <div className="bg-white rounded-2xl border border-masters-light px-4 py-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs text-gray-400">
           <Clock size={12} />
-          <span>Last synced: {syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || '—'}</span>
-          {syncMeta.eventId && <span className="font-mono ml-1">· {syncMeta.eventId}</span>}
+          <span>{syncMeta?.lastSync ? `Last synced: ${syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || '—'}` : 'Never synced'}</span>
         </div>
-      )}
+        <button onClick={handleSync} disabled={syncing}
+          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-masters-green text-white disabled:opacity-50">
+          <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
+          {syncing ? 'Syncing…' : 'Sync Now'}
+        </button>
+      </div>
 
     </div>
   )
