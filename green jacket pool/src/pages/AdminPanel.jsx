@@ -566,7 +566,6 @@ const PGA_EVENTS_2026 = [
 // ─── SCORES TAB ───────────────────────────────────────────────────────────────
 function ScoresTab() {
   const [syncing, setSyncing] = useState(false)
-  const [syncResult, setSyncResult] = useState(null)
   const [syncMeta, setSyncMeta] = useState(null)
   const [rawScores, setRawScores] = useState([])
   const [search, setSearch] = useState('')
@@ -798,47 +797,14 @@ function ScoresTab() {
         </div>
       </div>
 
-      {/* ── 3. Field sync + score sync ── */}
-      <div className="bg-white rounded-2xl border border-masters-light p-4 space-y-3">
-        <p className="text-xs font-bold text-gray-500 tracking-wider">Actions</p>
-
-        <div>
-          {/* Score sync */}
-          <button onClick={handleSync} disabled={syncing || !liveScoring}
-            className={`w-full py-2.5 rounded-xl font-bold text-sm uppercase tracking-wider transition-colors flex items-center justify-center gap-2 disabled:opacity-50
-              ${liveScoring ? 'bg-masters-green text-white hover:bg-masters-dark' : 'bg-gray-100 text-gray-400 cursor-not-allowed'}`}>
-            <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
-            {syncing ? 'Syncing…' : 'Sync Scores Now'}
-          </button>
-          {!liveScoring && (
-            <p className="text-xs text-center text-gray-400 mt-1.5">Enable Live Scoring above to sync</p>
-          )}
-          {syncResult && (
-            <div className={`mt-2 rounded-xl p-2.5 text-xs flex items-start gap-2 ${syncResult.success ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-              {syncResult.success
-                ? <><CheckCircle size={13} className="flex-shrink-0 mt-0.5" /><span>Updated {syncResult.updated} golfers · event {syncResult.eventId}</span></>
-                : <><AlertTriangle size={13} className="flex-shrink-0 mt-0.5" /><span>{syncResult.error}</span></>}
-            </div>
-          )}
-          <div className="flex items-center justify-between mt-3">
-            <div>
-              <p className="text-sm font-medium text-gray-700">Auto-sync every 5 min</p>
-              <p className="text-xs text-gray-400">Only while this page is open{!liveScoring ? ' · requires Live Scoring' : ''}</p>
-            </div>
-            <button onClick={() => setAutoSync(!autoSync)} disabled={!liveScoring}
-              className="w-12 h-6 rounded-full transition-colors relative disabled:opacity-40"
-              style={{ backgroundColor: autoSync && liveScoring ? '#1a5c38' : '#e5e7eb' }}>
-              <span className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${autoSync && liveScoring ? 'translate-x-6' : 'translate-x-0.5'}`} />
-            </button>
-          </div>
-          {syncMeta?.lastSync && (
-            <p className="text-xs text-gray-400 mt-2 flex items-center gap-1">
-              <Clock size={11} /> Last synced: {syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || '—'}
-              {syncMeta.eventId && <span className="ml-1 font-mono">· {syncMeta.eventId}</span>}
-            </p>
-          )}
+      {/* ── 3. Last sync info ── */}
+      {syncMeta?.lastSync && (
+        <div className="bg-white rounded-2xl border border-masters-light px-4 py-3 flex items-center gap-2 text-xs text-gray-400">
+          <Clock size={12} />
+          <span>Last synced: {syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || '—'}</span>
+          {syncMeta.eventId && <span className="font-mono ml-1">· {syncMeta.eventId}</span>}
         </div>
-      </div>
+      )}
 
     </div>
   )
@@ -1621,13 +1587,18 @@ export default function AdminPanel() {
 
   const handleHeaderToggle = async (field) => {
     const currentVal = settings[field]
-    if (currentVal) {
-      const warnings = {
-        isActive: 'Turn off "Tournament Active"? This will hide picks and stats from all users.',
-        isLocked: 'Unlock rosters? This will allow entrants to change their picks again.',
-      }
-      if (!confirm(warnings[field] || `Turn off ${field}?`)) return
+    const messages = {
+      isActive: {
+        on:  'Turn on Tournament Active? This will reveal picks, stats, and scores to all users.',
+        off: 'Turn off Tournament Active? This will hide picks and stats from all users.',
+      },
+      isLocked: {
+        on:  'Lock rosters? This will prevent entrants from changing their picks.',
+        off: 'Unlock rosters? This will allow entrants to change their picks again.',
+      },
     }
+    const msg = messages[field]?.[currentVal ? 'off' : 'on'] || `Toggle ${field}?`
+    if (!confirm(msg)) return
     await setDoc(doc(db, 'settings', 'tournament'), { [field]: !currentVal }, { merge: true })
   }
 
@@ -1636,24 +1607,22 @@ export default function AdminPanel() {
       <div className="mb-5">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl text-white">Admin Panel</h2>
-          <div className="flex items-center gap-2">
-            {/* Lock Rosters toggle */}
+          <div className="flex items-center gap-2.5">
+            {/* Lock Rosters slider pill */}
             <button onClick={() => handleHeaderToggle('isLocked')}
-              className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full transition-all border
-                ${settings.isLocked
-                  ? 'bg-amber-400/20 text-amber-400 border-amber-400/30'
-                  : 'bg-white/5 text-white/30 border-white/10 hover:text-white/60'}`}>
-              <span className={`w-2 h-2 rounded-full ${settings.isLocked ? 'bg-amber-400' : 'bg-white/20'}`} />
-              Lock
+              className="flex items-center gap-2 group">
+              <span className="text-xs font-semibold text-white/50 group-hover:text-white/80 transition-colors">Lock</span>
+              <div className={`relative w-10 h-5 rounded-full transition-colors ${settings.isLocked ? 'bg-amber-400' : 'bg-white/15'}`}>
+                <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${settings.isLocked ? 'translate-x-5' : 'translate-x-0.5'}`} />
+              </div>
             </button>
-            {/* Tournament Active toggle */}
+            {/* Tournament Active slider pill */}
             <button onClick={() => handleHeaderToggle('isActive')}
-              className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full transition-all border
-                ${settings.isActive
-                  ? 'bg-green-400/20 text-green-400 border-green-400/30'
-                  : 'bg-white/5 text-white/30 border-white/10 hover:text-white/60'}`}>
-              <span className={`w-2 h-2 rounded-full ${settings.isActive ? 'bg-green-400' : 'bg-white/20'}`} />
-              Live
+              className="flex items-center gap-2 group">
+              <span className="text-xs font-semibold text-white/50 group-hover:text-white/80 transition-colors">Live</span>
+              <div className={`relative w-10 h-5 rounded-full transition-colors ${settings.isActive ? 'bg-masters-green' : 'bg-white/15'}`}>
+                <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${settings.isActive ? 'translate-x-5' : 'translate-x-0.5'}`} />
+              </div>
             </button>
           </div>
         </div>
