@@ -7,7 +7,8 @@ import MyTeams from './pages/MyTeams'
 import AdminPanel from './pages/AdminPanel'
 import Stats from './pages/Stats'
 import History from './pages/History'
-import { Trophy, Users, BarChart2, Shield, LogOut, Clock, MoreHorizontal, X } from 'lucide-react'
+import Players from './pages/Players'
+import { Trophy, Users, BarChart2, Shield, LogOut, Clock, MoreHorizontal, X, ListOrdered } from 'lucide-react'
 import { db, doc, onSnapshot } from './lib/firebase'
 
 function ProtectedRoute({ children }) {
@@ -64,6 +65,12 @@ function Layout({ children }) {
         <div className="fixed bottom-16 left-0 right-0 z-50 px-4">
           <div className="max-w-2xl mx-auto">
             <div className="bg-masters-dark rounded-2xl border border-white/10 shadow-2xl overflow-hidden mb-2">
+              <button
+                onClick={() => { navigate('/players'); setShowMore(false) }}
+                className={`w-full flex items-center gap-3 px-5 py-4 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/players' ? 'text-masters-gold' : 'text-white/80'}`}>
+                <ListOrdered size={18} />
+                <span className="font-semibold">Field / Players</span>
+              </button>
               {profile?.isAdmin && (
                 <button
                   onClick={() => { navigate('/admin'); setShowMore(false) }}
@@ -143,6 +150,7 @@ function AppRoutes() {
       <Route path="/my-teams" element={<ProtectedRoute><Layout><MyTeams /></Layout></ProtectedRoute>} />
       <Route path="/stats" element={<ProtectedRoute><Layout><Stats /></Layout></ProtectedRoute>} />
       <Route path="/history" element={<ProtectedRoute><Layout><History /></Layout></ProtectedRoute>} />
+      <Route path="/players" element={<ProtectedRoute><Layout><Players /></Layout></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute><Layout><AdminPanel /></Layout></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
