@@ -52,7 +52,7 @@ const Row = ({ left, right, sub, headshot, avatar }) => (
       <p className="text-sm text-gray-800 font-medium truncate">{left}</p>
       {sub && <p className="text-xs text-gray-400 truncate">{sub}</p>}
     </div>
-    <div className="flex-shrink-0 text-right">{right}</div>
+    <div className="flex-shrink-0 w-[25%] flex items-center justify-center">{right}</div>
   </div>
 )
 
@@ -370,12 +370,14 @@ export default function Stats() {
                   <div key={g.id} className="flex items-center gap-2">
                     <Avatar headshot={g.headshot} name={g.name} />
                     <span className="text-xs font-medium text-gray-700 flex-1 truncate">{g.name}</span>
-                    <span className="text-xs text-gray-500 font-semibold flex-shrink-0">{g.pct}%</span>
-                    {isActive && g.score && (
-                      <span className={`text-xs font-bold w-10 text-right flex-shrink-0 ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
-                        {g.score.isCut ? 'CUT' : fmtScore(g.score.totalScore)}
-                      </span>
-                    )}
+                    <div className="w-[25%] flex items-center justify-center gap-2 flex-shrink-0">
+                      <span className="text-xs text-gray-500 font-semibold">{g.pct}%</span>
+                      {isActive && g.score && (
+                        <span className={`text-xs font-bold ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
+                          {g.score.isCut ? 'CUT' : fmtScore(g.score.totalScore)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -523,7 +525,10 @@ export default function Stats() {
 
       {/* Optimal Roster */}
       {optimalRoster.length > 0 && (() => {
-        const total = optimalRoster.reduce((sum, {golfer}) => sum + (golfer.score?.totalScore || 0), 0)
+        // Sort by score to identify counting picks (best countingCount)
+        const sorted = [...optimalRoster].sort((a, b) => (a.golfer.score?.totalScore || 0) - (b.golfer.score?.totalScore || 0))
+        const countingIds = new Set(sorted.slice(0, countingCount).map(x => x.golfer.id))
+        const total = sorted.slice(0, countingCount).reduce((sum, {golfer}) => sum + (golfer.score?.totalScore || 0), 0)
         const cols = optimalRoster.length <= 6 ? optimalRoster.length : 4
         return (
           <SectionCard title="Optimal Roster" sub="Best scoring pick from each group">
@@ -531,8 +536,9 @@ export default function Stats() {
               <div className="grid gap-x-2 gap-y-3" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
                 {optimalRoster.map(({ golfer }) => {
                   const s = golfer.score
+                  const isCounting = countingIds.has(golfer.id)
                   return (
-                    <div key={golfer.id} className="flex flex-col items-center text-center gap-0.5">
+                    <div key={golfer.id} className={`flex flex-col items-center text-center gap-0.5 transition-opacity ${isCounting ? 'opacity-100' : 'opacity-30'}`}>
                       <Avatar headshot={golfer.headshot} name={golfer.name} size="lg" />
                       <span className="text-xs text-masters-dark/70 font-semibold truncate w-full leading-tight">
                         {golfer.name.split(' ').pop()}
