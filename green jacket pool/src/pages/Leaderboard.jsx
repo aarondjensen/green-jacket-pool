@@ -359,11 +359,11 @@ export default function Leaderboard() {
                     {/* Payout cell */}
                     <div className="col-span-2 flex items-center justify-center flex-shrink-0">
                       {inPrize && payoutByRank[rankNum] ? (
-                        <span className="font-bold text-masters-green" style={{fontSize:'10px'}}>
+                        <span className="font-bold text-masters-green text-xs">
                           ${payoutByRank[rankNum].toLocaleString()}
                         </span>
                       ) : (
-                        <span className="text-masters-dark/15" style={{fontSize:'10px'}}>—</span>
+                        <span className="text-masters-dark/15 text-xs">—</span>
                       )}
                     </div>
 
