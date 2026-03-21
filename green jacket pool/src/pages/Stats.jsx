@@ -200,17 +200,21 @@ export default function Stats() {
     const iAmLeader = myEntries.some(e => e.id === leader.id)
     const leaderIds = new Set(leader.golferIds || [])
 
-    // Build per-entry overlap for every entry that isn't the leader itself
+    // Full leader roster with golfer objects
+    const leaderRoster = (leader.golferIds || []).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
+
+    // Build per-entry full roster with isShared flag
     const entryOverlaps = myEntries
       .filter(e => e.id !== leader.id)
       .map(e => {
         const myIds = new Set(e.golferIds || [])
-        const sharedGolfers = [...leaderIds].filter(id => myIds.has(id)).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
-        return { entryName: e.entryName, sharedGolfers }
+        const fullRoster = (e.golferIds || []).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
+          .map(g => ({ ...g, isShared: leaderIds.has(g.id) }))
+        return { entryName: e.entryName, fullRoster }
       })
 
-    if (!entryOverlaps.length) return null  // only one team and I'm leading
-    return { entryOverlaps, leaderName: leader.entryName, isLeader: iAmLeader }
+    if (!entryOverlaps.length) return null
+    return { entryOverlaps, leaderRoster, leaderName: leader.entryName, isLeader: iAmLeader }
   }, [myEntries, rankedEntries, allGolfers])
 
   const pastChampions = useMemo(() => {
@@ -263,30 +267,55 @@ export default function Stats() {
           icon={Star}
           sub={myOverlap.isLeader ? `vs. ${myOverlap.leaderName} (your lead)` : myOverlap.leaderName}
         >
-          {myOverlap.entryOverlaps.map((eo, i) => (
-            <div key={i} className={`px-4 pt-2.5 pb-3 ${i < myOverlap.entryOverlaps.length - 1 ? 'border-b border-gray-100' : ''}`}>
-              {myOverlap.entryOverlaps.length > 1 && (
-                <p className="text-xs font-bold text-masters-dark/40 tracking-widest uppercase mb-2">{eo.entryName}</p>
-              )}
-              {eo.sharedGolfers.length > 0 ? (
-                <div className="flex flex-wrap gap-3">
-                  {eo.sharedGolfers.map(g => {
-                    const s = lookup(g.name, sm)
-                    const gData = golferData.find(x => x.id === g.id)
-                    return (
-                      <div key={g.id} className="flex flex-col items-center gap-0.5">
-                        <Avatar headshot={gData?.headshot} name={g.name} size="lg" />
-                        <span className="text-xs font-semibold text-masters-green leading-tight">{g.name.split(' ').pop()}</span>
-                        {s && <span className={`text-xs font-bold leading-none ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`}>{s.isCut ? 'CUT' : fmtScore(s.totalScore)}</span>}
-                      </div>
-                    )
-                  })}
+          {(() => {
+            const RosterRow = ({ label, roster, allShared }) => {
+              const cols = roster.length
+              return (
+                <div className="px-3 py-2.5">
+                  <p className="text-xs font-bold text-masters-dark/40 tracking-widest uppercase mb-2">{label}</p>
+                  <div className="grid gap-x-1 gap-y-2" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
+                    {roster.map(g => {
+                      const s = lookup(g.name, sm)
+                      const gData = golferData.find(x => x.id === g.id)
+                      const shared = allShared || g.isShared
+                      return (
+                        <div key={g.id} className={`flex flex-col items-center text-center transition-opacity ${shared ? 'opacity-100' : 'opacity-25'}`}>
+                          <Avatar headshot={gData?.headshot} name={g.name} size="lg" />
+                          <span className="text-xs font-semibold text-masters-dark/70 leading-tight truncate w-full mt-0.5" style={{fontSize:'10px'}}>
+                            {g.name.split(' ').pop()}
+                          </span>
+                          {s && (
+                            <span className={`font-bold leading-none ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`} style={{fontSize:'10px'}}>
+                              {s.isCut ? 'CUT' : fmtScore(s.totalScore)}
+                            </span>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
-              ) : (
-                <p className="text-xs text-gray-400">No picks in common with the leader</p>
-              )}
-            </div>
-          ))}
+              )
+            }
+
+            // Determine which leader golfers are shared with ANY of my entries
+            const allMyIds = new Set(myEntries.flatMap(e => e.golferIds || []))
+            const leaderRosterWithShared = myOverlap.leaderRoster.map(g => ({ ...g, isShared: allMyIds.has(g.id) }))
+
+            return (
+              <>
+                <RosterRow
+                  label={myOverlap.leaderName}
+                  roster={leaderRosterWithShared}
+                  allShared={false}
+                />
+                {myOverlap.entryOverlaps.map((eo, i) => (
+                  <div key={i} className="border-t border-gray-100">
+                    <RosterRow label={eo.entryName} roster={eo.fullRoster} allShared={false} />
+                  </div>
+                ))}
+              </>
+            )
+          })()}
         </SectionCard>
       )}
 
