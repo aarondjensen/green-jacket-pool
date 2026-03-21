@@ -1004,9 +1004,15 @@ function PaymentsTab({ profiles, entries }) {
             <span className="text-xs text-gray-300">·</span>
             <span className="text-xs text-gray-400">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>
           </div>
+          {/* Toggle slider */}
           <button onClick={() => setUnpaidFilter(f => !f)}
-            className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors ${unpaidFilter ? 'bg-orange-500 text-white' : 'bg-orange-50 text-orange-500 hover:bg-orange-100'}`}>
-            {unpaidFilter ? '✕ Unpaid' : `${unpaidCount} unpaid`}
+            className="flex items-center gap-2 flex-shrink-0">
+            <span className={`text-xs font-semibold ${unpaidFilter ? 'text-red-500' : 'text-gray-400'}`}>
+              Unpaid {unpaidFilter && `(${unpaidCount})`}
+            </span>
+            <div className={`relative w-10 h-5 rounded-full transition-colors ${unpaidFilter ? 'bg-red-500' : 'bg-gray-200'}`}>
+              <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${unpaidFilter ? 'translate-x-5' : 'translate-x-0.5'}`} />
+            </div>
           </button>
         </div>
         <div className="w-full bg-gray-100 rounded-full h-2">
@@ -1023,7 +1029,7 @@ function PaymentsTab({ profiles, entries }) {
         {filtered.map(p => {
           const teamCount = entries.filter(e => e.userId === p.id).length
           return (
-          <div key={p.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-white border-gray-100'}`}>
+          <div key={p.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
             {/* Name */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
