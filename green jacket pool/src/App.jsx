@@ -59,30 +59,32 @@ function Layout({ children }) {
         <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={() => setShowMore(false)} />
       )}
 
-      {/* More drawer — slides up from bottom above nav */}
-      <div className={`fixed bottom-16 left-0 right-0 z-50 transition-transform duration-200 ease-out ${showMore ? 'translate-y-0' : 'translate-y-full'}`}>
-        <div className="max-w-2xl mx-auto px-4">
-          <div className="bg-masters-dark rounded-2xl border border-white/10 shadow-2xl overflow-hidden mb-2">
-            {profile?.isAdmin && (
+      {/* More drawer — slides up, sits above nav */}
+      {showMore && (
+        <div className="fixed bottom-16 left-0 right-0 z-50 px-4">
+          <div className="max-w-2xl mx-auto">
+            <div className="bg-masters-dark rounded-2xl border border-white/10 shadow-2xl overflow-hidden mb-2">
+              {profile?.isAdmin && (
+                <button
+                  onClick={() => { navigate('/admin'); setShowMore(false) }}
+                  className={`w-full flex items-center gap-3 px-5 py-4 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/admin' ? 'text-masters-gold' : 'text-white/80'}`}>
+                  <Shield size={18} />
+                  <span className="font-semibold">Admin Panel</span>
+                </button>
+              )}
               <button
-                onClick={() => { navigate('/admin'); setShowMore(false) }}
-                className={`w-full flex items-center gap-3 px-5 py-4 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/admin' ? 'text-masters-gold' : 'text-white/80'}`}>
-                <Shield size={18} />
-                <span className="font-semibold">Admin Panel</span>
+                onClick={() => { signOut(); setShowMore(false) }}
+                className="w-full flex items-center gap-3 px-5 py-4 text-white/80 hover:bg-white/5 transition-colors">
+                <LogOut size={18} />
+                <span className="font-semibold">Sign Out</span>
               </button>
-            )}
-            <button
-              onClick={() => { signOut(); setShowMore(false) }}
-              className="w-full flex items-center gap-3 px-5 py-4 text-white/80 hover:bg-white/5 transition-colors">
-              <LogOut size={18} />
-              <span className="font-semibold">Sign Out</span>
-            </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Bottom nav */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-masters-dark/95 backdrop-blur-md border-t border-white/10">
+      <div className="fixed bottom-0 left-0 right-0 z-50 bg-masters-dark/95 backdrop-blur-md border-t border-white/10">
         <div className="max-w-2xl mx-auto flex">
           {navItems.map(({ to, label, icon: Icon }) => {
             const isActive = location.pathname.startsWith(to)
