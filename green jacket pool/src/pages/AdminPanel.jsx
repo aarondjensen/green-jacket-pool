@@ -770,6 +770,14 @@ function ScoresTab() {
         ls2val: p.linescores[2]?.value,
         ls2: p.linescores[2],
       })))
+      // Dump full structure of first non-cut competitor to see all available fields
+      const sampleComp = competitors.find(p => {
+        const dv = p.status?.displayValue || ''
+        const isCut = p.status?.type?.name === 'STATUS_CUT' || dv === 'CUT'
+        return !isCut && !['WD','DQ'].includes(dv)
+      })
+      console.log('[MC Sync] Full competitor sample keys:', sampleComp ? Object.keys(sampleComp) : 'none')
+      console.log('[MC Sync] Full competitor sample:', JSON.stringify(sampleComp, null, 2).slice(0, 2000))
 
       // Update sync metadata including worst round scores
       await setDoc(doc(db, 'settings', 'syncMeta'), {
