@@ -3,7 +3,6 @@ import { db, collection, doc, onSnapshot } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { TrendingUp, Zap, AlertTriangle, Users, Star, Award, BarChart2 } from 'lucide-react'
 
-const fmtScore = (s) => {
 const ordinal = (n) => {
   const s = ['th','st','nd','rd'], v = n % 100
   return n + (s[(v-20)%10] || s[v] || s[0])
