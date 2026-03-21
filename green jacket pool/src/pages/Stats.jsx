@@ -299,56 +299,57 @@ export default function Stats() {
           icon={Star}
         >
           {(() => {
-            const RosterRow = ({ label, playerName, roster, isLeader }) => {
-              const cols = roster.length
-              return (
-                <div className="px-3 py-2.5">
-                  <div className="flex items-center gap-1.5 mb-2">
-                    <p className="text-xs font-bold text-masters-dark/60 tracking-widest uppercase">{label}</p>
-                    {playerName && <p className="text-xs text-masters-dark/40 font-medium">{playerName}</p>}
-                  </div>
-                  <div className="grid gap-x-1 gap-y-2" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
-                    {roster.map(g => {
-                      const s = lookup(g.name, sm)
-                      const gData = golferData.find(x => x.id === g.id)
-                      const shared = g.isShared
-                      return (
-                        <div key={g.id} className={`flex flex-col items-center text-center transition-opacity ${shared ? 'opacity-100' : 'opacity-25'}`}>
-                          <Avatar headshot={gData?.headshot} name={g.name} size="lg" />
-                          <span className="font-semibold text-masters-dark/70 leading-tight truncate w-full mt-0.5" style={{fontSize:'10px'}}>
-                            {g.name.split(' ').pop()}
-                          </span>
-                          {s && (
-                            <span className={`font-bold leading-none ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`} style={{fontSize:'10px'}}>
-                              {s.isCut ? 'CUT' : fmtScore(s.totalScore)}
-                            </span>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
+            // All rosters must use the same column count for alignment
+            const allRosters = [myOverlap.leaderRoster, ...myOverlap.entryOverlaps.map(e => e.fullRoster)]
+            const cols = Math.max(...allRosters.map(r => r.length))
+
+            const RosterRow = ({ label, playerName, roster, isLeaderRow }) => (
+              <div className="px-2 py-2">
+                <div className="flex items-center gap-1.5 mb-1.5">
+                  <p className="text-xs font-bold text-masters-dark/60 tracking-widest uppercase">{label}</p>
+                  {playerName && <p className="text-xs text-masters-dark/40 font-medium">{playerName}</p>}
                 </div>
-              )
-            }
+                <div className="grid gap-x-1 gap-y-2" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
+                  {roster.map(g => {
+                    const s = lookup(g.name, sm)
+                    const gData = golferData.find(x => x.id === g.id)
+                    const shared = g.isShared
+                    return (
+                      <div key={g.id} className={`flex flex-col items-center text-center transition-opacity ${shared ? 'opacity-100' : 'opacity-25'}`}>
+                        <Avatar headshot={gData?.headshot} name={g.name} size="lg" />
+                        <span className="font-semibold text-masters-dark/70 leading-tight truncate w-full mt-0.5" style={{fontSize:'10px'}}>
+                          {g.name.split(' ').pop()}
+                        </span>
+                        {s && (
+                          <span className={`font-bold leading-none ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`} style={{fontSize:'10px'}}>
+                            {s.isCut ? 'CUT' : fmtScore(s.totalScore)}
+                          </span>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )
 
             const allMyIds = new Set(myEntries.flatMap(e => e.golferIds || []))
             const leaderRosterWithShared = myOverlap.leaderRoster.map(g => ({ ...g, isShared: allMyIds.has(g.id) }))
 
             return (
               <>
-                {/* Leader section — green border */}
-                <div className="mx-3 mt-2 mb-1 rounded-xl border-2 border-masters-green/40 bg-masters-green/5">
+                {/* Leader section — tight green border */}
+                <div className="mx-2 mt-2 mb-1 rounded-xl border-2 border-masters-green/40 bg-masters-green/5">
                   <RosterRow
                     label={myOverlap.leaderName}
                     playerName={myOverlap.leaderPlayerName}
                     roster={leaderRosterWithShared}
-                    isLeader
+                    isLeaderRow
                   />
                 </div>
                 {/* My entries */}
                 {myOverlap.entryOverlaps.map((eo, i) => (
                   <div key={i} className="border-t border-gray-100">
-                    <RosterRow label={eo.entryName} roster={eo.fullRoster} />
+                    <RosterRow label={eo.entryName} roster={eo.fullRoster.map(g => ({ ...g, isShared: true }))} />
                   </div>
                 ))}
               </>
@@ -473,7 +474,7 @@ export default function Stats() {
       )}
 
       {/* Ownership by group */}
-      <SectionCard title="Ownership by Group" icon={BarChart2} sub="Pick distribution within each group">
+      <SectionCard title="Ownership by Group" icon={BarChart2}>
         {ownershipByGroup.map(g => {
           const isMostBalanced = g.id === mostBalancedGroup
           const isLeastBalanced = g.id === leastBalancedGroup
@@ -482,7 +483,7 @@ export default function Stats() {
             <div className="flex items-center gap-2 mb-1.5">
               <p className="text-xs font-bold text-masters-dark/50 uppercase tracking-wide">{g.name}</p>
               {isMostBalanced && <span className="text-xs bg-masters-green/10 text-masters-green font-semibold px-1.5 py-0.5 rounded-full">Most balanced</span>}
-              {isLeastBalanced && <span className="text-xs bg-orange-50 text-orange-500 font-semibold px-1.5 py-0.5 rounded-full">Most chalk</span>}
+              {isLeastBalanced && <span className="text-xs bg-orange-50 text-orange-500 font-semibold px-1.5 py-0.5 rounded-full">Most top-heavy</span>}
             </div>
             <div className="space-y-1.5">
               {g.golfers.filter(x => x.picks > 0).slice(0, 5).map(gl => (
@@ -546,8 +547,8 @@ export default function Stats() {
         const total = sorted.slice(0, countingCount).reduce((sum, {golfer}) => sum + (golfer.score?.totalScore || 0), 0)
         const cols = optimalRoster.length <= 6 ? optimalRoster.length : 4
         return (
-          <SectionCard title="Optimal Roster" sub="Best scoring pick from each group">
-            <div className="px-3 pt-2.5 pb-1">
+          <SectionCard title="Optimal Roster">
+            <div className="px-3 pt-2.5 pb-2">
               <div className="grid gap-x-2 gap-y-3" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
                 {optimalRoster.map(({ golfer }) => {
                   const s = golfer.score
@@ -571,9 +572,9 @@ export default function Stats() {
                 })}
               </div>
             </div>
-            <div className="flex items-center justify-between px-4 py-2.5 border-t border-gray-100 mt-1">
-              <span className="text-xs font-semibold text-gray-400">Team Total</span>
-              <span className={`text-lg font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span>
+            <div className="flex flex-col items-center justify-center py-3 border-t border-gray-100">
+              <p className="text-xs text-gray-400 font-semibold tracking-widest uppercase mb-0.5">Best {countingCount} of {optimalRoster.length}</p>
+              <span className={`text-3xl font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span>
             </div>
           </SectionCard>
         )
