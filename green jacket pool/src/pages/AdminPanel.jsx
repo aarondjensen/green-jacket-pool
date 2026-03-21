@@ -444,6 +444,37 @@ function GroupsTab() {
         )}
         {espnError && <p className="text-xs text-red-500 mt-2">{espnError}</p>}
       </div>
+
+      {/* Golfers synced to groups */}
+      {espnField.length > 0 && (
+        <div className="bg-white rounded-2xl border border-masters-light overflow-hidden mt-4">
+          <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between">
+            <p className="font-semibold text-sm text-masters-dark">{espnField.length} golfers in player database</p>
+            <div className="relative">
+              <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
+              <input placeholder="Search..." onChange={e => setFieldSearch(prev => ({ ...prev, _all: e.target.value }))}
+                className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-32" />
+            </div>
+          </div>
+          <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
+            {espnField
+              .filter(p => !(fieldSearch._all) || p.name.toLowerCase().includes((fieldSearch._all||'').toLowerCase()))
+              .slice(0, 60)
+              .map(p => (
+                <div key={p.name} className="flex items-center px-4 py-2 gap-2">
+                  {p.headshot
+                    ? <img src={p.headshot} alt={p.name} className="w-6 h-6 rounded-full object-cover flex-shrink-0" />
+                    : <div className="w-6 h-6 rounded-full bg-gray-100 flex-shrink-0" />
+                  }
+                  <p className="text-sm text-gray-700 flex-1 truncate">{p.name}</p>
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${assignedNames.has(p.name) ? 'bg-masters-green/10 text-masters-green' : 'bg-gray-100 text-gray-400'}`}>
+                    {assignedNames.has(p.name) ? 'Assigned' : 'Unassigned'}
+                  </span>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -809,33 +840,6 @@ function ScoresTab() {
         </div>
       </div>
 
-      {/* ── 4. Scores list ── */}
-      {rawScores.length > 0 && (
-        <div className="bg-white rounded-2xl border border-masters-light overflow-hidden">
-          <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between">
-            <p className="font-semibold text-sm text-masters-dark">{rawScores.length} golfers synced</p>
-            <div className="relative">
-              <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search..."
-                className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-32" />
-            </div>
-          </div>
-          <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
-            {filtered.slice(0, 50).map(s => (
-              <div key={s.id} className="flex items-center px-4 py-2 gap-3">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-700 truncate">{s.fullName}</p>
-                  {s.isCut && <span className="text-xs text-red-400 font-medium">CUT</span>}
-                </div>
-                <span className="text-xs text-gray-400 w-8 text-right">{s.position}</span>
-                <span className={`text-sm font-bold w-10 text-right ${s.isCut ? 'text-gray-400' : Number(s.totalScore) < 0 ? 'text-red-600' : Number(s.totalScore) > 0 ? 'text-blue-700' : 'text-gray-700'}`}>
-                  {fmtScore(s.totalScore)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -1473,9 +1477,24 @@ function SetupTab({ settings, entries }) {
             <p className="text-xs text-gray-400 mt-1">e.g. 6 = best 6 of 7, or 7 = best 7 of 8</p>
           </div>
           <div className="pt-2 border-t border-gray-100">
-            <p className="text-xs font-semibold text-gray-600 mb-1">Missed Cut / WD / DQ Rule</p>
-            <p className="text-xs text-gray-500 leading-relaxed">
-              A golfer who misses the cut, withdraws, or is disqualified receives the <strong>worst score of the day + 1 stroke</strong> as their penalty score.
+            <label className="text-xs font-semibold text-gray-600 block mb-2">MC / WD / DQ Penalty Rule</label>
+            <select value={form.mcPenaltyRule || 'worstPlusOne'}
+              onChange={e => setForm(prev => ({ ...prev, mcPenaltyRule: e.target.value }))}
+              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm mb-1">
+              <option value="worstPlusOne">Worst score of the day + 1 stroke</option>
+              <option value="worstScore">Worst score of the day (no penalty)</option>
+              <option value="fixed5">Fixed: +5</option>
+              <option value="fixed10">Fixed: +10</option>
+              <option value="zero">Score of 0 (even par)</option>
+            </select>
+            <p className="text-xs text-gray-400">
+              {{
+                worstPlusOne: 'e.g. if worst finisher is +8, MC golfers score +9',
+                worstScore: 'MC golfers receive the same score as the worst finisher',
+                fixed5: 'All MC/WD/DQ golfers score +5 regardless of field',
+                fixed10: 'All MC/WD/DQ golfers score +10 regardless of field',
+                zero: 'MC/WD/DQ golfers are treated as even par (0)',
+              }[form.mcPenaltyRule || 'worstPlusOne']}
             </p>
           </div>
         </div>
