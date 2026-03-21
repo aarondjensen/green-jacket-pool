@@ -725,11 +725,34 @@ function ScoresTab() {
       }
       if (batchCount > 0) await batch.commit()
 
-      // Update sync metadata
+      // Compute worst round score per round across all active (non-WD) players
+      // Used for MC penalty: golfer gets worst_rdN + 1 for each round they didn't play
+      const activeComps = competitors.filter(p => {
+        const status = p.status?.displayValue || ''
+        return !['WD', 'DQ'].includes(status)
+      })
+      const parseScore = (val) => {
+        if (!val || val === '-') return null
+        if (val === 'E') return 0
+        const n = parseInt(val)
+        return isNaN(n) ? null : n
+      }
+      const worstPerRound = [1, 2, 3, 4].map(rd => {
+        const scores = activeComps
+          .map(p => parseScore(p.linescores?.[rd - 1]?.displayValue))
+          .filter(s => s !== null)
+        return scores.length > 0 ? Math.max(...scores) : null
+      })
+
+      // Update sync metadata including worst round scores
       await setDoc(doc(db, 'settings', 'syncMeta'), {
         lastSync: serverTimestamp(),
         playerCount: updated,
         eventId: espnEventId,
+        worstRd1: worstPerRound[0],
+        worstRd2: worstPerRound[1],
+        worstRd3: worstPerRound[2],
+        worstRd4: worstPerRound[3],
       }, { merge: true })
 
       setSyncResult({ success: true, updated, eventId: espnEventId })

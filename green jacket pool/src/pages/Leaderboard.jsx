@@ -43,40 +43,57 @@ const findScore = (golferName, scoreMap) => {
 }
 
 // Compute a team's score from golfer picks + raw ESPN scores
-const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstMadeCutScore = 0) => {
+const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRoundScores = {}) => {
   if (!golferIds || golferIds.length === 0) return { score: 0, players: [] }
 
   const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
+
+  // For MC/WD golfers: use their actual rounds played + (worstRdN + 1) for missed rounds
+  const mcEffectiveScore = (s) => {
+    if (!s) return 0
+    const { rd1, rd2, rd3, rd4, isCut, isWD } = s
+    if (!isCut && !isWD) return s.totalScore ?? 0
+
+    // Sum rounds actually played
+    let played = (rd1 || 0) + (rd2 || 0)
+    // Add penalty for each round not played (rounds 3 and 4 post-cut)
+    // Only add penalty if that round has actually been played by the field
+    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) {
+      played += (worstRoundScores.rd3 + 1)
+    }
+    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) {
+      played += (worstRoundScores.rd4 + 1)
+    }
+    return played
+  }
 
   const players = golferIds.map(id => {
     const golfer = allGroupGolfers.find(g => g.id === id)
     if (!golfer) return null
     const espnScore = findScore(golfer.name, scoreMap)
+    const isCut = espnScore?.isCut || false
+    const isWD = espnScore?.isWD || false
+    const totalScore = espnScore?.totalScore ?? 0
+    const effectiveScore = mcEffectiveScore(espnScore ? { ...espnScore, isCut, isWD } : null)
     return {
       id,
       name: golfer.name,
       lastName: golfer.name.split(' ').slice(-1)[0],
-      totalScore: espnScore?.totalScore ?? 0,
+      totalScore,
+      effectiveScore,
       position: espnScore?.position || '-',
       thru: espnScore?.thru || '-',
-      isCut: espnScore?.isCut || false,
-      isWD: espnScore?.isWD || false,
+      isCut,
+      isWD,
     }
-  }).filter(Boolean).sort((a, b) => a.totalScore - b.totalScore)
+  }).filter(Boolean)
+    .sort((a, b) => a.effectiveScore - b.effectiveScore)
 
   const counting = players.slice(0, countingCount)
+  const score = counting.reduce((sum, p) => sum + p.effectiveScore, 0)
 
-  // Missed cut penalty: if a counting golfer missed the cut, use worstMadeCutScore + 1
-  const cutPenalty = worstMadeCutScore + 1
-  const score = counting.reduce((sum, p) => {
-    const effectiveScore = (p.isCut || p.isWD) ? cutPenalty : p.totalScore
-    return sum + effectiveScore
-  }, 0)
-
-  // Attach effectiveScore so TeamCard can show the penalty
   const playersWithEffective = players.map((p, i) => ({
     ...p,
-    effectiveScore: i < countingCount && (p.isCut || p.isWD) ? cutPenalty : p.totalScore,
     penalized: i < countingCount && (p.isCut || p.isWD),
   }))
 
@@ -162,12 +179,14 @@ export default function Leaderboard() {
     return map
   }, [rawScores])
 
-  // Worst score among golfers who made the cut — used for missed cut penalty
-  const worstMadeCutScore = useMemo(() => {
-    const madeCut = rawScores.filter(s => !s.isCut && !s.isWD && s.totalScore !== undefined)
-    if (madeCut.length === 0) return 0
-    return Math.max(...madeCut.map(s => s.totalScore))
-  }, [rawScores])
+  // Per-round worst scores from syncMeta — used for MC penalty calculation
+  // MC golfer gets (actual R1+R2) + (worstRd3+1) + (worstRd4+1) for rounds they didn't play
+  const worstRoundScores = useMemo(() => ({
+    rd1: syncMeta?.worstRd1 ?? null,
+    rd2: syncMeta?.worstRd2 ?? null,
+    rd3: syncMeta?.worstRd3 ?? null,
+    rd4: syncMeta?.worstRd4 ?? null,
+  }), [syncMeta])
 
   const countingCount = settings.countingPlayers || 6
   // Drive prizeCount from the actual number of payout splits configured in admin
@@ -176,7 +195,7 @@ export default function Leaderboard() {
   // Compute full ranked leaderboard
   const rankedEntries = useMemo(() => {
     const computed = entries.map(entry => {
-      const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, countingCount, worstMadeCutScore)
+      const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, countingCount, worstRoundScores)
       return { ...entry, score, players }
     }).sort((a, b) => a.score - b.score)
 

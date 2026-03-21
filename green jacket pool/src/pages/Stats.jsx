@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { db, collection, doc, onSnapshot } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { TrendingUp, Zap, AlertTriangle, Users, Star, Award, BarChart2 } from 'lucide-react'
@@ -66,6 +66,7 @@ export default function Stats() {
   const [settings, setSettings] = useState({})
   const [settingsLoaded, setSettingsLoaded] = useState(false)
   const [greenJackets, setGreenJackets] = useState([])
+  const [syncMeta, setSyncMeta] = useState(null)
 
   useEffect(() => {
     const u1 = onSnapshot(collection(db, 'entries'), snap => setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() }))))
@@ -78,7 +79,10 @@ export default function Stats() {
     const u6 = onSnapshot(doc(db, 'history', 'greenJackets'), snap => {
       if (snap.exists()) setGreenJackets(snap.data().winners || [])
     })
-    return () => { u1(); u2(); u3(); u4(); u5(); u6() }
+    const u7 = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
+      if (snap.exists()) setSyncMeta(snap.data())
+    })
+    return () => { u1(); u2(); u3(); u4(); u5(); u6(); u7() }
   }, [])
 
   const isActive = settingsLoaded && !!settings.isActive
@@ -97,10 +101,21 @@ export default function Stats() {
 
   const allGolfers = useMemo(() => groups.flatMap(g => g.golfers || []), [groups])
 
-  const worstMadeCutScore = useMemo(() => {
-    const made = rawScores.filter(s => !s.isCut && !s.isWD && s.totalScore !== undefined)
-    return made.length === 0 ? 0 : Math.max(...made.map(s => s.totalScore))
-  }, [rawScores])
+  const worstRoundScores = useMemo(() => ({
+    rd1: syncMeta?.worstRd1 ?? null,
+    rd2: syncMeta?.worstRd2 ?? null,
+    rd3: syncMeta?.worstRd3 ?? null,
+    rd4: syncMeta?.worstRd4 ?? null,
+  }), [syncMeta])
+
+  const mcEffectiveScore = useCallback((s) => {
+    if (!s) return 0
+    if (!s.isCut && !s.isWD) return s.totalScore ?? 0
+    let played = (s.rd1 || 0) + (s.rd2 || 0)
+    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) played += (worstRoundScores.rd3 + 1)
+    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) played += (worstRoundScores.rd4 + 1)
+    return played
+  }, [worstRoundScores])
 
   const pickCounts = useMemo(() => {
     const c = {}
@@ -120,15 +135,16 @@ export default function Stats() {
       group: groups.find(gr => gr.golfers?.some(x => x.id === g.id))?.name || '',
     }))
 
-    const cutPenalty = worstMadeCutScore + 1
+    const cutPenalty = mcEffectiveScore  // use function reference
     const rankedEntries = entries.map(e => {
       const players = (e.golferIds||[]).map(id => {
         const g = allGolfers.find(x => x.id === id)
-        if (!g) return { score: 0, isCut: false, isWD: false }
+        if (!g) return { score: 0, effectiveScore: 0, isCut: false, isWD: false }
         const s = lookup(g.name, sm)
-        return { score: s?.totalScore ?? 0, isCut: s?.isCut || false, isWD: s?.isWD || false }
-      }).sort((a,b) => a.score - b.score)
-      return { ...e, score: players.slice(0, countingCount).reduce((sum, p) => sum + ((p.isCut||p.isWD) ? cutPenalty : p.score), 0) }
+        const effectiveScore = s ? mcEffectiveScore(s) : 0
+        return { score: s?.totalScore ?? 0, effectiveScore, isCut: s?.isCut || false, isWD: s?.isWD || false }
+      }).sort((a,b) => a.effectiveScore - b.effectiveScore)
+      return { ...e, score: players.slice(0, countingCount).reduce((sum, p) => sum + p.effectiveScore, 0) }
     }).sort((a,b) => a.score - b.score)
     let rank = 1
     rankedEntries.forEach((e,i) => { if (i > 0 && e.score !== rankedEntries[i-1].score) rank = i+1; e.rank = rank })
@@ -204,7 +220,7 @@ export default function Stats() {
     }).filter(g => g.golfer) : []
 
     return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, mostBalancedGroup, leastBalancedGroup, sm }
-  }, [scoreMap, allGolfers, pickCounts, totalEntries, groups, entries, countingCount, worstMadeCutScore, isActive])
+  }, [scoreMap, allGolfers, pickCounts, totalEntries, groups, entries, countingCount, mcEffectiveScore, isActive])
 
   const { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, mostBalancedGroup, leastBalancedGroup, sm } = derived
 
