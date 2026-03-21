@@ -202,7 +202,7 @@ export default function Stats() {
           (lastName === jnLast && jn.includes(lastName) && lastName.length > 3 && firstName === jnFirst)
       })
       return { ...jacket, entries: championEntries }
-    })
+    }).filter(champ => champ.entries.length > 0)
   }, [greenJackets, rankedEntries, profiles])
 
   if (!isActive) return (
