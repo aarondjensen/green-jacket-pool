@@ -167,6 +167,11 @@ export default function Stats() {
       return { ...g, golfers, total, entropy: Math.round(entropy*10)/10, isChalk: entropy < 1.5 }
     })
 
+    // Most/least balanced group by entropy (higher = more spread)
+    const activeGroups = groupSpread.filter(g => g.total > 0)
+    const mostBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => b.entropy > a.entropy ? b : a).id : null
+    const leastBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => b.entropy < a.entropy ? b : a).id : null
+
     // Best golfer per group by score (active only)
     const optimalRoster = isActive ? groups.map(g => {
       const best = (g.golfers||[])
@@ -176,23 +181,42 @@ export default function Stats() {
       return { groupName: g.name, golfer: best }
     }).filter(g => g.golfer) : []
 
-    return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, sm }
+    return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, mostBalancedGroup, leastBalancedGroup, sm }
   }, [scoreMap, allGolfers, pickCounts, totalEntries, groups, entries, countingCount, worstMadeCutScore, isActive])
 
-  const { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, sm } = derived
+  const { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, mostBalancedGroup, leastBalancedGroup, sm } = derived
 
-  const myEntry = useMemo(() => user ? entries.find(e => e.userId === user.uid) : null, [user, entries])
+  const myEntries = useMemo(() => user ? entries.filter(e => e.userId === user.uid) : [], [user, entries])
+  const myEntry = myEntries[0] || null
 
   const myOverlap = useMemo(() => {
-    if (!myEntry || rankedEntries.length === 0) return null
+    if (!myEntries.length || rankedEntries.length === 0) return null
     const leader = rankedEntries[0]
-    if (leader.id === myEntry.id) return null
-    const myIds = new Set(myEntry.golferIds || [])
+    const myIds = new Set(myEntries)
+    const iAmLeader = myEntries.some(e => e.id === leader.id)
+
+    // If I'm the leader, compare my leading entry against my next-best entry
+    if (iAmLeader) {
+      const myOther = myEntries.find(e => e.id !== leader.id)
+      if (!myOther) return null  // only one team and I'm leading — nothing to show
+      const leaderIds = new Set(leader.golferIds || [])
+      const otherIds = new Set(myOther.golferIds || [])
+      const sharedGolfers = [...leaderIds].filter(id => otherIds.has(id)).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
+      return { sharedGolfers, leaderName: `${leader.entryName} (your lead)`, isLeader: true }
+    }
+
+    // I'm not the leader — compare my best entry vs leader
+    const myBest = myEntries.reduce((best, e) => {
+      const r = rankedEntries.find(x => x.id === e.id)
+      const bestR = rankedEntries.find(x => x.id === best?.id)
+      return (r?.score ?? Infinity) < (bestR?.score ?? Infinity) ? e : best
+    }, myEntries[0])
+
     const leaderIds = new Set(leader.golferIds || [])
-    const sharedGolfers = [...leaderIds].filter(id => myIds.has(id)).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
-    const diffGolfers = [...myIds].filter(id => !leaderIds.has(id)).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
-    return { sharedGolfers, diffGolfers, leaderName: leader.entryName }
-  }, [myEntry, rankedEntries, allGolfers])
+    const bestIds = new Set(myBest.golferIds || [])
+    const sharedGolfers = [...leaderIds].filter(id => bestIds.has(id)).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
+    return { sharedGolfers, leaderName: leader.entryName, isLeader: false }
+  }, [myEntries, rankedEntries, allGolfers])
 
   const pastChampions = useMemo(() => {
     if (!greenJackets.length) return []
@@ -239,22 +263,30 @@ export default function Stats() {
 
       {/* My overlap with leader */}
       {myOverlap && (
-        <SectionCard title="Picks in Common with Leader" icon={Star} sub={myOverlap.leaderName}>
+        <SectionCard
+          title={myOverlap.isLeader ? "You're Leading! 🏆" : "Picks in Common with Leader"}
+          icon={Star}
+          sub={myOverlap.isLeader ? `Picks shared between your two teams` : myOverlap.leaderName}
+        >
           <div className="px-4 pt-2.5 pb-3">
             {myOverlap.sharedGolfers.length > 0 ? (
-              <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+              <div className="flex flex-wrap gap-3">
                 {myOverlap.sharedGolfers.map(g => {
                   const s = lookup(g.name, sm)
+                  const gData = golferData.find(x => x.id === g.id)
                   return (
-                    <span key={g.id} className="text-sm font-semibold text-masters-green">
-                      {g.name.split(' ').pop()}
-                      {s && <span className={`ml-1 text-xs font-bold ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`}>{s.isCut ? 'CUT' : fmtScore(s.totalScore)}</span>}
-                    </span>
+                    <div key={g.id} className="flex flex-col items-center gap-0.5">
+                      <Avatar headshot={gData?.headshot} name={g.name} size="lg" />
+                      <span className="text-xs font-semibold text-masters-green leading-tight">{g.name.split(' ').pop()}</span>
+                      {s && <span className={`text-xs font-bold leading-none ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`}>{s.isCut ? 'CUT' : fmtScore(s.totalScore)}</span>}
+                    </div>
                   )
                 })}
               </div>
             ) : (
-              <p className="text-xs text-gray-400">No picks in common with the leader</p>
+              <p className="text-xs text-gray-400">
+                {myOverlap.isLeader ? 'No picks in common between your two teams' : 'No picks in common with the leader'}
+              </p>
             )}
           </div>
         </SectionCard>
@@ -314,9 +346,16 @@ export default function Stats() {
 
       {/* Ownership by group */}
       <SectionCard title="Ownership by Group" icon={BarChart2} sub="Pick distribution within each group">
-        {ownershipByGroup.map(g => (
+        {ownershipByGroup.map(g => {
+          const isMostBalanced = g.id === mostBalancedGroup
+          const isLeastBalanced = g.id === leastBalancedGroup
+          return (
           <div key={g.id} className="px-4 py-2.5 border-b border-gray-50 last:border-0">
-            <p className="text-xs font-bold text-masters-dark/50 mb-1.5 uppercase tracking-wide">{g.name}</p>
+            <div className="flex items-center gap-2 mb-1.5">
+              <p className="text-xs font-bold text-masters-dark/50 uppercase tracking-wide">{g.name}</p>
+              {isMostBalanced && <span className="text-xs bg-masters-green/10 text-masters-green font-semibold px-1.5 py-0.5 rounded-full">Most balanced</span>}
+              {isLeastBalanced && <span className="text-xs bg-orange-50 text-orange-500 font-semibold px-1.5 py-0.5 rounded-full">Most chalk</span>}
+            </div>
             <div className="space-y-1.5">
               {g.golfers.filter(x => x.picks > 0).slice(0, 5).map(gl => (
                 <div key={gl.id} className="flex items-center gap-2">
@@ -334,7 +373,7 @@ export default function Stats() {
               ))}
             </div>
           </div>
-        ))}
+        )})}
       </SectionCard>
 
       {/* Potential Difference Makers */}
@@ -389,14 +428,16 @@ export default function Stats() {
       {/* Optimal Roster */}
       {optimalRoster.length > 0 && (() => {
         const total = optimalRoster.reduce((sum, {golfer}) => sum + (golfer.score?.totalScore || 0), 0)
+        const cols = optimalRoster.length <= 6 ? optimalRoster.length : 4
         return (
           <SectionCard title="Optimal Roster" sub="Best scoring pick from each group">
             <div className="px-3 pt-2.5 pb-1">
-              <div className="grid gap-x-2 gap-y-1" style={{gridTemplateColumns: `repeat(${Math.min(optimalRoster.length, 6)}, 1fr)`}}>
+              <div className="grid gap-x-2 gap-y-3" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
                 {optimalRoster.map(({ golfer }) => {
                   const s = golfer.score
                   return (
-                    <div key={golfer.id} className="flex flex-col items-center text-center">
+                    <div key={golfer.id} className="flex flex-col items-center text-center gap-0.5">
+                      <Avatar headshot={golfer.headshot} name={golfer.name} size="lg" />
                       <span className="text-xs text-masters-dark/70 font-semibold truncate w-full leading-tight">
                         {golfer.name.split(' ').pop()}
                       </span>
