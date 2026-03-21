@@ -233,26 +233,19 @@ export default function History() {
                 {isExpanded && (
                   <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}>
                     {(() => {
-                      const isActiveYear = settings.isActive && selectedYear === new Date().getFullYear()
                       const pickList = Array.isArray(entry.picks)
                         ? entry.picks
                         : Object.values(entry.picks || {})
                       if (!pickList.length) return <p className="text-xs text-masters-dark/30 italic">No pick data available</p>
                       return (
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-x-3 gap-y-1">
                           {pickList.map((golfer, i) => {
-                            const lastName = String(golfer).split(' ').pop()
-                            const scoreData = isActiveYear ? findGolferScore(golfer, golferScores) : null
-                            const score = scoreData?.totalScore
-                            const isCut = scoreData?.isCut
+                            const parts = String(golfer).trim().split(' ')
+                            const lastName = parts[parts.length - 1]
+                            const firstInitial = parts.length > 1 ? parts[0][0] + '.' : ''
                             return (
-                              <span key={i} className="flex items-center gap-1 bg-masters-dark/5 border border-masters-dark/10 rounded-lg px-2 py-1">
-                                <span className="text-xs font-semibold text-masters-dark/70">{lastName}</span>
-                                {scoreData && (
-                                  <span className={`text-xs font-bold ${isCut ? 'text-gray-400' : scoreColor(score)}`}>
-                                    {isCut ? 'CUT' : (score === 0 ? 'E' : score > 0 ? `+${score}` : `${score}`)}
-                                  </span>
-                                )}
+                              <span key={i} className="text-xs font-semibold text-masters-dark/70">
+                                {firstInitial} {lastName}
                               </span>
                             )
                           })}
