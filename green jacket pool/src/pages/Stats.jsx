@@ -353,9 +353,10 @@ export default function Stats() {
           icon={Star}
         >
           {(() => {
-            // Cap at 4 columns so rosters wrap to 2 rows instead of squishing into one
+            // Dynamic columns: 4 for ≤8 golfers, 5 for 9-10
             const allRosters = [myOverlap.leaderRoster, ...myOverlap.entryOverlaps.map(e => e.fullRoster)]
-            const cols = Math.min(4, Math.max(...allRosters.map(r => r.length)))
+            const maxRosterSize = Math.max(...allRosters.map(r => r.length))
+            const cols = maxRosterSize >= 9 ? 5 : 4
 
             const RosterRow = ({ label, playerName, roster, isLeaderRow }) => (
               <div className="px-2 py-2">
