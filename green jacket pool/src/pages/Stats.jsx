@@ -285,7 +285,7 @@ export default function Stats() {
     // Resolve a golfer ID to a full golfer object.
     // Falls back to a stub so no picks are silently dropped if the groups config
     // changed after an entry was saved (which was causing the "only shows 6" bug).
-    const resolveGolfer = (id) => golferById[id] || { id, name: '?', headshot: '' }
+    const resolveGolfer = (id) => golferById[id] || { id, name: 'WD', headshot: '', isRemovedWD: true }
 
     // Full leader roster — every single pick, guaranteed no drops
     const leaderRoster = (leader.golferIds || []).map(resolveGolfer)
@@ -381,11 +381,17 @@ export default function Stats() {
                     const shared = g.isShared
                     return (
                       <div key={g.id} className={`flex flex-col items-center text-center transition-opacity ${isLeaderRow || shared ? 'opacity-100' : 'opacity-25'}`}>
-                        <Avatar headshot={gData?.headshot || g.headshot} name={g.name} size="lg" />
-                        <span className="font-semibold text-masters-dark/70 leading-tight truncate w-full mt-0.5" style={{fontSize:'10px'}}>
-                          {g.name !== '?' ? g.name.split(' ').pop() : '—'}
+                        {g.isRemovedWD ? (
+                          <div className="w-9 h-9 rounded-full bg-gray-100 border-2 border-dashed border-gray-300 flex items-center justify-center flex-shrink-0">
+                            <span className="text-gray-300 font-bold" style={{fontSize:'9px'}}>WD</span>
+                          </div>
+                        ) : (
+                          <Avatar headshot={gData?.headshot || g.headshot} name={g.name} size="lg" />
+                        )}
+                        <span className="font-semibold leading-tight truncate w-full mt-0.5 text-gray-300" style={{fontSize:'10px'}}>
+                          {g.isRemovedWD ? 'WD' : g.name.split(' ').pop()}
                         </span>
-                        {s && (
+                        {!g.isRemovedWD && s && (
                           <span className={`font-bold leading-none ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`} style={{fontSize:'10px'}}>
                             {s.isCut ? `MC (${fmtScore(mcEffectiveScore(s))})` : s.isWD ? `WD (${fmtScore(mcEffectiveScore(s))})` : fmtScore(s.totalScore)}
                           </span>
