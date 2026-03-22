@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { db, doc, collection, onSnapshot, setDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Search, Star, Clock, Users } from 'lucide-react'
+import { normalizeName, buildScoreMap, findScore, computeWorstRoundScores, mcEffectiveScore, fmtGolferScore, isNotStarted, fmtThru } from '../lib/golfUtils'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const fmtScore = (score) => {
@@ -15,52 +16,13 @@ const scoreColor = (score) => {
   return n < 0 ? 'text-red-700' : 'text-gray-800'
 }
 
-// Normalize name for fuzzy matching — strips accents, punctuation, lowercase
-const normalizeName = (name) =>
-  (name || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9\s]/gi, '')
-    .toLowerCase()
-    .trim()
-
-// Match a golfer name from groups to a score from ESPN
-// Tries: exact normalized full name, exact normalized last name, partial match
-const findScore = (golferName, scoreMap) => {
-  const norm = normalizeName(golferName)
-  // Try full name match first
-  if (scoreMap[norm]) return scoreMap[norm]
-  // Try last name only
-  const lastName = norm.split(' ').slice(-1)[0]
-  if (scoreMap[lastName]) return scoreMap[lastName]
-  // Try partial — golfer name contained in ESPN name or vice versa
-  for (const [key, val] of Object.entries(scoreMap)) {
-    if (key.includes(norm) || norm.includes(key)) return val
-    // Last name substring match
-    if (key.includes(lastName) && lastName.length > 3) return val
-  }
-  return null
-}
-
 // Compute a team's score from golfer picks + raw ESPN scores
 const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRoundScores = {}) => {
   if (!golferIds || golferIds.length === 0) return { score: 0, players: [] }
 
   const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
 
-  // For MC/WD golfers: their totalScore = R1+R2 (ESPN's authoritative value)
-  // Add penalty rounds for each round they missed (R3 and R4)
-  const mcEffectiveScore = (s) => {
-    if (!s) return 0
-    const { isCut, isWD } = s
-    if (!isCut && !isWD) return s.totalScore ?? 0
-
-    // Start from ESPN's authoritative total (R1+R2 for MC golfers)
-    let score = s.totalScore ?? 0
-    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) score += worstRoundScores.rd3 + 1
-    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) score += worstRoundScores.rd4 + 1
-    return score
-  }
+  const mcEffScore = (s) => mcEffectiveScore(s, worstRoundScores)
 
   const players = golferIds.map(id => {
     const golfer = allGroupGolfers.find(g => g.id === id)
@@ -69,7 +31,7 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
     const isCut = espnScore?.isCut || false
     const isWD = espnScore?.isWD || false
     const totalScore = espnScore?.totalScore ?? 0
-    const effectiveScore = mcEffectiveScore(espnScore ? { ...espnScore, isCut, isWD } : null)
+    const effectiveScore = mcEffScore(espnScore ? { ...espnScore, isCut, isWD } : null)
     return {
       id,
       name: golfer.name,
@@ -93,18 +55,6 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
   }))
 
   return { score, players: playersWithEffective }
-}
-
-// Format a golfer's score display — MC/WD/DQ shows status + effective score in parens
-const fmtGolferScore = (isCut, isWD, totalScore, effectiveScore, notStarted, thru) => {
-  if (isCut) return effectiveScore !== undefined && effectiveScore !== totalScore
-    ? `MC (${effectiveScore > 0 ? '+' : ''}${effectiveScore})`
-    : 'MC'
-  if (isWD) return effectiveScore !== undefined && effectiveScore !== totalScore
-    ? `WD (${effectiveScore > 0 ? '+' : ''}${effectiveScore})`
-    : 'WD'
-  if (notStarted) return thru
-  return fmtScore(totalScore)
 }
 
 // Small green jacket icon for past winners
@@ -163,58 +113,9 @@ export default function Leaderboard() {
     return unsub
   }, [user])
 
-  // Build normalized score lookup map from ESPN data
-  const scoreMap = useMemo(() => {
-    const map = {}
-    rawScores.forEach(s => {
-      if (s.normalizedFullName) map[s.normalizedFullName] = s
-      if (s.normalizedLastName) map[s.normalizedLastName] = s
-      // Also index by first+last initial combos for edge cases
-      if (s.fullName) {
-        const parts = normalizeName(s.fullName).split(' ')
-        if (parts.length >= 2) {
-          // "si woo kim" → also index as "sw kim"
-          const initials = parts.slice(0, -1).map(p => p[0]).join('')
-          const lastName = parts[parts.length - 1]
-          map[`${initials} ${lastName}`] = s
-          map[`${initials}${lastName}`] = s
-        }
-      }
-    })
-    return map
-  }, [rawScores])
+  const scoreMap = useMemo(() => buildScoreMap(rawScores), [rawScores])
 
-  // Per-round worst scores — prefer syncMeta (written by Cloud Function),
-  // but fall back to computing live from rawScores for rounds not yet in syncMeta.
-  // rawScores has rd1/rd2/rd3/rd4 per golfer written by the sync.
-  // For active (non-WD, non-cut) players, rd3>0 means they played/are playing R3.
-  const worstRoundScores = useMemo(() => {
-    const fromMeta = {
-      rd1: syncMeta?.worstRd1 ?? null,
-      rd2: syncMeta?.worstRd2 ?? null,
-      rd3: syncMeta?.worstRd3 ?? null,
-      rd4: syncMeta?.worstRd4 ?? null,
-    }
-
-    // Live fallback: find worst rdN among non-cut, non-WD golfers who have a score for that round
-    // A golfer has played rdN if their rdN value is non-zero OR if they have a later round score
-    const active = rawScores.filter(s => !s.isWD && !s.isCut)
-
-    const liveWorst = (rdKey, laterRdKey) => {
-      // Include golfer if they have a non-zero score for this round,
-      // OR if they have any score in a later round (meaning this round is complete at 0/even)
-      const played = active.filter(s =>
-        s[rdKey] !== 0 ||
-        (laterRdKey && s[laterRdKey] !== undefined && s[laterRdKey] !== 0)
-      )
-      if (played.length === 0) return null
-      return Math.max(...played.map(s => s[rdKey]))
-    }
-
-    const rd3 = fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4')
-    const rd4 = fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null)
-    return { rd1: fromMeta.rd1, rd2: fromMeta.rd2, rd3, rd4 }
-  }, [syncMeta, rawScores])
+  const worstRoundScores = useMemo(() => computeWorstRoundScores(syncMeta, rawScores), [syncMeta, rawScores])
 
   const countingCount = settings.countingPlayers || 6
   // Drive prizeCount from the actual number of payout splits configured in admin
@@ -446,8 +347,7 @@ export default function Leaderboard() {
                       ) : (
                         <div className="grid gap-x-2 gap-y-1" style={{gridTemplateColumns: `repeat(${Math.min(counting.length, 6)}, 1fr)`}}>
                           {counting.map((p, i) => {
-                            const notStarted = !p.isCut && !p.isWD && p.thru && p.thru !== '-' && p.thru !== 'F' && !/^\d+$/.test(p.thru)
-                            const display = fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, notStarted, p.thru)
+                            const display = fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, p.thru)
                             const isMC = p.isCut || p.isWD
                             return (
                               <div key={p.id} className={`flex flex-col items-center text-center ${p.penalized ? 'opacity-70' : ''}`}>
@@ -456,7 +356,7 @@ export default function Leaderboard() {
                                 </span>
                                 <span className={`text-xs font-bold leading-none ${
                                   isMC ? 'text-gray-400'
-                                  : notStarted ? 'text-masters-dark/40'
+                                  : isNotStarted(p.thru) ? 'text-masters-dark/40'
                                   : p.totalScore < 0 ? 'text-red-400/80'
                                   : p.totalScore > 0 ? 'text-gray-800'
                                   : 'text-masters-dark/50'

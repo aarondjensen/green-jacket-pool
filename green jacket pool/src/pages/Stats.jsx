@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { db, collection, doc, onSnapshot } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { TrendingUp, Zap, AlertTriangle, Users, Star, Award, BarChart2 } from 'lucide-react'
+import { normalizeName as normGolf, buildScoreMap, findScore as findScoreGolf, computeWorstRoundScores, mcEffectiveScore as mcEffGolf } from '../lib/golfUtils'
 
 const ordinal = (n) => {
   const s = ['th','st','nd','rd'], v = n % 100
@@ -31,16 +32,8 @@ const fmtGolferScoreWithPenalty = (score, effectiveScore) => {
 }
 
 // Pure utility — no hooks, defined at module level
-function norm(n) {
-  return (n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/gi,'').toLowerCase().trim()
-}
 function lookup(name, map) {
-  const n = norm(name)
-  if (map[n]) return map[n]
-  const last = n.split(' ').pop()
-  if (map[last]) return map[last]
-  for (const [k, v] of Object.entries(map)) { if (k.includes(n) || n.includes(k)) return v }
-  return null
+  return findScoreGolf(name, map)
 }
 
 const Avatar = ({ headshot, name, size = 'sm' }) => {
@@ -108,15 +101,7 @@ export default function Stats() {
   const countingCount = settings.countingPlayers || 6
   const totalEntries = entries.length
 
-  // Build score map — plain object, no hooks
-  const scoreMap = useMemo(() => {
-    const m = {}
-    rawScores.forEach(s => {
-      if (s.normalizedFullName) m[s.normalizedFullName] = s
-      if (s.normalizedLastName) m[s.normalizedLastName] = s
-    })
-    return m
-  }, [rawScores])
+  const scoreMap = useMemo(() => buildScoreMap(rawScores), [rawScores])
 
   const allGolfers = useMemo(() => groups.flatMap(g => g.golfers || []), [groups])
 
@@ -128,37 +113,9 @@ export default function Stats() {
     return m
   }, [allGolfers])
 
-  const worstRoundScores = useMemo(() => {
-    const fromMeta = {
-      rd1: syncMeta?.worstRd1 ?? null,
-      rd2: syncMeta?.worstRd2 ?? null,
-      rd3: syncMeta?.worstRd3 ?? null,
-      rd4: syncMeta?.worstRd4 ?? null,
-    }
-    const active = rawScores.filter(s => !s.isWD && !s.isCut)
-    const liveWorst = (rdKey, laterRdKey) => {
-      const played = active.filter(s =>
-        s[rdKey] !== 0 || (laterRdKey && s[laterRdKey] !== undefined && s[laterRdKey] !== 0)
-      )
-      if (played.length === 0) return null
-      return Math.max(...played.map(s => s[rdKey]))
-    }
-    return {
-      rd1: fromMeta.rd1 !== null ? fromMeta.rd1 : liveWorst('rd1', 'rd2'),
-      rd2: fromMeta.rd2 !== null ? fromMeta.rd2 : liveWorst('rd2', 'rd3'),
-      rd3: fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4'),
-      rd4: fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null),
-    }
-  }, [syncMeta, rawScores])
+  const worstRoundScores = useMemo(() => computeWorstRoundScores(syncMeta, rawScores), [syncMeta, rawScores])
 
-  const mcEffectiveScore = useCallback((s) => {
-    if (!s) return 0
-    if (!s.isCut && !s.isWD) return s.totalScore ?? 0
-    let score = s.totalScore ?? 0
-    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) score += (worstRoundScores.rd3 + 1)
-    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) score += (worstRoundScores.rd4 + 1)
-    return score
-  }, [worstRoundScores])
+  const mcEffectiveScore = useCallback((s) => mcEffGolf(s, worstRoundScores), [worstRoundScores])
 
   const pickCounts = useMemo(() => {
     const c = {}

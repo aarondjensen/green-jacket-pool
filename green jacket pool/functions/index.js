@@ -140,17 +140,6 @@ function getMaxLinescore(competitors, roundIndex) {
   return max
 }
 
-// ── Parse ESPN linescore — returns the score for a round, or null if not played ──
-function parseRound(player, roundIndex) {
-  const linescores = player.linescores || []
-  if (linescores.length <= roundIndex) return null
-  const dv = linescores[roundIndex]?.displayValue
-  if (!dv || dv === '-') return null
-  if (dv === 'E') return 0
-  const parsed = parseInt(dv)
-  return isNaN(parsed) ? null : parsed
-}
-
 // ── Get ESPN's actual total score to par ──────────────────────────────────────
 function getEspnTotal(player) {
   // Try statistics array first (most reliable)
@@ -167,6 +156,37 @@ function getEspnTotal(player) {
   const score = player.score?.value
   if (score !== undefined && score !== null) return Number(score)
   return null
+}
+
+// ── Format ISO tee time string to human-readable local time ───────────────────
+function formatTeeTime(isoStr) {
+  try {
+    const d = new Date(isoStr)
+    if (isNaN(d)) return isoStr
+    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/New_York' })
+  } catch { return isoStr }
+}
+
+// ── Canonical thru/tee-time resolver ──────────────────────────────────────────
+// Returns one of: 'CUT', 'F', '<hole number>', '<tee time string>', or '-'
+// This is the single source of truth for how thru is computed from ESPN data.
+// Used by both syncScores (HTTP) and syncScoresScheduled so they stay in sync.
+function getThru(player, isCut) {
+  if (isCut) return 'CUT'
+  const type = player.status?.type?.name || ''
+  const displayValue = player.status?.displayValue || ''
+  const thru = player.status?.thru
+  if (type === 'STATUS_SCHEDULED') {
+    // displayValue is an ISO timestamp e.g. "2026-04-10T13:05:00Z"
+    return displayValue ? formatTeeTime(displayValue) : '-'
+  }
+  if (type === 'STATUS_ACTIVE' || (thru && thru > 0)) return String(thru)
+  if (['STATUS_FINISHED', 'STATUS_PLAY_COMPLETE', 'STATUS_FINAL'].includes(type) || displayValue === 'F') return 'F'
+  // Fallback: displayValue looks like ISO timestamp
+  if ((!thru || thru === 0) && displayValue && /T\d{2}:\d{2}/.test(displayValue)) return formatTeeTime(displayValue)
+  // Fallback: displayValue looks like a time already
+  if ((!thru || thru === 0) && displayValue && /\d:\d{2}/.test(displayValue)) return displayValue
+  return displayValue || '-'
 }
 
 function normalizeName(name) {
@@ -215,7 +235,7 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
       const rd4 = parseLinescoreValue(player, 3, rd4Max)
       const totalScore = rd1 + rd2 + rd3 + rd4
       const position = isCut ? 'CUT' : (player.status?.position?.displayValue || '-')
-      const thru = String(player.status?.thru || (isCut ? 'CUT' : 'F'))
+      const thru = getThru(player, isCut)
       const headshot = player.athlete?.headshot?.href ||
         `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
       const docId = normalizeName(fullName).replace(/\s+/g, '_')
@@ -366,7 +386,7 @@ exports.syncScoresScheduled = functions.pubsub
           totalScore, rd1, rd2, rd3, rd4,
           isCut, isWD, headshot,
           position: isCut ? 'CUT' : (player.status?.position?.displayValue || '-'),
-          thru: String(player.status?.thru || (isCut ? 'CUT' : 'F')),
+          thru: getThru(player, isCut),
           espnId: player.athlete?.id || '',
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }, { merge: true })
