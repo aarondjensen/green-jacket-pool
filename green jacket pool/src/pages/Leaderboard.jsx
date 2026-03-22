@@ -420,11 +420,22 @@ export default function Leaderboard() {
                         className={`p-0.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
                         <Star size={13} className={isFav ? 'fill-masters-green' : ''} />
                       </button>
-                      <div className="flex items-center gap-1 min-w-0 flex-1">
-                        <p className="font-bold text-masters-dark text-sm truncate">{entry.entryName}</p>
-                        {profileMap[entry.userId]?.isPastWinner && (
-                          <span className="flex-shrink-0"><GreenJacket /></span>
-                        )}
+                      <div className="flex flex-col min-w-0 flex-1">
+                        <div className="flex items-center gap-1 min-w-0">
+                          <p className="font-bold text-masters-dark text-sm truncate leading-tight">{entry.entryName}</p>
+                          {profileMap[entry.userId]?.isPastWinner && (
+                            <span className="flex-shrink-0"><GreenJacket /></span>
+                          )}
+                        </div>
+                        {(() => {
+                          const prof = profileMap[entry.userId]
+                          const first = prof?.firstName?.[0]
+                          const last = prof?.lastName
+                          const label = first && last ? `${first}. ${last}` : last || prof?.firstName || null
+                          return label ? (
+                            <p className="text-masters-dark/40 font-medium truncate leading-tight" style={{fontSize:'10px'}}>{label}</p>
+                          ) : null
+                        })()}
                       </div>
                     </div>
 
