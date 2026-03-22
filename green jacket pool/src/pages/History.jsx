@@ -37,7 +37,7 @@ const scoreColor = (s, isPrizeMoney) => {
   if (isPrizeMoney) return 'text-masters-green'
   const n = Number(s)
   if (n < 0) return 'text-red-500'
-  if (n > 0) return 'text-blue-600'
+  if (n > 0) return 'text-gray-800'
   return 'text-gray-500'
 }
 

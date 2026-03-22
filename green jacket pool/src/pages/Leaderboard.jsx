@@ -12,7 +12,7 @@ const fmtScore = (score) => {
 const scoreColor = (score) => {
   const n = Number(score)
   if (isNaN(n) || n === 0) return 'text-gray-700'
-  return n < 0 ? 'text-red-700' : 'text-blue-700'
+  return n < 0 ? 'text-red-700' : 'text-gray-800'
 }
 
 // Normalize name for fuzzy matching — strips accents, punctuation, lowercase
@@ -458,7 +458,7 @@ export default function Leaderboard() {
                                   isMC ? 'text-gray-400'
                                   : notStarted ? 'text-masters-dark/40'
                                   : p.totalScore < 0 ? 'text-red-400/80'
-                                  : p.totalScore > 0 ? 'text-blue-600'
+                                  : p.totalScore > 0 ? 'text-gray-800'
                                   : 'text-masters-dark/50'
                                 }`}>
                                   {display}

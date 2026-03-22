@@ -9,7 +9,7 @@ const ordinal = (n) => {
 }
 
 const fmtScore = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'E'; return n > 0 ? `+${n}` : `${n}` }
-const scoreColor = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-600' : 'text-blue-700' }
+const scoreColor = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-600' : 'text-gray-800' }
 
 // Format golfer score with MC/WD status + effective score in parens
 const fmtGolferScore = (score) => {
@@ -616,7 +616,7 @@ export default function Stats() {
                       <span className={`text-xs font-bold leading-none ${
                         s.isCut || s.isWD ? 'text-gray-400'
                         : s.totalScore < 0 ? 'text-red-400/80'
-                        : s.totalScore > 0 ? 'text-blue-600'
+                        : s.totalScore > 0 ? 'text-gray-800'
                         : 'text-masters-dark/50'
                       }`}>
                         {s.isCut ? `MC (${fmtScore(mcEffectiveScore(s))})` : s.isWD ? `WD (${fmtScore(mcEffectiveScore(s))})` : fmtScore(s.totalScore)}

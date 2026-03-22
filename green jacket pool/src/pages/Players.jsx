@@ -20,7 +20,7 @@ const roundColor = (val, isWorst) => {
   if (isWorst) return 'text-orange-500 font-bold'
   if (val === null || val === undefined) return 'text-gray-300'
   if (val < 0) return 'text-red-500 font-semibold'
-  if (val > 0) return 'text-blue-600 font-semibold'
+  if (val > 0) return 'text-gray-800 font-semibold'
   return 'text-gray-500'
 }
 
@@ -28,7 +28,7 @@ const totalColor = (s) => {
   if (!s || s.isCut || s.isWD) return 'text-gray-400 font-semibold'
   const n = Number(s.totalScore)
   if (n < 0) return 'text-red-500 font-bold'
-  if (n > 0) return 'text-blue-600 font-bold'
+  if (n > 0) return 'text-gray-800 font-bold'
   return 'text-gray-600 font-bold'
 }
 
