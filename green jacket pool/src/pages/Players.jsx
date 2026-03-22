@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from 'react'
-import { db, collection, onSnapshot, doc } from '../lib/firebase'
 import { Search, ChevronDown } from 'lucide-react'
 
 const fmtRound = (val) => {
@@ -67,6 +66,23 @@ function Scorecard({ espnId, eventId }) {
       .catch(() => { setError('Scorecard unavailable'); setLoading(false) })
   }, [espnId, eventId])
 
+  // Default to the in-progress round (partial holes) or the most recent completed round
+  const defaultRound = useMemo(() => {
+    if (!data?.rounds?.length) return null
+    const rounds = data.rounds
+    // In-progress = has holes but fewer than 18
+    const inProgress = rounds.find(r => r.holes.length > 0 && r.holes.length < 18)
+    if (inProgress) return inProgress.number
+    // Otherwise most recent completed (highest round number with 18 holes)
+    const completed = rounds.filter(r => r.holes.length === 18)
+    return completed.length ? completed[completed.length - 1].number : rounds[0].number
+  }, [data])
+
+  const [selectedRound, setSelectedRound] = useState(null)
+  useEffect(() => {
+    if (defaultRound !== null) setSelectedRound(defaultRound)
+  }, [defaultRound])
+
   if (loading) return (
     <div className="flex items-center justify-center py-6">
       <div className="w-5 h-5 border-2 border-masters-green border-t-transparent rounded-full animate-spin" />
@@ -77,68 +93,74 @@ function Scorecard({ espnId, eventId }) {
   const rounds = data?.rounds || []
   if (!rounds.length) return <p className="text-center text-gray-400 text-xs py-4">No scorecard available</p>
 
+  const round = rounds.find(r => r.number === selectedRound) || rounds[rounds.length - 1]
+  const front = round.holes.slice(0, 9)
+  const back = round.holes.slice(9, 18)
+  const toParStr = round.displayValue || '—'
+  const toPar = parseInt(round.displayValue)
+  const toParColor = toPar < 0 ? 'text-red-500' : toPar > 0 ? 'text-gray-800' : 'text-gray-500'
+
+  const renderHalf = (holes, label) => (
+    <div className="overflow-x-auto">
+      <table className="w-full text-center border-collapse text-xs">
+        <thead>
+          <tr className="bg-gray-50">
+            <td className="text-left text-gray-400 font-semibold px-2 py-1.5 w-10 uppercase text-xs">Hole</td>
+            {holes.map(h => <td key={h.number} className="text-gray-400 font-semibold py-1.5 w-8">{h.number}</td>)}
+            <td className="text-gray-500 font-bold py-1.5 px-2">{label}</td>
+          </tr>
+          <tr className="bg-gray-50/50">
+            <td className="text-left text-gray-300 px-2 py-1">Par</td>
+            {holes.map(h => <td key={h.number} className="text-gray-300 py-1">{h.par}</td>)}
+            <td className="text-gray-400 font-semibold py-1 px-2">{holes.reduce((s, h) => s + h.par, 0)}</td>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td className="text-left text-gray-500 px-2 py-2 font-medium">Score</td>
+            {holes.map(h => {
+              const st = scoreTypeStyle(h.scoreType)
+              return (
+                <td key={h.number} className="py-2">
+                  <div className={`w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto ${st.bg} ${st.text} ${st.shape}`}>
+                    {h.score}
+                  </div>
+                </td>
+              )
+            })}
+            <td className="py-2 px-2 font-bold text-gray-700">{holes.reduce((s, h) => s + h.score, 0)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  )
+
   return (
-    <div className="border-t border-gray-100">
-      {rounds.map((round) => {
-        const front = round.holes.slice(0, 9)
-        const back = round.holes.slice(9, 18)
-        const toParStr = round.displayValue || '—'
-        const toPar = parseInt(round.displayValue)
-        const toParColor = toPar < 0 ? 'text-red-500' : toPar > 0 ? 'text-gray-800' : 'text-gray-500'
-
-        const renderHalf = (holes, label) => (
-          <div className="overflow-x-auto">
-            <table className="w-full text-center border-collapse text-xs">
-              <thead>
-                <tr className="bg-gray-50">
-                  <td className="text-left text-gray-400 font-semibold px-2 py-1.5 w-10 uppercase text-xs">Hole</td>
-                  {holes.map(h => <td key={h.number} className="text-gray-400 font-semibold py-1.5 w-8">{h.number}</td>)}
-                  <td className="text-gray-500 font-bold py-1.5 px-2">{label}</td>
-                </tr>
-                <tr className="bg-gray-50/50">
-                  <td className="text-left text-gray-300 px-2 py-1">Par</td>
-                  {holes.map(h => <td key={h.number} className="text-gray-300 py-1">{h.par}</td>)}
-                  <td className="text-gray-400 font-semibold py-1 px-2">
-                    {holes.reduce((s, h) => s + h.par, 0)}
-                  </td>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="text-left text-gray-500 px-2 py-2 font-medium">Score</td>
-                  {holes.map(h => {
-                    const st = scoreTypeStyle(h.scoreType)
-                    return (
-                      <td key={h.number} className="py-2">
-                        <div className={`w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto ${st.bg} ${st.text} ${st.shape}`}>
-                          {h.score}
-                        </div>
-                      </td>
-                    )
-                  })}
-                  <td className="py-2 px-2 font-bold text-gray-700">
-                    {holes.reduce((s, h) => s + h.score, 0)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        )
-
-        return (
-          <div key={round.number} className="border-b border-gray-100 last:border-0 bg-gray-50/30">
-            <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-gray-100">
-              <span className="text-xs font-bold text-masters-dark/60 uppercase tracking-wider">Round {round.number}</span>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-gray-400">{round.totalStrokes} strokes</span>
-                <span className={`text-sm font-bold ${toParColor}`}>{toParStr}</span>
-              </div>
-            </div>
-            {renderHalf(front, 'OUT')}
-            {back.length > 0 && renderHalf(back, 'IN')}
-          </div>
-        )
-      })}
+    <div className="border-t border-gray-100 bg-gray-50/30">
+      {/* Round selector header */}
+      <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-gray-100">
+        <div className="flex items-center gap-1">
+          {rounds.map(r => (
+            <button
+              key={r.number}
+              onClick={() => setSelectedRound(r.number)}
+              className={`text-xs font-semibold px-2.5 py-1 rounded-full transition-colors ${
+                r.number === round.number
+                  ? 'bg-masters-green text-white'
+                  : 'text-gray-400 hover:text-gray-600'
+              }`}
+            >
+              R{r.number}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-gray-400">{round.totalStrokes} strokes</span>
+          <span className={`text-sm font-bold ${toParColor}`}>{toParStr}</span>
+        </div>
+      </div>
+      {renderHalf(front, 'OUT')}
+      {back.length > 0 && renderHalf(back, 'IN')}
     </div>
   )
 }
