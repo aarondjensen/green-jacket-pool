@@ -56,7 +56,7 @@ export default function Players() {
   }, [])
 
   const worstScores = useMemo(() => {
-    const active = rawScores.filter(s => !s.isWD && !s.isCut)
+    const active = enriched.filter(s => !s.isWD && !s.isCut)
     const liveWorst = (rdKey, laterKey) => {
       const played = active.filter(s =>
         s[rdKey] !== 0 || (laterKey && s[laterKey] !== undefined && s[laterKey] !== 0)
@@ -72,7 +72,7 @@ export default function Players() {
   }, [syncMeta, rawScores])
 
   const sorted = useMemo(() => {
-    let players = [...rawScores]
+    let players = [...enriched]
     if (filter === 'active') players = players.filter(s => !s.isCut && !s.isWD)
     if (filter === 'cut') players = players.filter(s => s.isCut || s.isWD)
     if (search.trim()) {
@@ -90,8 +90,25 @@ export default function Players() {
 
   const activeCount = rawScores.filter(s => !s.isCut && !s.isWD).length
   const cutCount = rawScores.filter(s => s.isCut || s.isWD).length
-  const hasRd3 = rawScores.some(s => s.rd3 !== 0 || s.rd4 !== 0)
-  const hasRd4 = rawScores.some(s => s.rd4 !== 0)
+  // Infer missing round scores from totalScore where linescores are 0 but total doesn't match
+  const enriched = useMemo(() => rawScores.map(s => {
+    if (s.isCut || s.isWD) return s
+    const sum = (s.rd1||0) + (s.rd2||0) + (s.rd3||0) + (s.rd4||0)
+    if (sum !== (s.totalScore||0)) {
+      // Figure out which round is missing
+      if (s.rd3 === 0 && s.rd4 === 0) {
+        const inferred = (s.totalScore||0) - (s.rd1||0) - (s.rd2||0)
+        if (inferred !== 0) return { ...s, rd3: inferred }
+      } else if (s.rd4 === 0) {
+        const inferred = (s.totalScore||0) - (s.rd1||0) - (s.rd2||0) - (s.rd3||0)
+        if (inferred !== 0) return { ...s, rd4: inferred }
+      }
+    }
+    return s
+  }), [rawScores])
+
+  const hasRd3 = enriched.some(s => s.rd3 !== 0 || s.rd4 !== 0)
+  const hasRd4 = enriched.some(s => s.rd4 !== 0)
 
   const cols = `2rem 1fr 2.2rem 2.2rem${hasRd3 ? ' 2.2rem' : ''}${hasRd4 ? ' 2.2rem' : ''} 2.8rem`
 
@@ -156,7 +173,6 @@ export default function Players() {
             const showCutLine = isMC && !prevIsMC
             const isWorstR3 = hasRd3 && worstScores.rd3 !== null && s.rd3 === worstScores.rd3 && !isMC
             const isWorstR4 = hasRd4 && worstScores.rd4 !== null && s.rd4 === worstScores.rd4 && !isMC
-            const rd3val = s.rd3 !== 0 ? s.rd3 : (s.rd4 !== 0 ? 0 : null)
 
             return (
               <div key={s.id}>
@@ -178,17 +194,21 @@ export default function Players() {
                   <span className={`text-xs text-center ${roundColor(s.rd1, false)}`}>{fmtRound(s.rd1)}</span>
                   <span className={`text-xs text-center ${roundColor(s.rd2, false)}`}>{fmtRound(s.rd2)}</span>
                   {hasRd3 && (
-                    <span className={`text-xs text-center ${isWorstR3 ? '' : roundColor(rd3val, false)}`}>
+                    <span className={`text-xs text-center ${isWorstR3 ? '' : roundColor(s.rd3 !== 0 ? s.rd3 : (hasRd3 && !isMC ? 0 : null), false)}`}>
                       {isWorstR3
                         ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd3)}</span>
-                        : rd3val !== null ? fmtRound(rd3val) : '—'}
+                        : (!isMC || s.rd3 !== 0)
+                          ? fmtRound(s.rd3)
+                          : '—'}
                     </span>
                   )}
                   {hasRd4 && (
-                    <span className={`text-xs text-center ${isWorstR4 ? '' : roundColor(s.rd4 !== 0 ? s.rd4 : null, false)}`}>
+                    <span className={`text-xs text-center ${isWorstR4 ? '' : roundColor(s.rd4 !== 0 ? s.rd4 : (hasRd4 && !isMC ? 0 : null), false)}`}>
                       {isWorstR4
                         ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd4)}</span>
-                        : s.rd4 !== 0 ? fmtRound(s.rd4) : '—'}
+                        : (!isMC || s.rd4 !== 0)
+                          ? fmtRound(s.rd4)
+                          : '—'}
                     </span>
                   )}
                   <span className={`text-sm text-right ${totalColor(s)}`}>
