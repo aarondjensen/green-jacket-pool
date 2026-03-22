@@ -594,6 +594,20 @@ export default function MyTeams() {
                 <div className="grid grid-cols-4 gap-1 mb-2">
                   {golferDetails.map((g, i) => {
                     const notStarted = !g.isCut && !g.isWD && g.thru && g.thru !== '-' && g.thru !== 'F' && !/^\d+$/.test(g.thru)
+                    const scoreStr = g.isCut
+                      ? `MC`
+                      : g.isWD
+                      ? `WD`
+                      : notStarted ? 'E' : scoreDisplay(g.score)
+                    const scoreVal = g.isCut || g.isWD ? g.effectiveScore : g.score
+                    const scoreClass = g.isCut || g.isWD
+                      ? 'text-gray-400'
+                      : scoreVal > 0
+                      ? 'text-gray-800'
+                      : scoreColor(scoreVal)
+                    const thruStr = g.isCut || g.isWD
+                      ? (g.effectiveScore > 0 ? `+${g.effectiveScore}` : `${g.effectiveScore}`)
+                      : g.thru === 'F' ? 'F' : /^\d+$/.test(g.thru) ? `T${g.thru}` : g.thru || ''
                     return (
                     <div key={g.id} className={`flex flex-col items-center gap-0.5 ${i >= countingCount ? 'opacity-35' : ''}`}>
                       {g.headshot
@@ -605,19 +619,9 @@ export default function MyTeams() {
                             {g.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
                           </div>
                       }
-                      <span className="flex items-center justify-center gap-0.5 w-full leading-none">
-                        <span className="text-xs text-gray-700 font-semibold truncate">{g.name.split(' ').pop()}</span>
-                        <span className={`text-xs font-bold flex-shrink-0 ${g.isCut || g.isWD ? 'text-gray-400' : scoreColor(g.score)}`}>
-                          {g.isCut
-                            ? `MC (${g.effectiveScore > 0 ? '+' : ''}${g.effectiveScore})`
-                            : g.isWD
-                            ? `WD (${g.effectiveScore > 0 ? '+' : ''}${g.effectiveScore})`
-                            : notStarted ? 'E' : scoreDisplay(g.score)}
-                        </span>
-                      </span>
-                      <span className="text-xs text-gray-400 leading-none">
-                        {g.isCut || g.isWD ? '' : g.thru === 'F' ? 'F' : /^\d+$/.test(g.thru) ? `T${g.thru}` : g.thru || ''}
-                      </span>
+                      <span className="text-xs text-gray-700 font-semibold truncate w-full text-center leading-tight">{g.name.split(' ').pop()}</span>
+                      <span className={`text-xs font-bold leading-none ${scoreClass}`}>{scoreStr}</span>
+                      <span className="text-xs text-gray-400 leading-none">{thruStr}</span>
                     </div>
                     )
                   })}
