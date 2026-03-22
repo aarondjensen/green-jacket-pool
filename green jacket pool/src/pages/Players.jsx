@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { db, collection, onSnapshot, doc } from '../lib/firebase'
+import { useAuth } from '../context/AuthContext'
 import { Search, ChevronDown } from 'lucide-react'
 
 const fmtRound = (val) => {
@@ -202,8 +203,10 @@ function Scorecard({ espnId, eventId }) {
 }
 
 export default function Players() {
+  const { user } = useAuth()
   const [rawScores, setRawScores] = useState([])
   const [syncMeta, setSyncMeta] = useState(null)
+  const [entries, setEntries] = useState([])
   const [search, setSearch] = useState('')
   const [showSearch, setShowSearch] = useState(false)
   const [filter, setFilter] = useState('all')
@@ -220,7 +223,10 @@ export default function Players() {
     const u3 = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
       if (snap.exists() && snap.data().espnEventId) setEventId(snap.data().espnEventId)
     })
-    return () => { u1(); u2(); u3() }
+    const u4 = onSnapshot(collection(db, 'entries'), snap => {
+      setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() })))
+    })
+    return () => { u1(); u2(); u3(); u4() }
   }, [])
 
   const enriched = useMemo(() => rawScores.map(s => {
@@ -237,6 +243,25 @@ export default function Players() {
     }
     return s
   }), [rawScores])
+
+  // Build set of ESPN IDs belonging to the current user's team picks
+  const myTeamScoreIds = useMemo(() => {
+    if (!user) return new Set()
+    const myEntries = entries.filter(e => e.userId === user.uid)
+    const espnIds = new Set()
+    myEntries.forEach(e => {
+      (e.golferIds || []).forEach(gid => {
+        // golferIds format: "groupId_espnId" — grab the espnId suffix
+        const parts = gid.split('_')
+        if (parts.length >= 2) espnIds.add(parts[parts.length - 1])
+      })
+    })
+    const matched = new Set()
+    rawScores.forEach(s => {
+      if (s.espnId && espnIds.has(String(s.espnId))) matched.add(s.id)
+    })
+    return matched
+  }, [user, entries, rawScores])
 
   const hasRd3 = enriched.some(s => s.rd3 !== 0 || s.rd4 !== 0)
   const hasRd4 = enriched.some(s => s.rd4 !== 0)
@@ -267,6 +292,7 @@ export default function Players() {
     let players = [...enriched]
     if (filter === 'active') players = players.filter(s => !s.isCut && !s.isWD)
     if (filter === 'cut') players = players.filter(s => s.isCut || s.isWD)
+    if (filter === 'myteam') players = players.filter(s => myTeamScoreIds.has(s.id))
     if (search.trim()) {
       const q = search.toLowerCase()
       players = players.filter(s => s.fullName?.toLowerCase().includes(q))
@@ -282,6 +308,7 @@ export default function Players() {
 
   const activeCount = rawScores.filter(s => !s.isCut && !s.isWD).length
   const cutCount = rawScores.filter(s => s.isCut || s.isWD).length
+  const myTeamCount = myTeamScoreIds.size
   const cols = `2rem 1fr 2.2rem 2.2rem${hasRd3 ? ' 2.2rem' : ''}${hasRd4 ? ' 2.2rem' : ''} 2.8rem 1.2rem`
 
   return (
