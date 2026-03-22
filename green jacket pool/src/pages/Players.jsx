@@ -1,8 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { db, collection, onSnapshot, doc } from '../lib/firebase'
-import { useAuth } from '../context/AuthContext'
 import { Search, ChevronDown } from 'lucide-react'
-import { fmtRoundCell } from '../lib/golfUtils'
 
 const fmtRound = (val) => {
   if (val === null || val === undefined) return '—'
@@ -40,6 +38,7 @@ const lastName = (full) => {
   return parts.length > 1 ? parts.slice(1).join(' ') : full
 }
 
+
 const SCORECARD_URL = 'https://us-central1-green-jacket-pool.cloudfunctions.net/getScorecard'
 
 // Map ESPN scoreType to display style
@@ -72,8 +71,10 @@ function Scorecard({ espnId, eventId }) {
   const defaultRound = useMemo(() => {
     if (!data?.rounds?.length) return null
     const rounds = data.rounds
+    // In-progress = has holes but fewer than 18
     const inProgress = rounds.find(r => r.holes.length > 0 && r.holes.length < 18)
     if (inProgress) return inProgress.number
+    // Otherwise most recent completed (highest round number with 18 holes)
     const completed = rounds.filter(r => r.holes.length === 18)
     return completed.length ? completed[completed.length - 1].number : rounds[0].number
   }, [data])
@@ -107,6 +108,7 @@ function Scorecard({ espnId, eventId }) {
   const padHalf = (allHoles, startHole) =>
     Array.from({ length: 9 }, (_, i) => {
       const holeNum = startHole + i
+      // Match by explicit hole number first, then fall back to positional index
       const played = allHoles.find(h => h.number === holeNum)
         || (startHole === 1 ? allHoles[i] : allHoles[9 + i])
       if (played && played.score != null) return { ...played, number: holeNum }
@@ -121,12 +123,12 @@ function Scorecard({ espnId, eventId }) {
     const subtotal = playedScores.reduce((s, h) => s + h.score, 0)
     const parTotal = holes.reduce((s, h) => s + h.par, 0)
     return (
-      <div className="overflow-x-auto px-3 py-1">
-        <table className="text-center border-collapse text-xs" style={{tableLayout: 'fixed', width: 'max-content', minWidth: '100%', maxWidth: '460px'}}>
+      <div className="overflow-x-auto px-2 py-1" style={{WebkitOverflowScrolling:'touch'}}>
+        <table className="text-center border-collapse text-xs w-full" style={{tableLayout: 'fixed', minWidth: '320px', maxWidth: '100%'}}>
           <colgroup>
-            <col style={{width: '3rem'}} />
-            {holes.map(h => <col key={h.number} style={{width: '2rem'}} />)}
-            <col style={{width: '2.5rem'}} />
+            <col style={{width: '2.8rem'}} />
+            {holes.map(h => <col key={h.number} style={{width: '1.7rem'}} />)}
+            <col style={{width: '2.2rem'}} />
           </colgroup>
           <thead>
             <tr className="bg-gray-50">
@@ -145,6 +147,7 @@ function Scorecard({ espnId, eventId }) {
               <td className="text-left text-gray-500 px-2 py-2 font-medium">Score</td>
               {holes.map(h => {
                 if (h.score === null) {
+                  // Unplayed hole — show a neutral dash
                   return (
                     <td key={h.number} className="py-2">
                       <div className="w-6 h-6 flex items-center justify-center text-xs text-gray-200 font-bold mx-auto">—</div>
@@ -170,7 +173,7 @@ function Scorecard({ espnId, eventId }) {
 
   return (
     <div className="border-t border-gray-100 bg-gray-50/30">
-      {/* Round selector header — removed stroke counter per design request */}
+      {/* Round selector header */}
       <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-gray-100">
         <div className="flex items-center gap-1">
           {rounds.map(r => (
@@ -187,7 +190,10 @@ function Scorecard({ espnId, eventId }) {
             </button>
           ))}
         </div>
-        <span className={`text-sm font-bold ${toParColor}`}>{toParStr}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-gray-400">{round.totalStrokes} strokes</span>
+          <span className={`text-sm font-bold ${toParColor}`}>{toParStr}</span>
+        </div>
       </div>
       {renderHalf(front, 'OUT')}
       {renderHalf(back, 'IN')}
@@ -196,10 +202,8 @@ function Scorecard({ espnId, eventId }) {
 }
 
 export default function Players() {
-  const { user } = useAuth()
   const [rawScores, setRawScores] = useState([])
   const [syncMeta, setSyncMeta] = useState(null)
-  const [entries, setEntries] = useState([])
   const [search, setSearch] = useState('')
   const [showSearch, setShowSearch] = useState(false)
   const [filter, setFilter] = useState('all')
@@ -216,38 +220,8 @@ export default function Players() {
     const u3 = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
       if (snap.exists() && snap.data().espnEventId) setEventId(snap.data().espnEventId)
     })
-    const u4 = onSnapshot(collection(db, 'entries'), snap => {
-      setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() })))
-    })
-    return () => { u1(); u2(); u3(); u4() }
+    return () => { u1(); u2(); u3() }
   }, [])
-
-  // Build set of golfer ESPN IDs that appear in the current user's entries
-  const myGolferEspnIds = useMemo(() => {
-    if (!user) return new Set()
-    const myEntries = entries.filter(e => e.userId === user.uid)
-    // golferIds are group-scoped IDs like "g1234_espnId" — extract the espnId suffix
-    const ids = new Set()
-    myEntries.forEach(e => {
-      (e.golferIds || []).forEach(gid => {
-        // Format: groupId_espnId — grab everything after the last underscore
-        const parts = gid.split('_')
-        if (parts.length >= 2) ids.add(parts[parts.length - 1])
-      })
-    })
-    return ids
-  }, [user, entries])
-
-  // Also match by normalizedFullName / fullName as fallback
-  // We match golferScores records to user's team by espnId
-  const myTeamScoreIds = useMemo(() => {
-    if (!myGolferEspnIds.size) return new Set()
-    const matched = new Set()
-    rawScores.forEach(s => {
-      if (s.espnId && myGolferEspnIds.has(String(s.espnId))) matched.add(s.id)
-    })
-    return matched
-  }, [rawScores, myGolferEspnIds])
 
   const enriched = useMemo(() => rawScores.map(s => {
     if (s.isCut || s.isWD) return s
@@ -266,16 +240,6 @@ export default function Players() {
 
   const hasRd3 = enriched.some(s => s.rd3 !== 0 || s.rd4 !== 0)
   const hasRd4 = enriched.some(s => s.rd4 !== 0)
-
-  // Determine the "active" round for column header highlighting
-  // Active = the highest round number that has any scores
-  const activeRound = useMemo(() => {
-    if (hasRd4) return 4
-    if (hasRd3) return 3
-    if (enriched.some(s => s.rd2 !== 0)) return 2
-    if (enriched.some(s => s.rd1 !== 0)) return 1
-    return null
-  }, [enriched, hasRd3, hasRd4])
 
   const worstScores = useMemo(() => {
     const fromMeta = {
@@ -303,7 +267,6 @@ export default function Players() {
     let players = [...enriched]
     if (filter === 'active') players = players.filter(s => !s.isCut && !s.isWD)
     if (filter === 'cut') players = players.filter(s => s.isCut || s.isWD)
-    if (filter === 'myteam') players = players.filter(s => myTeamScoreIds.has(s.id))
     if (search.trim()) {
       const q = search.toLowerCase()
       players = players.filter(s => s.fullName?.toLowerCase().includes(q))
@@ -315,18 +278,10 @@ export default function Players() {
       if (!aCut && bCut) return -1
       return (a.totalScore ?? 0) - (b.totalScore ?? 0)
     })
-  }, [enriched, search, filter, myTeamScoreIds])
+  }, [enriched, search, filter])
 
   const activeCount = rawScores.filter(s => !s.isCut && !s.isWD).length
   const cutCount = rawScores.filter(s => s.isCut || s.isWD).length
-  const myTeamCount = myTeamScoreIds.size
-
-  // Column header color — gray by default, masters-green for the active round
-  const rdHeaderClass = (rdNum) =>
-    rdNum === activeRound
-      ? 'text-masters-green font-bold'
-      : 'text-gray-400 font-bold'
-
   const cols = `2rem 1fr 2.2rem 2.2rem${hasRd3 ? ' 2.2rem' : ''}${hasRd4 ? ' 2.2rem' : ''} 2.8rem 1.2rem`
 
   return (
@@ -355,8 +310,7 @@ export default function Players() {
         {[
           { key: 'all',    label: `All (${rawScores.length})` },
           { key: 'active', label: `Active (${activeCount})` },
-          { key: 'cut',    label: `Cut (${cutCount})` },
-          ...(user && myTeamCount > 0 ? [{ key: 'myteam', label: `My Team (${myTeamCount})` }] : []),
+          ...(user && myTeamCount > 0 ? [{ key: 'myteam', label: `My Players (${myTeamCount})` }] : []),
         ].map(({ key, label }) => (
           <button key={key} onClick={() => setFilter(key)}
             className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors ${
@@ -371,18 +325,18 @@ export default function Players() {
 
       <div className="bg-white rounded-2xl border border-masters-light overflow-hidden shadow-sm">
         {/* Column headers */}
-        <div className="grid border-b border-gray-200 px-3 py-2 bg-gray-50" style={{gridTemplateColumns: cols}}>
+        <div className="grid border-b border-gray-100 px-3 py-2 bg-gray-50/80" style={{gridTemplateColumns: cols}}>
           <span />
           <span className="text-xs font-bold text-gray-400">PLAYER</span>
-          <span className={`text-xs text-center ${rdHeaderClass(1)}`}>R1</span>
-          <span className={`text-xs text-center ${rdHeaderClass(2)}`}>R2</span>
-          {hasRd3 && <span className={`text-xs text-center ${rdHeaderClass(3)}`}>R3</span>}
-          {hasRd4 && <span className={`text-xs text-center ${rdHeaderClass(4)}`}>R4</span>}
+          <span className="text-xs font-bold text-gray-400 text-center">R1</span>
+          <span className="text-xs font-bold text-gray-400 text-center">R2</span>
+          {hasRd3 && <span className={`text-xs font-bold text-center ${worstScores.rd3 !== null ? 'text-orange-400' : 'text-gray-400'}`}>R3</span>}
+          {hasRd4 && <span className={`text-xs font-bold text-center ${worstScores.rd4 !== null ? 'text-orange-400' : 'text-gray-400'}`}>R4</span>}
           <span className="text-xs font-bold text-gray-400 text-right">TOT</span>
           <span />
         </div>
 
-        <div className="divide-y divide-gray-100">
+        <div className="divide-y divide-gray-50">
           {sorted.length === 0 ? (
             <p className="text-center text-gray-400 py-10 text-sm">No players yet</p>
           ) : sorted.map((s, i) => {
@@ -392,7 +346,6 @@ export default function Players() {
             const isWorstR3 = hasRd3 && worstScores.rd3 !== null && s.rd3 === worstScores.rd3 && !isMC
             const isWorstR4 = hasRd4 && worstScores.rd4 !== null && s.rd4 === worstScores.rd4 && !isMC
             const isExpanded = expandedId === s.id
-            const isOnMyTeam = myTeamScoreIds.has(s.id)
 
             return (
               <div key={s.id}>
@@ -405,13 +358,7 @@ export default function Players() {
                 )}
                 <button
                   onClick={() => setExpandedId(isExpanded ? null : s.id)}
-                  className={`w-full grid items-center px-3 py-2.5 transition-colors text-left border-l-2 ${
-                    isExpanded
-                      ? 'bg-masters-green/5 border-masters-green'
-                      : isOnMyTeam
-                        ? 'border-masters-gold/60 hover:bg-gray-50'
-                        : 'border-transparent hover:bg-gray-50'
-                  } ${isMC ? 'opacity-50' : ''}`}
+                  className={`w-full grid items-center px-3 py-2 transition-colors text-left ${isExpanded ? 'bg-masters-green/5' : 'hover:bg-gray-50/50'} ${isMC ? 'opacity-50' : ''}`}
                   style={{gridTemplateColumns: cols}}>
                   <div className="flex-shrink-0">
                     {s.headshot
@@ -425,14 +372,14 @@ export default function Players() {
                     <span className={`text-xs text-center ${isWorstR3 ? '' : roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false)}`}>
                       {isWorstR3
                         ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd3)}</span>
-                        : fmtRoundCell(s.rd3, activeRound === 3, s.thru, isMC)}
+                        : (!isMC ? fmtRound(s.rd3) : (s.rd3 !== 0 ? fmtRound(s.rd3) : '—'))}
                     </span>
                   )}
                   {hasRd4 && (
                     <span className={`text-xs text-center ${isWorstR4 ? '' : roundColor(s.rd4 !== 0 ? s.rd4 : null, false)}`}>
                       {isWorstR4
                         ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd4)}</span>
-                        : fmtRoundCell(s.rd4, activeRound === 4, s.thru, isMC)}
+                        : s.rd4 !== 0 ? fmtRound(s.rd4) : '—'}
                     </span>
                   )}
                   <span className={`text-sm text-right ${totalColor(s)}`}>

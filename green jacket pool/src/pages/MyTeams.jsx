@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
-import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, scoreDisplay, scoreColor } from '../lib/firebase'
+import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, scoreDisplay, scoreColor as scoreColorBase } from '../lib/firebase'
+// Override: over-par scores should be gray/black, not blue
+const scoreColor = (score) => { const n = Number(score); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-500' : 'text-gray-800' }
 import { useAuth } from '../context/AuthContext'
 import { Plus, Edit3, Save, Trash2, Lock, X, Check, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
-import { normalizeName as normName, buildScoreMap, findScore as findScoreUtil, computeWorstRoundScores, mcEffectiveScore as mcEffScore, fmtThru, isNotStarted } from '../lib/golfUtils'
 
+// Module-level — safe from TDZ issues
+const myteamsNorm = (n) => (n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/gi,'').toLowerCase().trim()
 
 // Initials avatar for golfers without headshots
 const InitialsAvatar = ({ name }) => {
@@ -344,9 +347,37 @@ export default function MyTeams() {
   // Build a flat golfer map from groups for display
   const allGolfers = groups.flatMap(g => g.golfers || [])
 
-  const worstRoundScores = useMemo(() => computeWorstRoundScores(syncMeta, Object.values(golferScores)), [syncMeta, golferScores])
+  const worstRoundScores = useMemo(() => {
+    const fromMeta = {
+      rd1: syncMeta?.worstRd1 ?? null,
+      rd2: syncMeta?.worstRd2 ?? null,
+      rd3: syncMeta?.worstRd3 ?? null,
+      rd4: syncMeta?.worstRd4 ?? null,
+    }
+    const active = Object.values(golferScores).filter(s => !s.isWD && !s.isCut)
+    const liveWorst = (rdKey, laterRdKey) => {
+      const played = active.filter(s =>
+        s[rdKey] !== 0 || (laterRdKey && s[laterRdKey] !== undefined && s[laterRdKey] !== 0)
+      )
+      if (played.length === 0) return null
+      return Math.max(...played.map(s => s[rdKey]))
+    }
+    return {
+      rd1: fromMeta.rd1 !== null ? fromMeta.rd1 : liveWorst('rd1', 'rd2'),
+      rd2: fromMeta.rd2 !== null ? fromMeta.rd2 : liveWorst('rd2', 'rd3'),
+      rd3: fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4'),
+      rd4: fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null),
+    }
+  }, [syncMeta, golferScores])
 
-  const mcEffectiveScore = useCallback((s) => mcEffScore(s, worstRoundScores), [worstRoundScores])
+  const mcEffectiveScore = useCallback((s) => {
+    if (!s) return 0
+    if (!s.isCut && !s.isWD) return s.totalScore ?? 0
+    let score = s.totalScore ?? 0
+    if (worstRoundScores.rd3 !== null) score += worstRoundScores.rd3 + 1
+    if (worstRoundScores.rd4 !== null) score += worstRoundScores.rd4 + 1
+    return score
+  }, [worstRoundScores])
 
   const ordinal = (n) => {
     const s = ['th','st','nd','rd']
@@ -354,9 +385,27 @@ export default function MyTeams() {
     return n + (s[(v-20)%10] || s[v] || s[0])
   }
 
-  const scoreByName = useMemo(() => buildScoreMap(Object.values(golferScores)), [golferScores])
+  const scoreByName = useMemo(() => {
+    const m = {}
+    Object.values(golferScores).forEach(s => {
+      if (s.normalizedFullName) m[s.normalizedFullName] = s
+      if (s.normalizedLastName) m[s.normalizedLastName] = s
+    })
+    return m
+  }, [golferScores])
 
-  const findGolferScore = (name) => findScoreUtil(name, scoreByName)
+  // Plain function — no useMemo, no closure issues
+  const findGolferScore = (name) => {
+    const n = myteamsNorm(name)
+    if (scoreByName[n]) return scoreByName[n]
+    const last = n.split(' ').pop()
+    if (scoreByName[last]) return scoreByName[last]
+    for (const [key, val] of Object.entries(scoreByName)) {
+      if (key.includes(n) || n.includes(key)) return val
+      if (key.includes(last) && last.length > 3) return val
+    }
+    return null
+  }
 
   // Compute rank for a given entry across all entries
   const getEntryRank = (entryId) => {
@@ -364,7 +413,16 @@ export default function MyTeams() {
     if (!entryId || !allEntries.length || !groups.length) return null
     const sm = scoreByName
 
-    const findScore = (name) => findScoreUtil(name, sm)
+    const findScore = (name) => {
+      const n = myteamsNorm(name)
+      if (sm[n]) return sm[n]
+      const last = n.split(' ').pop()
+      if (sm[last]) return sm[last]
+      for (const [key, val] of Object.entries(sm)) {
+        if (key.includes(n) || n.includes(key)) return val
+      }
+      return null
+    }
 
     const computeScore = (golferIds) => {
       const allG = groups.flatMap(g => g.golfers || [])
@@ -550,7 +608,7 @@ export default function MyTeams() {
                       : scoreColor(scoreVal)
                     const thruStr = g.isCut || g.isWD
                       ? (g.effectiveScore > 0 ? `+${g.effectiveScore}` : `${g.effectiveScore}`)
-                      : fmtThru(g.thru, false, false)
+                      : g.thru === 'F' ? 'F' : /^\d+$/.test(g.thru) && g.thru !== '0' ? `T${g.thru}` : ''
                     return (
                     <div key={g.id} className={`flex flex-col items-center gap-0.5 ${i >= countingCount ? 'opacity-35' : ''}`}>
                       {g.headshot
