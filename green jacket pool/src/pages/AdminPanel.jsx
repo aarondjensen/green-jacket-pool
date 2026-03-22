@@ -685,23 +685,17 @@ function ScoresTab() {
 
         // Sum linescores
         const linescores = player.linescores || []
-        const parseRound = (linescore) => {
-          if (!linescore) return 0
-          const dv = linescore.displayValue
-          if (!dv || dv === '-') return 0
-          if (dv === 'E') return 0
-          const n = parseInt(dv)
+        const parseScore = (val) => {
+          if (!val || val === '-') return 0
+          if (val === 'E') return 0
+          const n = parseInt(val)
           return isNaN(n) ? 0 : n
         }
-        const rd1 = parseRound(linescores[0])
-        const rd2 = parseRound(linescores[1])
-        const rd3 = parseRound(linescores[2])
-        const rd4 = parseRound(linescores[3])
-        // Use ESPN's authoritative score-to-par — don't trust the linescore sum
-        const espnTotalStat = (player.statistics || []).find(s => s.name === 'scoreToPar' || s.abbreviation === 'TOT')
-        const espnTotalDv = espnTotalStat?.displayValue
-        const espnTotal = espnTotalDv === 'E' ? 0 : (espnTotalDv ? parseInt(espnTotalDv) : NaN)
-        const totalScore = !isNaN(espnTotal) ? espnTotal : (rd1 + rd2 + rd3 + rd4)
+        const rd1 = parseScore(linescores[0]?.displayValue)
+        const rd2 = parseScore(linescores[1]?.displayValue)
+        const rd3 = parseScore(linescores[2]?.displayValue)
+        const rd4 = parseScore(linescores[3]?.displayValue)
+        const totalScore = rd1 + rd2 + rd3 + rd4
 
         const position = isCut ? 'CUT' : (player.status?.position?.displayValue || '-')
         const thru = getThru(player, isCut)
