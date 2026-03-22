@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { db, collection, onSnapshot, doc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Search, ChevronDown } from 'lucide-react'
+import { fmtRoundCell } from '../lib/golfUtils'
 
 const fmtRound = (val) => {
   if (val === null || val === undefined) return '—'
@@ -192,7 +193,6 @@ function Scorecard({ espnId, eventId }) {
           ))}
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-400">{round.totalStrokes} strokes</span>
           <span className={`text-sm font-bold ${toParColor}`}>{toParStr}</span>
         </div>
       </div>
@@ -265,6 +265,8 @@ export default function Players() {
 
   const hasRd3 = enriched.some(s => s.rd3 !== 0 || s.rd4 !== 0)
   const hasRd4 = enriched.some(s => s.rd4 !== 0)
+  // Active round = highest round with any scores (used for column header highlight + thru-aware display)
+  const activeRound = hasRd4 ? 4 : hasRd3 ? 3 : enriched.some(s => s.rd2 !== 0) ? 2 : 1
 
   const worstScores = useMemo(() => {
     const fromMeta = {
@@ -399,14 +401,14 @@ export default function Players() {
                     <span className={`text-xs text-center ${isWorstR3 ? '' : roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false)}`}>
                       {isWorstR3
                         ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd3)}</span>
-                        : (!isMC ? fmtRound(s.rd3) : (s.rd3 !== 0 ? fmtRound(s.rd3) : '—'))}
+                        : fmtRoundCell(s.rd3, activeRound === 3, s.thru, isMC)}
                     </span>
                   )}
                   {hasRd4 && (
                     <span className={`text-xs text-center ${isWorstR4 ? '' : roundColor(s.rd4 !== 0 ? s.rd4 : null, false)}`}>
                       {isWorstR4
                         ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd4)}</span>
-                        : s.rd4 !== 0 ? fmtRound(s.rd4) : '—'}
+                        : fmtRoundCell(s.rd4, activeRound === 4, s.thru, isMC)}
                     </span>
                   )}
                   <span className={`text-sm text-right ${totalColor(s)}`}>
