@@ -140,6 +140,35 @@ function getMaxLinescore(competitors, roundIndex) {
   return max
 }
 
+// ── Parse ESPN linescore — returns the score for a round, or null if not played ──
+function parseRound(player, roundIndex) {
+  const linescores = player.linescores || []
+  if (linescores.length <= roundIndex) return null
+  const dv = linescores[roundIndex]?.displayValue
+  if (!dv || dv === '-') return null
+  if (dv === 'E') return 0
+  const parsed = parseInt(dv)
+  return isNaN(parsed) ? null : parsed
+}
+
+// ── Get ESPN's actual total score to par ──────────────────────────────────────
+function getEspnTotal(player) {
+  // Try statistics array first (most reliable)
+  const stats = player.statistics || []
+  for (const s of stats) {
+    if (s.name === 'scoreToPar' || s.abbreviation === 'TOT') {
+      const dv = s.displayValue
+      if (dv === 'E') return 0
+      const n = parseInt(dv)
+      if (!isNaN(n)) return n
+    }
+  }
+  // Fall back to status score
+  const score = player.score?.value
+  if (score !== undefined && score !== null) return Number(score)
+  return null
+}
+
 function normalizeName(name) {
   return (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss')
@@ -167,10 +196,6 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
       return res.json({ success: true, updated: 0, message: 'No scores yet — tournament may not have started', eventId })
     }
 
-    const rd1Max = getMaxLinescore(competitors, 0) + 1
-    const rd2Max = getMaxLinescore(competitors, 1) + 1
-    const rd3Max = getMaxLinescore(competitors, 2) + 1
-    const rd4Max = getMaxLinescore(competitors, 3) + 1
     const batch = db.batch()
     let updated = 0
 
@@ -180,11 +205,13 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
       const status = player.status?.displayValue || ''
       const isCut = player.status?.type?.name === 'STATUS_CUT' || status === 'CUT'
       const isWD = ['WD', 'DQ'].includes(status)
-      const rd1 = parseLinescoreValue(player, 0, rd1Max)
-      const rd2 = parseLinescoreValue(player, 1, rd2Max)
-      const rd3 = parseLinescoreValue(player, 2, rd3Max)
-      const rd4 = parseLinescoreValue(player, 3, rd4Max)
-      const totalScore = rd1 + rd2 + rd3 + rd4
+      const rd1 = parseRound(player, 0) ?? 0
+      const rd2 = parseRound(player, 1) ?? 0
+      const rd3 = parseRound(player, 2) ?? 0  // 0 = even par OR not played — resolved by totalScore
+      const rd4 = parseRound(player, 3) ?? 0
+      // Use ESPN's authoritative total score — don't sum linescores
+      const espnTotal = getEspnTotal(player)
+      const totalScore = espnTotal !== null ? espnTotal : (rd1 + rd2 + rd3 + rd4)
       const position = isCut ? 'CUT' : (player.status?.position?.displayValue || '-')
       const thru = String(player.status?.thru || (isCut ? 'CUT' : 'F'))
       const headshot = player.athlete?.headshot?.href ||
@@ -310,10 +337,6 @@ exports.syncScoresScheduled = functions.pubsub
       const competitors = json.events?.[0]?.competitions?.[0]?.competitors || []
       if (competitors.length === 0) return null
 
-      const rd1Max = getMaxLinescore(competitors, 0) + 1
-      const rd2Max = getMaxLinescore(competitors, 1) + 1
-      const rd3Max = getMaxLinescore(competitors, 2) + 1
-      const rd4Max = getMaxLinescore(competitors, 3) + 1
       const batch = db.batch()
 
       competitors.forEach(player => {
@@ -322,11 +345,12 @@ exports.syncScoresScheduled = functions.pubsub
         const status = player.status?.displayValue || ''
         const isCut = player.status?.type?.name === 'STATUS_CUT' || status === 'CUT'
         const isWD = ['WD', 'DQ'].includes(status)
-        const rd1 = parseLinescoreValue(player, 0, rd1Max)
-        const rd2 = parseLinescoreValue(player, 1, rd2Max)
-        const rd3 = parseLinescoreValue(player, 2, rd3Max)
-        const rd4 = parseLinescoreValue(player, 3, rd4Max)
-        const totalScore = rd1 + rd2 + rd3 + rd4
+        const rd1 = parseRound(player, 0) ?? 0
+        const rd2 = parseRound(player, 1) ?? 0
+        const rd3 = parseRound(player, 2) ?? 0
+        const rd4 = parseRound(player, 3) ?? 0
+        const espnTotal = getEspnTotal(player)
+        const totalScore = espnTotal !== null ? espnTotal : (rd1 + rd2 + rd3 + rd4)
         const headshot = player.athlete?.headshot?.href ||
           `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
         const docId = normalizeName(fullName).replace(/\s+/g, '_')
