@@ -1086,6 +1086,231 @@ function PaymentsTab({ profiles, entries }) {
   )
 }
 
+// ─── EDIT ROSTER MODAL ────────────────────────────────────────────────────────
+function EditRosterModal({ entry, groups, onClose }) {
+  const allGolfers = groups.flatMap(g => g.golfers || [])
+
+  // Build initial picks: map each group to the golfer ID currently selected from it
+  const initPicks = () => {
+    const p = {}
+    groups.forEach(group => {
+      const picksAllowed = group.picksPerGroup || 1
+      if (picksAllowed === 1) {
+        const found = (entry.golferIds || []).find(id => group.golfers?.some(g => g.id === id))
+        p[group.id] = found || ''
+      } else {
+        const found = (entry.golferIds || []).filter(id => group.golfers?.some(g => g.id === id))
+        p[group.id] = found
+      }
+    })
+    return p
+  }
+
+  const [picks, setPicks] = useState(initPicks)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  const handleSave = async () => {
+    setSaving(true)
+    const golferIds = groups.flatMap(g => {
+      const s = picks[g.id]
+      return Array.isArray(s) ? s.filter(Boolean) : s ? [s] : []
+    })
+    await setDoc(doc(db, 'entries', entry.id), { golferIds, updatedAt: serverTimestamp() }, { merge: true })
+    setSaving(false)
+    setSaved(true)
+    setTimeout(() => { setSaved(false); onClose() }, 800)
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 px-0 sm:px-6">
+      <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-sm max-h-[85vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-gray-100 flex-shrink-0">
+          <div>
+            <h3 className="font-bold text-masters-dark text-base">{entry.entryName}</h3>
+            <p className="text-xs text-gray-400 mt-0.5">Edit roster picks</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1"><X size={18} /></button>
+        </div>
+        {/* Group selectors */}
+        <div className="overflow-y-auto flex-1 px-5 py-3 space-y-3">
+          {groups.map(group => {
+            const picksAllowed = group.picksPerGroup || 1
+            const golfers = group.golfers || []
+            return (
+              <div key={group.id}>
+                <p className="text-xs font-bold text-masters-dark/50 uppercase tracking-wider mb-1.5">{group.name}</p>
+                {picksAllowed === 1 ? (
+                  <select
+                    value={picks[group.id] || ''}
+                    onChange={e => setPicks(prev => ({ ...prev, [group.id]: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green bg-white"
+                  >
+                    <option value="">— Select a golfer —</option>
+                    {golfers.map(g => (
+                      <option key={g.id} value={g.id}>{g.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="space-y-1.5">
+                    {Array.from({ length: picksAllowed }).map((_, i) => {
+                      const currentPicks = Array.isArray(picks[group.id]) ? picks[group.id] : []
+                      const selectedAtSlot = currentPicks[i] || ''
+                      const otherSelected = new Set(currentPicks.filter((id, idx) => idx !== i && id))
+                      return (
+                        <select
+                          key={i}
+                          value={selectedAtSlot}
+                          onChange={e => {
+                            const updated = [...(Array.isArray(picks[group.id]) ? picks[group.id] : [])]
+                            updated[i] = e.target.value
+                            setPicks(prev => ({ ...prev, [group.id]: updated }))
+                          }}
+                          className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green bg-white"
+                        >
+                          <option value="">— Pick {i + 1} —</option>
+                          {golfers.map(g => (
+                            <option key={g.id} value={g.id} disabled={otherSelected.has(g.id)}>{g.name}</option>
+                          ))}
+                        </select>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        {/* Footer */}
+        <div className="flex gap-2 px-5 py-4 border-t border-gray-100 flex-shrink-0">
+          <button onClick={onClose}
+            className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 font-medium hover:bg-gray-50">
+            Cancel
+          </button>
+          <button onClick={handleSave} disabled={saving || saved}
+            className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors ${saved ? 'bg-green-500 text-white' : 'bg-masters-green text-white disabled:opacity-50'}`}>
+            {saved ? '✓ Saved' : saving ? 'Saving…' : 'Save Roster'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─── BULK REPLACE MODAL ───────────────────────────────────────────────────────
+function BulkReplaceModal({ entries, groups, onClose }) {
+  const allGolfers = groups.flatMap(g => g.golfers || [])
+  const [fromId, setFromId] = useState('')
+  const [toId, setToId] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [done, setDone] = useState(false)
+
+  // Golfers that actually appear in at least one entry
+  const pickedGolferIds = new Set(entries.flatMap(e => e.golferIds || []))
+  const pickedGolfers = allGolfers.filter(g => pickedGolferIds.has(g.id))
+
+  const fromGolfer = allGolfers.find(g => g.id === fromId)
+  const fromGroup = groups.find(g => g.golfers?.some(gl => gl.id === fromId))
+  // Replacement must be from the same group
+  const replacementOptions = fromGroup ? (fromGroup.golfers || []).filter(g => g.id !== fromId) : []
+
+  const affectedEntries = fromId ? entries.filter(e => (e.golferIds || []).includes(fromId)) : []
+
+  const handleReplace = async () => {
+    if (!fromId || !toId || !affectedEntries.length) return
+    if (!confirm(`Replace ${fromGolfer?.name} with ${allGolfers.find(g => g.id === toId)?.name} in ${affectedEntries.length} roster(s)?`)) return
+    setSaving(true)
+    const batch = writeBatch(db)
+    affectedEntries.forEach(entry => {
+      const newIds = (entry.golferIds || []).map(id => id === fromId ? toId : id)
+      batch.set(doc(db, 'entries', entry.id), { golferIds: newIds, updatedAt: serverTimestamp() }, { merge: true })
+    })
+    await batch.commit()
+    setSaving(false)
+    setDone(true)
+    setTimeout(() => { setDone(false); onClose() }, 1200)
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 px-0 sm:px-6">
+      <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-sm">
+        <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-gray-100">
+          <div>
+            <h3 className="font-bold text-masters-dark text-base">Bulk Replace</h3>
+            <p className="text-xs text-gray-400 mt-0.5">Swap a golfer across all rosters</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1"><X size={18} /></button>
+        </div>
+        <div className="px-5 py-4 space-y-4">
+          {/* Step 1: Pick golfer to replace */}
+          <div>
+            <label className="text-xs font-bold text-masters-dark/50 uppercase tracking-wider block mb-1.5">Remove this golfer</label>
+            <select
+              value={fromId}
+              onChange={e => { setFromId(e.target.value); setToId('') }}
+              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green bg-white"
+            >
+              <option value="">— Select golfer to remove —</option>
+              {groups.map(group => (
+                <optgroup key={group.id} label={group.name}>
+                  {(group.golfers || []).filter(g => pickedGolferIds.has(g.id)).map(g => (
+                    <option key={g.id} value={g.id}>{g.name}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            {fromId && (
+              <p className="text-xs text-gray-400 mt-1.5">
+                {affectedEntries.length === 0
+                  ? 'No rosters have this golfer'
+                  : <span className="text-orange-500 font-semibold">{affectedEntries.length} roster{affectedEntries.length !== 1 ? 's' : ''} affected: {affectedEntries.map(e => e.entryName).join(', ')}</span>
+                }
+              </p>
+            )}
+          </div>
+
+          {/* Step 2: Pick replacement (same group only) */}
+          {fromId && replacementOptions.length > 0 && (
+            <div>
+              <label className="text-xs font-bold text-masters-dark/50 uppercase tracking-wider block mb-1.5">
+                Replace with <span className="text-masters-green normal-case font-semibold">(same group: {fromGroup?.name})</span>
+              </label>
+              <select
+                value={toId}
+                onChange={e => setToId(e.target.value)}
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green bg-white"
+              >
+                <option value="">— Select replacement —</option>
+                {replacementOptions.map(g => (
+                  <option key={g.id} value={g.id}>{g.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {fromId && replacementOptions.length === 0 && (
+            <p className="text-xs text-red-400 font-medium">No other golfers in this group to swap to.</p>
+          )}
+        </div>
+
+        <div className="flex gap-2 px-5 pb-5">
+          <button onClick={onClose}
+            className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 font-medium hover:bg-gray-50">
+            Cancel
+          </button>
+          <button
+            onClick={handleReplace}
+            disabled={!fromId || !toId || !affectedEntries.length || saving || done}
+            className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors ${done ? 'bg-green-500 text-white' : 'bg-red-500 text-white disabled:opacity-40'}`}>
+            {done ? '✓ Done' : saving ? 'Replacing…' : `Replace in ${affectedEntries.length} Roster${affectedEntries.length !== 1 ? 's' : ''}`}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ─── ROSTERS TAB ──────────────────────────────────────────────────────────────
 function RostersTab({ entries, profiles }) {
   const [search, setSearch] = useState('')
@@ -1095,6 +1320,8 @@ function RostersTab({ entries, profiles }) {
   const [incompleteOnly, setIncompleteOnly] = useState(false)
   const [withdrawnFilter, setWithdrawnFilter] = useState(false)
   const [editingProfile, setEditingProfile] = useState(null)
+  const [editingRoster, setEditingRoster] = useState(null)
+  const [showBulkReplace, setShowBulkReplace] = useState(false)
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'settings', 'groups'), snap => {
@@ -1154,6 +1381,22 @@ function RostersTab({ entries, profiles }) {
           onClose={() => setEditingProfile(null)}
         />
       )}
+      {editingRoster && (
+        <EditRosterModal
+          entry={editingRoster}
+          groups={groups}
+          onClose={() => setEditingRoster(null)}
+        />
+      )}
+      {showBulkReplace && (
+        <BulkReplaceModal
+          entries={entries}
+          groups={groups}
+          onClose={() => setShowBulkReplace(false)}
+        />
+      )}
+
+      {/* Toolbar */}
       <div className="flex gap-2 mb-3">
         <div className="relative flex-1">
           <Search size={14} className="absolute left-3 top-3 text-gray-400" />
@@ -1171,6 +1414,15 @@ function RostersTab({ entries, profiles }) {
           </button>
         )}
       </div>
+
+      {/* Bulk Replace button */}
+      <button
+        onClick={() => setShowBulkReplace(true)}
+        className="w-full mb-3 flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed border-orange-300 text-orange-500 text-sm font-semibold hover:bg-orange-50 transition-colors">
+        <RefreshCw size={14} />
+        Bulk Replace Golfer
+      </button>
+
       <div className="space-y-2">
         {filtered.map(entry => {
           const prof = profileMap[entry.userId] || {}
@@ -1220,6 +1472,13 @@ function RostersTab({ entries, profiles }) {
                     {saving === entry.id ? '…' : 'Save'}
                   </button>
                 )}
+                {/* Edit roster button */}
+                <button
+                  onClick={() => setEditingRoster(entry)}
+                  className="flex-shrink-0 p-1 text-gray-300 hover:text-masters-green transition-colors ml-auto"
+                  title="Edit picks">
+                  <Edit2 size={13} />
+                </button>
               </div>
               {/* Golfer picks — last names only, withdrawn picks highlighted */}
               {picks.length > 0
