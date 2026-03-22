@@ -32,7 +32,7 @@ function Layout({ children }) {
     { to: '/my-teams',    label: 'My Teams',    icon: Users },
     { to: '/stats',       label: 'Stats',       icon: BarChart2 },
     { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
-    { to: '/history',     label: 'History',     icon: Clock },
+    { to: '/players',     label: 'Scores',      icon: ListOrdered },
   ]
 
   return (
@@ -66,10 +66,10 @@ function Layout({ children }) {
           <div className="max-w-2xl mx-auto">
             <div className="bg-masters-dark rounded-2xl border border-white/10 shadow-2xl overflow-hidden mb-2">
               <button
-                onClick={() => { navigate('/players'); setShowMore(false) }}
-                className={`w-full flex items-center gap-3 px-5 py-4 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/players' ? 'text-masters-gold' : 'text-white/80'}`}>
-                <ListOrdered size={18} />
-                <span className="font-semibold">Field / Players</span>
+                onClick={() => { navigate('/history'); setShowMore(false) }}
+                className={`w-full flex items-center gap-3 px-5 py-4 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/history' ? 'text-masters-gold' : 'text-white/80'}`}>
+                <Clock size={18} />
+                <span className="font-semibold">History</span>
               </button>
               {profile?.isAdmin && (
                 <button
