@@ -134,23 +134,7 @@ export default function Players() {
         ))}
       </div>
 
-      {(worstScores.rd3 !== null || worstScores.rd4 !== null) && (
-        <div className="bg-orange-50 border border-orange-200 rounded-xl px-3 py-2 mb-3 flex items-center gap-3 flex-wrap">
-          <span className="text-xs font-bold text-orange-600 uppercase tracking-wide">MC Penalty Ref</span>
-          {worstScores.rd3 !== null && (
-            <span className="text-xs text-orange-700">
-              R3 worst: <strong>{fmtRound(worstScores.rd3)}</strong>
-              <span className="text-orange-400 ml-1">→ MC gets {fmtRound(worstScores.rd3 + 1)}</span>
-            </span>
-          )}
-          {worstScores.rd4 !== null && (
-            <span className="text-xs text-orange-700">
-              R4 worst: <strong>{fmtRound(worstScores.rd4)}</strong>
-              <span className="text-orange-400 ml-1">→ MC gets {fmtRound(worstScores.rd4 + 1)}</span>
-            </span>
-          )}
-        </div>
-      )}
+
 
       <div className="bg-white rounded-2xl border border-masters-light overflow-hidden shadow-sm">
         <div className="grid border-b border-gray-100 px-3 py-2 bg-gray-50/80" style={{gridTemplateColumns: cols}}>
