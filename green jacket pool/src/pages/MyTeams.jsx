@@ -371,7 +371,7 @@ export default function MyTeams() {
   const mcEffectiveScore = useCallback((s) => {
     if (!s) return 0
     if (!s.isCut && !s.isWD) return s.totalScore ?? 0
-    let score = (s.rd1 || 0) + (s.rd2 || 0)
+    let score = s.totalScore ?? 0
     if (worstRoundScores.rd3 !== null) score += worstRoundScores.rd3 + 1
     if (worstRoundScores.rd4 !== null) score += worstRoundScores.rd4 + 1
     return score

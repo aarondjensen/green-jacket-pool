@@ -146,10 +146,10 @@ export default function Stats() {
   const mcEffectiveScore = useCallback((s) => {
     if (!s) return 0
     if (!s.isCut && !s.isWD) return s.totalScore ?? 0
-    let played = (s.rd1 || 0) + (s.rd2 || 0)
-    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) played += (worstRoundScores.rd3 + 1)
-    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) played += (worstRoundScores.rd4 + 1)
-    return played
+    let score = s.totalScore ?? 0
+    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) score += (worstRoundScores.rd3 + 1)
+    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) score += (worstRoundScores.rd4 + 1)
+    return score
   }, [worstRoundScores])
 
   const pickCounts = useMemo(() => {
@@ -170,7 +170,6 @@ export default function Stats() {
       group: groups.find(gr => gr.golfers?.some(x => x.id === g.id))?.name || '',
     }))
 
-    const cutPenalty = mcEffectiveScore  // use function reference
     const rankedEntries = entries.map(e => {
       const players = (e.golferIds||[]).map(id => {
         const g = allGolfers.find(x => x.id === id)

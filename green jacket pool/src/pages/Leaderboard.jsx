@@ -48,19 +48,18 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
 
   const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
 
-  // For MC/WD golfers: use their actual rounds played + (worstRdN + 1) for missed rounds
+  // For MC/WD golfers: their totalScore = R1+R2 (ESPN's authoritative value)
+  // Add penalty rounds for each round they missed (R3 and R4)
   const mcEffectiveScore = (s) => {
     if (!s) return 0
-    const { rd1, rd2, rd3, rd4, isCut, isWD } = s
+    const { isCut, isWD } = s
     if (!isCut && !isWD) return s.totalScore ?? 0
 
-    // Sum rounds actually played (R1+R2 only — MC golfers don't play R3/R4)
-    let played = (rd1 || 0) + (rd2 || 0)
-    const penalty3 = worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined ? worstRoundScores.rd3 + 1 : 0
-    const penalty4 = worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined ? worstRoundScores.rd4 + 1 : 0
-    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) played += penalty3
-    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) played += penalty4
-    return played
+    // Start from ESPN's authoritative total (R1+R2 for MC golfers)
+    let score = s.totalScore ?? 0
+    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) score += worstRoundScores.rd3 + 1
+    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) score += worstRoundScores.rd4 + 1
+    return score
   }
 
   const players = golferIds.map(id => {
