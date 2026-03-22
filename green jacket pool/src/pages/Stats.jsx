@@ -120,6 +120,14 @@ export default function Stats() {
 
   const allGolfers = useMemo(() => groups.flatMap(g => g.golfers || []), [groups])
 
+  // ID-keyed map for fast and reliable golfer lookup — avoids silent drops when
+  // a golfer ID in an entry doesn't find a match via array .find()
+  const golferById = useMemo(() => {
+    const m = {}
+    allGolfers.forEach(g => { m[g.id] = g })
+    return m
+  }, [allGolfers])
+
   const worstRoundScores = useMemo(() => {
     const fromMeta = {
       rd1: syncMeta?.worstRd1 ?? null,
@@ -200,15 +208,9 @@ export default function Stats() {
     const hotHand = isActive ? golferData
       .filter(g => g.score && !g.score.isCut && !g.score.isWD && g.picks > 0)
       .map(g => {
-        // Score relative to tournament leader (0 = leading, positive = strokes back)
-        // A golfer at -1 when leader is -2 is 1 back — pretty good
-        // A golfer at -1 when leader is -10 is 9 back — not great
         const strokesBack = g.score.totalScore - tourneyLeaderScore
-        // Normalize to 0-1 scale: 0 strokes back = 1.0, 10+ strokes back = ~0
         const scoreQuality = Math.max(0, 1 - strokesBack / 10)
-        // Low ownership amplifier: 0% owned = 2x, 100% owned = 1x
         const ownershipFactor = 1 + (1 - g.pct / 100)
-        // Power rank: higher = better. Negate for ascending sort.
         const powerRank = -(scoreQuality * ownershipFactor)
         return { ...g, powerRank }
       })
@@ -280,19 +282,27 @@ export default function Stats() {
     const iAmLeader = myEntries.some(e => e.id === leader.id)
     const leaderIds = new Set(leader.golferIds || [])
 
-    // Full leader roster with golfer objects
-    const leaderRoster = (leader.golferIds || []).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
+    // Resolve a golfer ID to a full golfer object.
+    // Falls back to a stub so no picks are silently dropped if the groups config
+    // changed after an entry was saved (which was causing the "only shows 6" bug).
+    const resolveGolfer = (id) => golferById[id] || { id, name: '?', headshot: '' }
 
-    // Build per-entry full roster with isShared flag
+    // Full leader roster — every single pick, guaranteed no drops
+    const leaderRoster = (leader.golferIds || []).map(resolveGolfer)
+
     const myProfile = profiles[myEntries[0]?.userId]
     const myPlayerName = myProfile ? `${myProfile.firstName || ''} ${myProfile.lastName || ''}`.trim() : ''
 
     const entryOverlaps = myEntries
       .filter(e => e.id !== leader.id)
       .map(e => {
-        const myIds = new Set(e.golferIds || [])
-        const fullRoster = (e.golferIds || []).map(id => allGolfers.find(g => g.id === id)).filter(Boolean)
-          .map(g => ({ ...g, isShared: leaderIds.has(g.id) }))
+        // Full roster for my entry — every pick, with isShared matched by raw ID
+        // (previously used .find() + filter(Boolean) which dropped unresolved golfers
+        // before the leaderIds comparison, causing all picks to appear un-shared)
+        const fullRoster = (e.golferIds || []).map(id => ({
+          ...resolveGolfer(id),
+          isShared: leaderIds.has(id),
+        }))
         return { entryName: e.entryName, playerName: myPlayerName, fullRoster }
       })
 
@@ -301,7 +311,7 @@ export default function Stats() {
 
     if (!entryOverlaps.length) return null
     return { entryOverlaps, leaderRoster, leaderName: leader.entryName, leaderPlayerName, isLeader: iAmLeader }
-  }, [myEntries, rankedEntries, allGolfers, profiles])
+  }, [myEntries, rankedEntries, golferById, profiles])
 
   const pastChampions = useMemo(() => {
     if (!greenJackets.length) return []
@@ -371,9 +381,9 @@ export default function Stats() {
                     const shared = g.isShared
                     return (
                       <div key={g.id} className={`flex flex-col items-center text-center transition-opacity ${isLeaderRow || shared ? 'opacity-100' : 'opacity-25'}`}>
-                        <Avatar headshot={gData?.headshot} name={g.name} size="lg" />
+                        <Avatar headshot={gData?.headshot || g.headshot} name={g.name} size="lg" />
                         <span className="font-semibold text-masters-dark/70 leading-tight truncate w-full mt-0.5" style={{fontSize:'10px'}}>
-                          {g.name.split(' ').pop()}
+                          {g.name !== '?' ? g.name.split(' ').pop() : '—'}
                         </span>
                         {s && (
                           <span className={`font-bold leading-none ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`} style={{fontSize:'10px'}}>
@@ -387,6 +397,7 @@ export default function Stats() {
               </div>
             )
 
+            // Leader roster: mark which picks overlap with any of my entries
             const allMyIds = new Set(myEntries.flatMap(e => e.golferIds || []))
             const leaderRosterWithShared = myOverlap.leaderRoster.map(g => ({ ...g, isShared: allMyIds.has(g.id) }))
 
