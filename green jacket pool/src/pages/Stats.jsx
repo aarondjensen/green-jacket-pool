@@ -208,9 +208,15 @@ export default function Stats() {
     const hotHand = isActive ? golferData
       .filter(g => g.score && !g.score.isCut && !g.score.isWD && g.picks > 0)
       .map(g => {
+        // Score relative to tournament leader (0 = leading, positive = strokes back)
+        // A golfer at -1 when leader is -2 is 1 back — pretty good
+        // A golfer at -1 when leader is -10 is 9 back — not great
         const strokesBack = g.score.totalScore - tourneyLeaderScore
+        // Normalize to 0-1 scale: 0 strokes back = 1.0, 10+ strokes back = ~0
         const scoreQuality = Math.max(0, 1 - strokesBack / 10)
+        // Low ownership amplifier: 0% owned = 2x, 100% owned = 1x
         const ownershipFactor = 1 + (1 - g.pct / 100)
+        // Power rank: higher = better. Negate for ascending sort.
         const powerRank = -(scoreQuality * ownershipFactor)
         return { ...g, powerRank }
       })
@@ -246,13 +252,15 @@ export default function Stats() {
     const mostBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => b.entropy > a.entropy ? b : a).id : null
     const leastBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => b.entropy < a.entropy ? b : a).id : null
 
-    // Best golfer per group by score (active only)
-    const optimalRoster = isActive ? groups.map(g => {
-      const best = (g.golfers||[])
+    // Best N golfers per group by score (active only), where N = picksPerGroup
+    const optimalRoster = isActive ? groups.flatMap(g => {
+      const picksAllowed = g.picksPerGroup || 1
+      const ranked = (g.golfers||[])
         .map(gl => ({ ...gl, score: lookup(gl.name, sm) }))
         .filter(gl => gl.score && !gl.score.isCut && !gl.score.isWD)
-        .sort((a,b) => a.score.totalScore - b.score.totalScore)[0] || null
-      return { groupName: g.name, golfer: best }
+        .sort((a,b) => a.score.totalScore - b.score.totalScore)
+        .slice(0, picksAllowed)
+      return ranked.map(golfer => ({ groupName: g.name, golfer }))
     }).filter(g => g.golfer) : []
 
     return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, mostBalancedGroup, leastBalancedGroup, sm }
@@ -297,8 +305,6 @@ export default function Stats() {
       .filter(e => e.id !== leader.id)
       .map(e => {
         // Full roster for my entry — every pick, with isShared matched by raw ID
-        // (previously used .find() + filter(Boolean) which dropped unresolved golfers
-        // before the leaderIds comparison, causing all picks to appear un-shared)
         const fullRoster = (e.golferIds || []).map(id => ({
           ...resolveGolfer(id),
           isShared: leaderIds.has(id),
@@ -403,7 +409,6 @@ export default function Stats() {
               </div>
             )
 
-            // Leader roster: mark which picks overlap with any of my entries
             const allMyIds = new Set(myEntries.flatMap(e => e.golferIds || []))
             const leaderRosterWithShared = myOverlap.leaderRoster.map(g => ({ ...g, isShared: allMyIds.has(g.id) }))
 
@@ -617,7 +622,9 @@ export default function Stats() {
         const sorted = [...optimalRoster].sort((a, b) => (a.golfer.score?.totalScore || 0) - (b.golfer.score?.totalScore || 0))
         const countingIds = new Set(sorted.slice(0, countingCount).map(x => x.golfer.id))
         const total = sorted.slice(0, countingCount).reduce((sum, {golfer}) => sum + (golfer.score?.totalScore || 0), 0)
-        const cols = optimalRoster.length <= 6 ? optimalRoster.length : 4
+        // Total picks = sum of picksPerGroup across all groups (may be > number of groups)
+        const totalPicks = optimalRoster.length
+        const cols = totalPicks <= 4 ? totalPicks : totalPicks <= 8 ? 4 : 5
         return (
           <SectionCard title="Optimal Roster" right={<span className={`text-lg font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span>}>
             <div className="px-3 pt-2.5 pb-3">
