@@ -59,19 +59,19 @@ const holeScoreShape = (score, par) => {
 
 const SCORECARD_URL = 'https://us-central1-green-jacket-pool.cloudfunctions.net/getScorecard'
 
-// Scorecard for one player — fetches via Cloud Function proxy (avoids CORS)
-function Scorecard({ espnId, eventId, fullName }) {
+// Scorecard for one player — fetches via Cloud Function which scrapes ESPN
+function Scorecard({ espnId }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    if (!espnId || !eventId) { setError('No player ID'); setLoading(false); return }
-    fetch(`${SCORECARD_URL}?espnId=${espnId}&eventId=${eventId}`)
+    if (!espnId) { setError('No player ID'); setLoading(false); return }
+    fetch(`${SCORECARD_URL}?espnId=${espnId}`)
       .then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(json => { setData(json); setLoading(false) })
       .catch(e => { setError('Scorecard unavailable'); setLoading(false) })
-  }, [espnId, eventId])
+  }, [espnId])
 
   if (loading) return (
     <div className="flex items-center justify-center py-6">
@@ -170,7 +170,6 @@ export default function Players() {
   const [showSearch, setShowSearch] = useState(false)
   const [filter, setFilter] = useState('all')
   const [expandedId, setExpandedId] = useState(null)
-  const [eventId, setEventId] = useState(null)
 
   useEffect(() => {
     const u1 = onSnapshot(collection(db, 'golferScores'), snap => {
@@ -179,10 +178,7 @@ export default function Players() {
     const u2 = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
       if (snap.exists()) setSyncMeta(snap.data())
     })
-    const u3 = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
-      if (snap.exists() && snap.data().espnEventId) setEventId(snap.data().espnEventId)
-    })
-    return () => { u1(); u2(); u3() }
+    return () => { u1(); u2() }
   }, [])
 
   const enriched = useMemo(() => rawScores.map(s => {
@@ -350,10 +346,10 @@ export default function Players() {
                   <ChevronDown size={12} className={`text-gray-300 ml-1 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                 </button>
 
-                {isExpanded && s.espnId && eventId && (
-                  <Scorecard espnId={s.espnId} eventId={eventId} fullName={s.fullName} />
+                {isExpanded && s.espnId && (
+                  <Scorecard espnId={s.espnId} />
                 )}
-                {isExpanded && (!s.espnId || !eventId) && (
+                {isExpanded && !s.espnId && (
                   <div className="px-4 py-3 text-xs text-gray-400 text-center border-t border-gray-100 bg-gray-50/50">
                     Scorecard not available
                   </div>
