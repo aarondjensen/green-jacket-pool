@@ -593,12 +593,11 @@ export default function MyTeams() {
                 {/* Headshot grid — compact */}
                 <div className="grid grid-cols-4 gap-1 mb-2">
                   {golferDetails.map((g, i) => {
-                    const notStarted = !g.isCut && !g.isWD && g.thru && g.thru !== '-' && g.thru !== 'F' && !/^\d+$/.test(g.thru)
                     const scoreStr = g.isCut
                       ? `MC`
                       : g.isWD
                       ? `WD`
-                      : notStarted ? 'E' : scoreDisplay(g.score)
+                      : scoreDisplay(g.score)
                     const scoreVal = g.isCut || g.isWD ? g.effectiveScore : g.score
                     const scoreClass = g.isCut || g.isWD
                       ? 'text-gray-400'
@@ -607,7 +606,7 @@ export default function MyTeams() {
                       : scoreColor(scoreVal)
                     const thruStr = g.isCut || g.isWD
                       ? (g.effectiveScore > 0 ? `+${g.effectiveScore}` : `${g.effectiveScore}`)
-                      : g.thru === 'F' ? 'F' : /^\d+$/.test(g.thru) ? `T${g.thru}` : g.thru || ''
+                      : g.thru === 'F' ? 'F' : /^\d+$/.test(g.thru) && g.thru !== '0' ? `T${g.thru}` : ''
                     return (
                     <div key={g.id} className={`flex flex-col items-center gap-0.5 ${i >= countingCount ? 'opacity-35' : ''}`}>
                       {g.headshot
