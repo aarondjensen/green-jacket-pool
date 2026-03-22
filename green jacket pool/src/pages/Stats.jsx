@@ -404,7 +404,7 @@ export default function Stats() {
                 {/* My entries */}
                 {myOverlap.entryOverlaps.map((eo, i) => (
                   <div key={i} className="border-t border-gray-100">
-                    <RosterRow label={eo.entryName} playerName={eo.playerName} roster={eo.fullRoster.map(g => ({ ...g, isShared: true }))} />
+                    <RosterRow label={eo.entryName} playerName={eo.playerName} roster={eo.fullRoster} />
                   </div>
                 ))}
               </>
