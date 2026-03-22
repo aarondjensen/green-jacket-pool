@@ -370,7 +370,7 @@ export default function Stats() {
                     const gData = golferData.find(x => x.id === g.id)
                     const shared = g.isShared
                     return (
-                      <div key={g.id} className={`flex flex-col items-center text-center transition-opacity ${shared ? 'opacity-100' : 'opacity-25'}`}>
+                      <div key={g.id} className={`flex flex-col items-center text-center transition-opacity ${isLeaderRow || shared ? 'opacity-100' : 'opacity-25'}`}>
                         <Avatar headshot={gData?.headshot} name={g.name} size="lg" />
                         <span className="font-semibold text-masters-dark/70 leading-tight truncate w-full mt-0.5" style={{fontSize:'10px'}}>
                           {g.name.split(' ').pop()}
