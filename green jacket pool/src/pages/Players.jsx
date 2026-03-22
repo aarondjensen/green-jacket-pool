@@ -38,40 +38,34 @@ const lastName = (full) => {
   return parts.length > 1 ? parts.slice(1).join(' ') : full
 }
 
-const holeScoreColor = (score, par) => {
-  if (score == null || par == null) return 'text-gray-400'
-  const diff = score - par
-  if (diff <= -2) return 'bg-yellow-400 text-white rounded-full' // eagle or better
-  if (diff === -1) return 'bg-red-500 text-white rounded-full'   // birdie
-  if (diff === 0) return 'text-gray-600'                          // par
-  if (diff === 1) return 'bg-gray-800 text-white'                  // bogey (square)
-  return 'bg-blue-700 text-white'                                  // double+
-}
-
-const holeScoreShape = (score, par) => {
-  if (score == null || par == null) return ''
-  const diff = score - par
-  if (diff <= -2) return 'rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto'
-  if (diff === -1) return 'rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto'
-  if (diff >= 1) return 'w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto'
-  return 'w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto'
-}
 
 const SCORECARD_URL = 'https://us-central1-green-jacket-pool.cloudfunctions.net/getScorecard'
 
-// Scorecard for one player — fetches via Cloud Function which scrapes ESPN
-function Scorecard({ espnId }) {
+// Map ESPN scoreType to display style
+const scoreTypeStyle = (scoreType) => {
+  switch (scoreType) {
+    case 'EAGLE':
+    case 'DOUBLE_EAGLE': return { bg: 'bg-yellow-400', text: 'text-white', shape: 'rounded-full' }
+    case 'BIRDIE':       return { bg: 'bg-red-500',    text: 'text-white', shape: 'rounded-full' }
+    case 'PAR':          return { bg: '',              text: 'text-gray-500', shape: '' }
+    case 'BOGEY':        return { bg: 'bg-gray-700',   text: 'text-white', shape: '' }
+    default:             return { bg: 'bg-blue-700',   text: 'text-white', shape: '' } // double bogey+
+  }
+}
+
+// Scorecard for one player
+function Scorecard({ espnId, eventId }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    if (!espnId) { setError('No player ID'); setLoading(false); return }
-    fetch(`${SCORECARD_URL}?espnId=${espnId}`)
+    if (!espnId || !eventId) { setError('No player ID'); setLoading(false); return }
+    fetch(`${SCORECARD_URL}?espnId=${espnId}&eventId=${eventId}`)
       .then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(json => { setData(json); setLoading(false) })
-      .catch(e => { setError('Scorecard unavailable'); setLoading(false) })
-  }, [espnId])
+      .catch(() => { setError('Scorecard unavailable'); setLoading(false) })
+  }, [espnId, eventId])
 
   if (loading) return (
     <div className="flex items-center justify-center py-6">
@@ -84,53 +78,46 @@ function Scorecard({ espnId }) {
   if (!rounds.length) return <p className="text-center text-gray-400 text-xs py-4">No scorecard available</p>
 
   return (
-    <div className="border-t border-gray-100 bg-gray-50/50">
-      {rounds.map((round, ri) => {
-        const holes = round.holes || []
-        if (!holes.length) return null
-        const front = holes.slice(0, 9)
-        const back = holes.slice(9, 18)
-        const frontScore = front.reduce((s, h) => s + (h.score ?? 0), 0)
-        const backScore = back.reduce((s, h) => s + (h.score ?? 0), 0)
-        const frontPar = front.reduce((s, h) => s + (h.par ?? 0), 0)
-        const backPar = back.reduce((s, h) => s + (h.par ?? 0), 0)
-        const totalStrokes = holes.reduce((s, h) => s + (h.score ?? 0), 0)
-        const totalPar = holes.reduce((s, h) => s + (h.par ?? 0), 0)
-        const toPar = totalStrokes - totalPar
+    <div className="border-t border-gray-100">
+      {rounds.map((round) => {
+        const front = round.holes.slice(0, 9)
+        const back = round.holes.slice(9, 18)
+        const toParStr = round.displayValue || '—'
+        const toPar = parseInt(round.displayValue)
+        const toParColor = toPar < 0 ? 'text-red-500' : toPar > 0 ? 'text-gray-800' : 'text-gray-500'
 
-        const renderHoles = (holeSet, startIdx) => (
+        const renderHalf = (holes, label) => (
           <div className="overflow-x-auto">
-            <table className="w-full text-center border-collapse" style={{minWidth: '100%'}}>
+            <table className="w-full text-center border-collapse text-xs">
               <thead>
-                <tr className="bg-masters-dark/5">
-                  <td className="text-left text-xs text-gray-500 font-semibold px-2 py-1 w-12">Hole</td>
-                  {holeSet.map((h, i) => (
-                    <td key={i} className="text-xs text-gray-500 font-semibold py-1 w-8">{h.number ?? (startIdx + i + 1)}</td>
-                  ))}
-                  <td className="text-xs text-gray-500 font-semibold py-1 px-2">{startIdx === 0 ? 'OUT' : 'IN'}</td>
+                <tr className="bg-gray-50">
+                  <td className="text-left text-gray-400 font-semibold px-2 py-1.5 w-10 uppercase text-xs">Hole</td>
+                  {holes.map(h => <td key={h.number} className="text-gray-400 font-semibold py-1.5 w-8">{h.number}</td>)}
+                  <td className="text-gray-500 font-bold py-1.5 px-2">{label}</td>
                 </tr>
-                <tr className="bg-gray-100/60">
-                  <td className="text-left text-xs text-gray-400 px-2 py-1">Par</td>
-                  {holeSet.map((h, i) => (
-                    <td key={i} className="text-xs text-gray-400 py-1">{h.par ?? '—'}</td>
-                  ))}
-                  <td className="text-xs text-gray-400 py-1 px-2">{startIdx === 0 ? frontPar : backPar}</td>
+                <tr className="bg-gray-50/50">
+                  <td className="text-left text-gray-300 px-2 py-1">Par</td>
+                  {holes.map(h => <td key={h.number} className="text-gray-300 py-1">{h.par}</td>)}
+                  <td className="text-gray-400 font-semibold py-1 px-2">
+                    {holes.reduce((s, h) => s + h.par, 0)}
+                  </td>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td className="text-left text-xs text-gray-500 px-2 py-1.5 font-medium">Score</td>
-                  {holeSet.map((h, i) => (
-                    <td key={i} className="py-1.5">
-                      {h.score != null ? (
-                        <div className={`${holeScoreShape(h.score, h.par)} ${holeScoreColor(h.score, h.par)}`}>
+                  <td className="text-left text-gray-500 px-2 py-2 font-medium">Score</td>
+                  {holes.map(h => {
+                    const st = scoreTypeStyle(h.scoreType)
+                    return (
+                      <td key={h.number} className="py-2">
+                        <div className={`w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto ${st.bg} ${st.text} ${st.shape}`}>
                           {h.score}
                         </div>
-                      ) : <span className="text-gray-300 text-xs">—</span>}
-                    </td>
-                  ))}
-                  <td className="py-1.5 px-2 text-xs font-bold text-gray-700">
-                    {startIdx === 0 ? frontScore || '—' : backScore || '—'}
+                      </td>
+                    )
+                  })}
+                  <td className="py-2 px-2 font-bold text-gray-700">
+                    {holes.reduce((s, h) => s + h.score, 0)}
                   </td>
                 </tr>
               </tbody>
@@ -138,24 +125,17 @@ function Scorecard({ espnId }) {
           </div>
         )
 
-        const toParStr = toPar === 0 ? 'E' : toPar > 0 ? `+${toPar}` : `${toPar}`
-        const toParColor = toPar < 0 ? 'text-red-500' : toPar > 0 ? 'text-gray-800' : 'text-gray-500'
-
         return (
-          <div key={ri} className="border-b border-gray-100 last:border-0">
+          <div key={round.number} className="border-b border-gray-100 last:border-0 bg-gray-50/30">
             <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-gray-100">
-              <span className="text-xs font-bold text-masters-dark/70 uppercase tracking-wider">Round {round.number ?? ri + 1}</span>
+              <span className="text-xs font-bold text-masters-dark/60 uppercase tracking-wider">Round {round.number}</span>
               <div className="flex items-center gap-2">
-                <span className="text-xs text-gray-400">{totalStrokes} strokes</span>
+                <span className="text-xs text-gray-400">{round.totalStrokes} strokes</span>
                 <span className={`text-sm font-bold ${toParColor}`}>{toParStr}</span>
               </div>
             </div>
-            {renderHoles(front, 0)}
-            {back.length > 0 && renderHoles(back, 9)}
-            <div className="flex justify-end px-3 py-1.5 bg-white border-t border-gray-100">
-              <span className="text-xs text-gray-400 mr-2">TOT</span>
-              <span className="text-xs font-bold text-gray-700">{totalStrokes}</span>
-            </div>
+            {renderHalf(front, 'OUT')}
+            {back.length > 0 && renderHalf(back, 'IN')}
           </div>
         )
       })}
@@ -170,6 +150,7 @@ export default function Players() {
   const [showSearch, setShowSearch] = useState(false)
   const [filter, setFilter] = useState('all')
   const [expandedId, setExpandedId] = useState(null)
+  const [eventId, setEventId] = useState(null)
 
   useEffect(() => {
     const u1 = onSnapshot(collection(db, 'golferScores'), snap => {
@@ -178,7 +159,10 @@ export default function Players() {
     const u2 = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
       if (snap.exists()) setSyncMeta(snap.data())
     })
-    return () => { u1(); u2() }
+    const u3 = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
+      if (snap.exists() && snap.data().espnEventId) setEventId(snap.data().espnEventId)
+    })
+    return () => { u1(); u2(); u3() }
   }, [])
 
   const enriched = useMemo(() => rawScores.map(s => {
@@ -347,7 +331,7 @@ export default function Players() {
                 </button>
 
                 {isExpanded && s.espnId && (
-                  <Scorecard espnId={s.espnId} />
+                  <Scorecard espnId={s.espnId} eventId={eventId} />
                 )}
                 {isExpanded && !s.espnId && (
                   <div className="px-4 py-3 text-xs text-gray-400 text-center border-t border-gray-100 bg-gray-50/50">

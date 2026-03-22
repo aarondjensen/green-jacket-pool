@@ -387,94 +387,35 @@ exports.syncScoresScheduled = functions.pubsub
     return null
   })
 
-// ── GET SCORECARD — scrapes ESPN scorecard page HTML and parses table data ────
+// ── GET SCORECARD — uses ESPN competitorsummary API (clean JSON, no scraping) ─
 exports.getScorecard = functions.https.onRequest(async (req, res) => {
   res.set(cors)
   if (req.method === 'OPTIONS') return handleOptions(res)
-  const { espnId } = req.query
-  if (!espnId) return res.status(400).json({ error: 'espnId required' })
+  const { espnId, eventId } = req.query
+  if (!espnId || !eventId) return res.status(400).json({ error: 'espnId and eventId required' })
   try {
-    const url = `https://www.espn.com/golf/player/scorecards/_/id/${espnId}`
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9',
-      }
-    })
+    const url = `https://site.web.api.espn.com/apis/site/v2/sports/golf/pga/leaderboard/${eventId}/competitorsummary/${espnId}?region=us&lang=en`
+    const response = await fetch(url, { headers: HEADERS })
     if (!response.ok) throw new Error(`ESPN ${response.status}`)
-    const html = await response.text()
-
-    const rounds = []
-
-    // Find each Scorecard div block — ESPN structure:
-    // <div class="Scorecard ..."><div class="Table__Title">Round N</div>...<table>...<tr><td>Par</td><td>5</td>...
-    // Split on Scorecard div boundaries
-    const scorecardBlocks = html.split(/class="Scorecard[ "]/)
-    // Skip first element (before first scorecard)
-    for (let bi = 1; bi < scorecardBlocks.length; bi++) {
-      const block = scorecardBlocks[bi]
-
-      // Extract round number from Table__Title
-      const titleMatch = block.match(/Table__Title[^>]*>Round (\d)/)
-      if (!titleMatch) continue
-      const roundNum = Number(titleMatch[1])
-
-      // Extract all <td> cells from the table rows
-      // Pattern: find <tr> blocks and extract <td> text content
-      const rows = []
-      const trBlocks = block.split(/<tr[^>]*>/).slice(1)
-      for (const trBlock of trBlocks) {
-        // Stop at </table>
-        if (trBlock.includes('</table>')) break
-        const cells = []
-        const tdMatches = trBlock.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)
-        for (const m of tdMatches) {
-          // Strip any inner HTML tags, decode entities
-          const text = m[1].replace(/<[^>]+>/g, '').replace(/&amp;/g,'&').replace(/&nbsp;/g,' ').trim()
-          cells.push(text)
-        }
-        if (cells.length >= 10) rows.push(cells)
-      }
-
-      if (rows.length < 2) continue
-
-      // Row 0 = Par row (starts with "Par"), Row 1 = Score row (starts with "Score")
-      const parRow = rows.find(r => r[0] === 'Par')
-      const scoreRow = rows.find(r => r[0] === 'Score')
-      if (!parRow || !scoreRow) continue
-
-      // Columns: [label, h1..h9, OUT, h10..h18, IN, TOT] = 22 total
-      // Extract just the 18 hole values (skip label, skip OUT at idx 10, skip IN at idx 20, skip TOT at idx 21)
-      const extractHoles = (row) => {
-        const vals = row.slice(1) // remove label
-        // vals[0..8] = holes 1-9, vals[9] = OUT, vals[10..18] = holes 10-18, vals[19] = IN, vals[20] = TOT
-        const holes = []
-        for (let i = 0; i < vals.length; i++) {
-          if (i === 9 || i === 19 || i === 20) continue // skip OUT, IN, TOT
-          if (holes.length >= 18) break
-          holes.push(Number(vals[i]) || 0)
-        }
-        return holes
-      }
-
-      const pars = extractHoles(parRow)
-      const scores = extractHoles(scoreRow)
-
-      const holes = []
-      for (let h = 0; h < Math.min(pars.length, scores.length, 18); h++) {
-        if (pars[h] > 0 && scores[h] > 0) {
-          holes.push({ number: h + 1, par: pars[h], score: scores[h] })
-        }
-      }
-
-      if (holes.length > 0) rounds.push({ number: roundNum, holes })
-    }
-
-    rounds.sort((a, b) => a.number - b.number)
+    const json = await response.json()
+    const rounds = (json.rounds || [])
+      .filter(r => r.linescores && r.linescores.length > 0)
+      .map(r => ({
+        number: r.period,
+        displayValue: r.displayValue,
+        outScore: r.outScore,
+        inScore: r.inScore,
+        totalStrokes: r.value,
+        holes: r.linescores.map((h, i) => ({
+          number: i + 1,
+          par: h.par,
+          score: h.value,
+          scoreType: h.scoreType?.name || 'PAR',
+        }))
+      }))
     res.json({ rounds })
   } catch (err) {
-    console.error('getScorecard error:', err.message, err.stack)
+    console.error('getScorecard error:', err.message)
     res.status(500).json({ error: err.message })
   }
 })
