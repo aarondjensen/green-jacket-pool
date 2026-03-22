@@ -55,6 +55,25 @@ export default function Players() {
     return () => { u1(); u2() }
   }, [])
 
+  // Infer missing round scores from totalScore where linescores are 0 but total doesn't match
+  const enriched = useMemo(() => rawScores.map(s => {
+    if (s.isCut || s.isWD) return s
+    const sum = (s.rd1||0) + (s.rd2||0) + (s.rd3||0) + (s.rd4||0)
+    if (sum !== (s.totalScore||0)) {
+      if (s.rd3 === 0 && s.rd4 === 0) {
+        const inferred = (s.totalScore||0) - (s.rd1||0) - (s.rd2||0)
+        if (inferred !== 0) return { ...s, rd3: inferred }
+      } else if (s.rd4 === 0) {
+        const inferred = (s.totalScore||0) - (s.rd1||0) - (s.rd2||0) - (s.rd3||0)
+        if (inferred !== 0) return { ...s, rd4: inferred }
+      }
+    }
+    return s
+  }), [rawScores])
+
+  const hasRd3 = enriched.some(s => s.rd3 !== 0 || s.rd4 !== 0)
+  const hasRd4 = enriched.some(s => s.rd4 !== 0)
+
   const worstScores = useMemo(() => {
     const active = enriched.filter(s => !s.isWD && !s.isCut)
     const liveWorst = (rdKey, laterKey) => {
@@ -69,7 +88,7 @@ export default function Players() {
       rd3: syncMeta?.worstRd3 ?? liveWorst('rd3', 'rd4'),
       rd4: syncMeta?.worstRd4 ?? liveWorst('rd4', null),
     }
-  }, [syncMeta, rawScores])
+  }, [syncMeta, enriched])
 
   const sorted = useMemo(() => {
     let players = [...enriched]
@@ -86,29 +105,10 @@ export default function Players() {
       if (!aCut && bCut) return -1
       return (a.totalScore ?? 0) - (b.totalScore ?? 0)
     })
-  }, [rawScores, search, filter])
+  }, [enriched, search, filter])
 
   const activeCount = rawScores.filter(s => !s.isCut && !s.isWD).length
   const cutCount = rawScores.filter(s => s.isCut || s.isWD).length
-  // Infer missing round scores from totalScore where linescores are 0 but total doesn't match
-  const enriched = useMemo(() => rawScores.map(s => {
-    if (s.isCut || s.isWD) return s
-    const sum = (s.rd1||0) + (s.rd2||0) + (s.rd3||0) + (s.rd4||0)
-    if (sum !== (s.totalScore||0)) {
-      // Figure out which round is missing
-      if (s.rd3 === 0 && s.rd4 === 0) {
-        const inferred = (s.totalScore||0) - (s.rd1||0) - (s.rd2||0)
-        if (inferred !== 0) return { ...s, rd3: inferred }
-      } else if (s.rd4 === 0) {
-        const inferred = (s.totalScore||0) - (s.rd1||0) - (s.rd2||0) - (s.rd3||0)
-        if (inferred !== 0) return { ...s, rd4: inferred }
-      }
-    }
-    return s
-  }), [rawScores])
-
-  const hasRd3 = enriched.some(s => s.rd3 !== 0 || s.rd4 !== 0)
-  const hasRd4 = enriched.some(s => s.rd4 !== 0)
 
   const cols = `2rem 1fr 2.2rem 2.2rem${hasRd3 ? ' 2.2rem' : ''}${hasRd4 ? ' 2.2rem' : ''} 2.8rem`
 
