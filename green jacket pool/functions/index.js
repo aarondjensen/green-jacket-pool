@@ -106,6 +106,31 @@ function parseLinescoreValue(player, roundIndex, maxScore) {
   return 0
 }
 
+// Returns the worst (highest) round score for a given round index,
+// only considering non-WD, non-cut players who actually played that round.
+// Returns null if no players have played that round yet.
+function getWorstRoundScore(competitors, roundIndex) {
+  let worst = null
+  competitors.forEach(p => {
+    const status = p.status?.displayValue || ''
+    const isCut = p.status?.type?.name === 'STATUS_CUT' || status === 'CUT'
+    const isWD = ['WD', 'DQ'].includes(status)
+    if (isCut || isWD) return
+    const linescores = p.linescores || []
+    if (linescores.length <= roundIndex) return
+    const dv = linescores[roundIndex]?.displayValue
+    if (!dv || dv === '-') return // round not played yet
+    let score = 0
+    if (dv !== 'E') {
+      const parsed = parseInt(dv)
+      if (isNaN(parsed)) return
+      score = parsed
+    }
+    if (worst === null || score > worst) worst = score
+  })
+  return worst
+}
+
 function getMaxLinescore(competitors, roundIndex) {
   let max = 0
   competitors.forEach(p => {
@@ -181,10 +206,10 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
       lastSync: admin.firestore.FieldValue.serverTimestamp(),
       playerCount: updated,
       eventId,
-      worstRd1: rd1Max - 1,
-      worstRd2: rd2Max - 1,
-      worstRd3: rd3Max > 1 ? rd3Max - 1 : null,
-      worstRd4: rd4Max > 1 ? rd4Max - 1 : null,
+      worstRd1: getWorstRoundScore(competitors, 0),
+      worstRd2: getWorstRoundScore(competitors, 1),
+      worstRd3: getWorstRoundScore(competitors, 2),
+      worstRd4: getWorstRoundScore(competitors, 3),
     }, { merge: true })
     res.json({ success: true, updated, eventId, timestamp: new Date().toISOString() })
   } catch (err) {
@@ -322,10 +347,10 @@ exports.syncScoresScheduled = functions.pubsub
         lastSync: admin.firestore.FieldValue.serverTimestamp(),
         playerCount: competitors.length,
         eventId,
-        worstRd1: rd1Max - 1,
-        worstRd2: rd2Max - 1,
-        worstRd3: rd3Max > 1 ? rd3Max - 1 : null,
-        worstRd4: rd4Max > 1 ? rd4Max - 1 : null,
+        worstRd1: getWorstRoundScore(competitors, 0),
+        worstRd2: getWorstRoundScore(competitors, 1),
+        worstRd3: getWorstRoundScore(competitors, 2),
+        worstRd4: getWorstRoundScore(competitors, 3),
       }, { merge: true })
     } catch (err) {
       console.error('Scheduled sync error:', err)

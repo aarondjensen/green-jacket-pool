@@ -60,7 +60,6 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
     const penalty4 = worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined ? worstRoundScores.rd4 + 1 : 0
     if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) played += penalty3
     if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) played += penalty4
-    console.log(`[MC Penalty] ${s.fullName}: rd1=${rd1} rd2=${rd2} worstRd3=${worstRoundScores.rd3} pen3=${penalty3} worstRd4=${worstRoundScores.rd4} pen4=${penalty4} total=${played}`)
     return played
   }
 
@@ -215,8 +214,6 @@ export default function Leaderboard() {
 
     const rd3 = fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4')
     const rd4 = fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null)
-
-    console.log('[MC Penalty] worstRoundScores:', { ...fromMeta, rd3Live: rd3, rd4Live: rd4 })
     return { rd1: fromMeta.rd1, rd2: fromMeta.rd2, rd3, rd4 }
   }, [syncMeta, rawScores])
 
