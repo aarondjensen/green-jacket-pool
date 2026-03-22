@@ -353,9 +353,9 @@ export default function Stats() {
           icon={Star}
         >
           {(() => {
-            // All rosters must use the same column count for alignment
+            // Cap at 4 columns so rosters wrap to 2 rows instead of squishing into one
             const allRosters = [myOverlap.leaderRoster, ...myOverlap.entryOverlaps.map(e => e.fullRoster)]
-            const cols = Math.max(...allRosters.map(r => r.length))
+            const cols = Math.min(4, Math.max(...allRosters.map(r => r.length)))
 
             const RosterRow = ({ label, playerName, roster, isLeaderRow }) => (
               <div className="px-2 py-2">
