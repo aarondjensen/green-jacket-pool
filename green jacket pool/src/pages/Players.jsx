@@ -95,51 +95,81 @@ function Scorecard({ espnId, eventId }) {
   if (!rounds.length) return <p className="text-center text-gray-400 text-xs py-4">No scorecard available</p>
 
   const round = rounds.find(r => r.number === selectedRound) || rounds[rounds.length - 1]
-  const front = round.holes.slice(0, 9)
-  const back = round.holes.slice(9, 18)
   const toParStr = round.displayValue || '—'
   const toPar = parseInt(round.displayValue)
   const toParColor = toPar < 0 ? 'text-red-500' : toPar > 0 ? 'text-gray-800' : 'text-gray-500'
 
-  const renderHalf = (holes, label) => (
-    <div className="overflow-x-auto px-3 py-1">
-      <table className="text-center border-collapse text-xs" style={{tableLayout: 'fixed', width: 'max-content', minWidth: '100%', maxWidth: '460px'}}>
-        <colgroup>
-          <col style={{width: '3rem'}} />
-          {holes.map(h => <col key={h.number} style={{width: '2rem'}} />)}
-          <col style={{width: '2.5rem'}} />
-        </colgroup>
-        <thead>
-          <tr className="bg-gray-50">
-            <td className="text-left text-gray-400 font-semibold px-2 py-1.5 uppercase text-xs">Hole</td>
-            {holes.map(h => <td key={h.number} className="text-gray-400 font-semibold py-1.5">{h.number}</td>)}
-            <td className="text-gray-500 font-bold py-1.5 px-1">{label}</td>
-          </tr>
-          <tr className="bg-gray-50/50">
-            <td className="text-left text-gray-300 px-2 py-1">Par</td>
-            {holes.map(h => <td key={h.number} className="text-gray-300 py-1">{h.par}</td>)}
-            <td className="text-gray-400 font-semibold py-1 px-1">{holes.reduce((s, h) => s + h.par, 0)}</td>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td className="text-left text-gray-500 px-2 py-2 font-medium">Score</td>
-            {holes.map(h => {
-              const st = scoreTypeStyle(h.scoreType)
-              return (
-                <td key={h.number} className="py-2">
-                  <div className={`w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto ${st.bg} ${st.text} ${st.shape}`}>
-                    {h.score}
-                  </div>
-                </td>
-              )
-            })}
-            <td className="py-2 px-1 font-bold text-gray-700">{holes.reduce((s, h) => s + h.score, 0)}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  )
+  // Augusta National pars for all 18 holes — used to fill unplayed slots
+  const AUGUSTA_PARS = [4,5,4,3,4,3,4,5,4, 4,4,3,5,4,5,3,4,4]
+
+  // Always build a full 9-hole half regardless of how many holes have been played.
+  // The API may return holes sequentially (not by hole number) so we look up by
+  // hole number across ALL returned holes rather than slicing first.
+  const padHalf = (allHoles, startHole) =>
+    Array.from({ length: 9 }, (_, i) => {
+      const holeNum = startHole + i
+      // Match by explicit hole number first, then fall back to positional index
+      const played = allHoles.find(h => h.number === holeNum)
+        || (startHole === 1 ? allHoles[i] : allHoles[9 + i])
+      if (played && played.score != null) return { ...played, number: holeNum }
+      return { number: holeNum, par: AUGUSTA_PARS[holeNum - 1], score: null, scoreType: null }
+    })
+
+  const front = padHalf(round.holes, 1)
+  const back  = padHalf(round.holes, 10)
+
+  const renderHalf = (holes, label) => {
+    const playedScores = holes.filter(h => h.score !== null)
+    const subtotal = playedScores.reduce((s, h) => s + h.score, 0)
+    const parTotal = holes.reduce((s, h) => s + h.par, 0)
+    return (
+      <div className="overflow-x-auto px-3 py-1">
+        <table className="text-center border-collapse text-xs" style={{tableLayout: 'fixed', width: 'max-content', minWidth: '100%', maxWidth: '460px'}}>
+          <colgroup>
+            <col style={{width: '3rem'}} />
+            {holes.map(h => <col key={h.number} style={{width: '2rem'}} />)}
+            <col style={{width: '2.5rem'}} />
+          </colgroup>
+          <thead>
+            <tr className="bg-gray-50">
+              <td className="text-left text-gray-400 font-semibold px-2 py-1.5 uppercase text-xs">Hole</td>
+              {holes.map(h => <td key={h.number} className="text-gray-400 font-semibold py-1.5">{h.number}</td>)}
+              <td className="text-gray-500 font-bold py-1.5 px-1">{label}</td>
+            </tr>
+            <tr className="bg-gray-50/50">
+              <td className="text-left text-gray-300 px-2 py-1">Par</td>
+              {holes.map(h => <td key={h.number} className="text-gray-300 py-1">{h.par}</td>)}
+              <td className="text-gray-400 font-semibold py-1 px-1">{parTotal}</td>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="text-left text-gray-500 px-2 py-2 font-medium">Score</td>
+              {holes.map(h => {
+                if (h.score === null) {
+                  // Unplayed hole — show a neutral dash
+                  return (
+                    <td key={h.number} className="py-2">
+                      <div className="w-6 h-6 flex items-center justify-center text-xs text-gray-200 font-bold mx-auto">—</div>
+                    </td>
+                  )
+                }
+                const st = scoreTypeStyle(h.scoreType)
+                return (
+                  <td key={h.number} className="py-2">
+                    <div className={`w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto ${st.bg} ${st.text} ${st.shape}`}>
+                      {h.score}
+                    </div>
+                  </td>
+                )
+              })}
+              <td className="py-2 px-1 font-bold text-gray-700">{playedScores.length > 0 ? subtotal : '—'}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    )
+  }
 
   return (
     <div className="border-t border-gray-100 bg-gray-50/30">
@@ -166,7 +196,7 @@ function Scorecard({ espnId, eventId }) {
         </div>
       </div>
       {renderHalf(front, 'OUT')}
-      {back.length > 0 && renderHalf(back, 'IN')}
+      {renderHalf(back, 'IN')}
     </div>
   )
 }
