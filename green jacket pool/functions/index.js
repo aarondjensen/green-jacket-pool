@@ -232,8 +232,17 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
       const rd1 = parseLinescoreValue(player, 0, rd1Max)
       const rd2 = parseLinescoreValue(player, 1, rd2Max)
       const rd3 = parseLinescoreValue(player, 2, rd3Max)
-      const rd4 = parseLinescoreValue(player, 3, rd4Max)
-      const totalScore = rd1 + rd2 + rd3 + rd4
+      // Use ESPN's authoritative total (statistics array) rather than summing linescores.
+      // The per-round linescore for the current round can lag or return '-' while the
+      // total score is already updated — back-calculating rd4 from the total is more reliable.
+      const espnTotal = (!isCut && !isWD) ? getEspnTotal(player) : null
+      const rd4Linescore = parseLinescoreValue(player, 3, rd4Max)
+      const rd4 = (espnTotal !== null && espnTotal !== undefined)
+        ? espnTotal - rd1 - rd2 - rd3   // authoritative: back-calculate from total
+        : rd4Linescore                   // fallback for cut/WD players
+      const totalScore = (espnTotal !== null && espnTotal !== undefined)
+        ? espnTotal
+        : rd1 + rd2 + rd3 + rd4
       const position = isCut ? 'CUT' : (player.status?.position?.displayValue || '-')
       const thru = getThru(player, isCut)
       const headshot = player.athlete?.headshot?.href ||
@@ -374,8 +383,17 @@ exports.syncScoresScheduled = functions.pubsub
         const rd1 = parseLinescoreValue(player, 0, rd1Max)
         const rd2 = parseLinescoreValue(player, 1, rd2Max)
         const rd3 = parseLinescoreValue(player, 2, rd3Max)
-        const rd4 = parseLinescoreValue(player, 3, rd4Max)
-        const totalScore = rd1 + rd2 + rd3 + rd4
+        // Use ESPN's authoritative total (statistics array) rather than summing linescores.
+        // The per-round linescore for the current round can lag or return '-' while the
+        // total score is already updated — back-calculating rd4 from the total is more reliable.
+        const espnTotal = (!isCut && !isWD) ? getEspnTotal(player) : null
+        const rd4Linescore = parseLinescoreValue(player, 3, rd4Max)
+        const rd4 = (espnTotal !== null && espnTotal !== undefined)
+          ? espnTotal - rd1 - rd2 - rd3   // authoritative: back-calculate from total
+          : rd4Linescore                         // fallback for cut/WD players
+        const totalScore = (espnTotal !== null && espnTotal !== undefined)
+          ? espnTotal
+          : rd1 + rd2 + rd3 + rd4
         const headshot = player.athlete?.headshot?.href ||
           `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
         const docId = normalizeName(fullName).replace(/\s+/g, '_')
