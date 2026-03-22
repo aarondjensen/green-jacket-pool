@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { db, collection, onSnapshot, doc } from '../lib/firebase'
-import { Search } from 'lucide-react'
+import { Search, ChevronDown } from 'lucide-react'
 
 const fmtRound = (val) => {
   if (val === null || val === undefined) return '—'
@@ -38,12 +38,138 @@ const lastName = (full) => {
   return parts.length > 1 ? parts.slice(1).join(' ') : full
 }
 
+const holeScoreColor = (score, par) => {
+  if (score == null || par == null) return 'text-gray-400'
+  const diff = score - par
+  if (diff <= -2) return 'bg-yellow-400 text-white rounded-full' // eagle or better
+  if (diff === -1) return 'bg-red-500 text-white rounded-full'   // birdie
+  if (diff === 0) return 'text-gray-600'                          // par
+  if (diff === 1) return 'bg-gray-800 text-white'                  // bogey (square)
+  return 'bg-blue-700 text-white'                                  // double+
+}
+
+const holeScoreShape = (score, par) => {
+  if (score == null || par == null) return ''
+  const diff = score - par
+  if (diff <= -2) return 'rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto'
+  if (diff === -1) return 'rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto'
+  if (diff >= 1) return 'w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto'
+  return 'w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto'
+}
+
+// Scorecard for one player — fetches ESPN data on mount
+function Scorecard({ espnId, eventId, fullName }) {
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    if (!espnId || !eventId) { setError('No player ID'); setLoading(false); return }
+    const url = `https://site.api.espn.com/apis/site/v2/sports/golf/players/${espnId}/scorecards?event=${eventId}`
+    fetch(url)
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(json => { setData(json); setLoading(false) })
+      .catch(e => { setError(`Failed to load scorecard`); setLoading(false) })
+  }, [espnId, eventId])
+
+  if (loading) return (
+    <div className="flex items-center justify-center py-6">
+      <div className="w-5 h-5 border-2 border-masters-green border-t-transparent rounded-full animate-spin" />
+    </div>
+  )
+  if (error) return <p className="text-center text-gray-400 text-xs py-4">{error}</p>
+
+  const rounds = data?.rounds || []
+  if (!rounds.length) return <p className="text-center text-gray-400 text-xs py-4">No scorecard available</p>
+
+  return (
+    <div className="border-t border-gray-100 bg-gray-50/50">
+      {rounds.map((round, ri) => {
+        const holes = round.holes || []
+        if (!holes.length) return null
+        const front = holes.slice(0, 9)
+        const back = holes.slice(9, 18)
+        const frontScore = front.reduce((s, h) => s + (h.score ?? 0), 0)
+        const backScore = back.reduce((s, h) => s + (h.score ?? 0), 0)
+        const frontPar = front.reduce((s, h) => s + (h.par ?? 0), 0)
+        const backPar = back.reduce((s, h) => s + (h.par ?? 0), 0)
+        const totalStrokes = holes.reduce((s, h) => s + (h.score ?? 0), 0)
+        const totalPar = holes.reduce((s, h) => s + (h.par ?? 0), 0)
+        const toPar = totalStrokes - totalPar
+
+        const renderHoles = (holeSet, startIdx) => (
+          <div className="overflow-x-auto">
+            <table className="w-full text-center border-collapse" style={{minWidth: '100%'}}>
+              <thead>
+                <tr className="bg-masters-dark/5">
+                  <td className="text-left text-xs text-gray-500 font-semibold px-2 py-1 w-12">Hole</td>
+                  {holeSet.map((h, i) => (
+                    <td key={i} className="text-xs text-gray-500 font-semibold py-1 w-8">{h.number ?? (startIdx + i + 1)}</td>
+                  ))}
+                  <td className="text-xs text-gray-500 font-semibold py-1 px-2">{startIdx === 0 ? 'OUT' : 'IN'}</td>
+                </tr>
+                <tr className="bg-gray-100/60">
+                  <td className="text-left text-xs text-gray-400 px-2 py-1">Par</td>
+                  {holeSet.map((h, i) => (
+                    <td key={i} className="text-xs text-gray-400 py-1">{h.par ?? '—'}</td>
+                  ))}
+                  <td className="text-xs text-gray-400 py-1 px-2">{startIdx === 0 ? frontPar : backPar}</td>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="text-left text-xs text-gray-500 px-2 py-1.5 font-medium">Score</td>
+                  {holeSet.map((h, i) => (
+                    <td key={i} className="py-1.5">
+                      {h.score != null ? (
+                        <div className={`${holeScoreShape(h.score, h.par)} ${holeScoreColor(h.score, h.par)}`}>
+                          {h.score}
+                        </div>
+                      ) : <span className="text-gray-300 text-xs">—</span>}
+                    </td>
+                  ))}
+                  <td className="py-1.5 px-2 text-xs font-bold text-gray-700">
+                    {startIdx === 0 ? frontScore || '—' : backScore || '—'}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )
+
+        const toParStr = toPar === 0 ? 'E' : toPar > 0 ? `+${toPar}` : `${toPar}`
+        const toParColor = toPar < 0 ? 'text-red-500' : toPar > 0 ? 'text-gray-800' : 'text-gray-500'
+
+        return (
+          <div key={ri} className="border-b border-gray-100 last:border-0">
+            <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-gray-100">
+              <span className="text-xs font-bold text-masters-dark/70 uppercase tracking-wider">Round {round.number ?? ri + 1}</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-400">{totalStrokes} strokes</span>
+                <span className={`text-sm font-bold ${toParColor}`}>{toParStr}</span>
+              </div>
+            </div>
+            {renderHoles(front, 0)}
+            {back.length > 0 && renderHoles(back, 9)}
+            <div className="flex justify-end px-3 py-1.5 bg-white border-t border-gray-100">
+              <span className="text-xs text-gray-400 mr-2">TOT</span>
+              <span className="text-xs font-bold text-gray-700">{totalStrokes}</span>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function Players() {
   const [rawScores, setRawScores] = useState([])
   const [syncMeta, setSyncMeta] = useState(null)
   const [search, setSearch] = useState('')
   const [showSearch, setShowSearch] = useState(false)
   const [filter, setFilter] = useState('all')
+  const [expandedId, setExpandedId] = useState(null)
+  const [eventId, setEventId] = useState(null)
 
   useEffect(() => {
     const u1 = onSnapshot(collection(db, 'golferScores'), snap => {
@@ -52,10 +178,12 @@ export default function Players() {
     const u2 = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
       if (snap.exists()) setSyncMeta(snap.data())
     })
-    return () => { u1(); u2() }
+    const u3 = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
+      if (snap.exists() && snap.data().espnEventId) setEventId(snap.data().espnEventId)
+    })
+    return () => { u1(); u2(); u3() }
   }, [])
 
-  // Infer missing round scores from totalScore where linescores are 0 but total doesn't match
   const enriched = useMemo(() => rawScores.map(s => {
     if (s.isCut || s.isWD) return s
     const sum = (s.rd1||0) + (s.rd2||0) + (s.rd3||0) + (s.rd4||0)
@@ -75,6 +203,12 @@ export default function Players() {
   const hasRd4 = enriched.some(s => s.rd4 !== 0)
 
   const worstScores = useMemo(() => {
+    const fromMeta = {
+      rd1: syncMeta?.worstRd1 ?? null,
+      rd2: syncMeta?.worstRd2 ?? null,
+      rd3: syncMeta?.worstRd3 ?? null,
+      rd4: syncMeta?.worstRd4 ?? null,
+    }
     const active = enriched.filter(s => !s.isWD && !s.isCut)
     const liveWorst = (rdKey, laterKey) => {
       const played = active.filter(s =>
@@ -83,10 +217,10 @@ export default function Players() {
       return played.length > 0 ? Math.max(...played.map(s => s[rdKey])) : null
     }
     return {
-      rd1: syncMeta?.worstRd1 ?? liveWorst('rd1', 'rd2'),
-      rd2: syncMeta?.worstRd2 ?? liveWorst('rd2', 'rd3'),
-      rd3: syncMeta?.worstRd3 ?? liveWorst('rd3', 'rd4'),
-      rd4: syncMeta?.worstRd4 ?? liveWorst('rd4', null),
+      rd1: fromMeta.rd1 !== null ? fromMeta.rd1 : liveWorst('rd1', 'rd2'),
+      rd2: fromMeta.rd2 !== null ? fromMeta.rd2 : liveWorst('rd2', 'rd3'),
+      rd3: fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4'),
+      rd4: fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null),
     }
   }, [syncMeta, enriched])
 
@@ -109,8 +243,7 @@ export default function Players() {
 
   const activeCount = rawScores.filter(s => !s.isCut && !s.isWD).length
   const cutCount = rawScores.filter(s => s.isCut || s.isWD).length
-
-  const cols = `2rem 1fr 2.2rem 2.2rem${hasRd3 ? ' 2.2rem' : ''}${hasRd4 ? ' 2.2rem' : ''} 2.8rem`
+  const cols = `2rem 1fr 2.2rem 2.2rem${hasRd3 ? ' 2.2rem' : ''}${hasRd4 ? ' 2.2rem' : ''} 2.8rem 1.2rem`
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -151,9 +284,8 @@ export default function Players() {
         ))}
       </div>
 
-
-
       <div className="bg-white rounded-2xl border border-masters-light overflow-hidden shadow-sm">
+        {/* Column headers */}
         <div className="grid border-b border-gray-100 px-3 py-2 bg-gray-50/80" style={{gridTemplateColumns: cols}}>
           <span />
           <span className="text-xs font-bold text-gray-400">PLAYER</span>
@@ -162,6 +294,7 @@ export default function Players() {
           {hasRd3 && <span className={`text-xs font-bold text-center ${worstScores.rd3 !== null ? 'text-orange-400' : 'text-gray-400'}`}>R3</span>}
           {hasRd4 && <span className={`text-xs font-bold text-center ${worstScores.rd4 !== null ? 'text-orange-400' : 'text-gray-400'}`}>R4</span>}
           <span className="text-xs font-bold text-gray-400 text-right">TOT</span>
+          <span />
         </div>
 
         <div className="divide-y divide-gray-50">
@@ -173,6 +306,7 @@ export default function Players() {
             const showCutLine = isMC && !prevIsMC
             const isWorstR3 = hasRd3 && worstScores.rd3 !== null && s.rd3 === worstScores.rd3 && !isMC
             const isWorstR4 = hasRd4 && worstScores.rd4 !== null && s.rd4 === worstScores.rd4 && !isMC
+            const isExpanded = expandedId === s.id
 
             return (
               <div key={s.id}>
@@ -183,7 +317,9 @@ export default function Players() {
                     <div className="h-px flex-1 bg-red-200" />
                   </div>
                 )}
-                <div className={`grid items-center px-3 py-2 transition-colors hover:bg-gray-50/50 ${isMC ? 'opacity-50' : ''}`}
+                <button
+                  onClick={() => setExpandedId(isExpanded ? null : s.id)}
+                  className={`w-full grid items-center px-3 py-2 transition-colors text-left ${isExpanded ? 'bg-masters-green/5' : 'hover:bg-gray-50/50'} ${isMC ? 'opacity-50' : ''}`}
                   style={{gridTemplateColumns: cols}}>
                   <div className="flex-shrink-0">
                     {s.headshot
@@ -194,27 +330,33 @@ export default function Players() {
                   <span className={`text-xs text-center ${roundColor(s.rd1, false)}`}>{fmtRound(s.rd1)}</span>
                   <span className={`text-xs text-center ${roundColor(s.rd2, false)}`}>{fmtRound(s.rd2)}</span>
                   {hasRd3 && (
-                    <span className={`text-xs text-center ${isWorstR3 ? '' : roundColor(s.rd3 !== 0 ? s.rd3 : (hasRd3 && !isMC ? 0 : null), false)}`}>
+                    <span className={`text-xs text-center ${isWorstR3 ? '' : roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false)}`}>
                       {isWorstR3
                         ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd3)}</span>
-                        : (!isMC || s.rd3 !== 0)
-                          ? fmtRound(s.rd3)
-                          : '—'}
+                        : (!isMC ? fmtRound(s.rd3) : (s.rd3 !== 0 ? fmtRound(s.rd3) : '—'))}
                     </span>
                   )}
                   {hasRd4 && (
-                    <span className={`text-xs text-center ${isWorstR4 ? '' : roundColor(s.rd4 !== 0 ? s.rd4 : (hasRd4 && !isMC ? 0 : null), false)}`}>
+                    <span className={`text-xs text-center ${isWorstR4 ? '' : roundColor(s.rd4 !== 0 ? s.rd4 : null, false)}`}>
                       {isWorstR4
                         ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd4)}</span>
-                        : (!isMC || s.rd4 !== 0)
-                          ? fmtRound(s.rd4)
-                          : '—'}
+                        : s.rd4 !== 0 ? fmtRound(s.rd4) : '—'}
                     </span>
                   )}
                   <span className={`text-sm text-right ${totalColor(s)}`}>
                     {isMC ? (s.isWD ? 'WD' : 'MC') : fmtTotal(s)}
                   </span>
-                </div>
+                  <ChevronDown size={12} className={`text-gray-300 ml-1 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                </button>
+
+                {isExpanded && s.espnId && eventId && (
+                  <Scorecard espnId={s.espnId} eventId={eventId} fullName={s.fullName} />
+                )}
+                {isExpanded && (!s.espnId || !eventId) && (
+                  <div className="px-4 py-3 text-xs text-gray-400 text-center border-t border-gray-100 bg-gray-50/50">
+                    Scorecard not available
+                  </div>
+                )}
               </div>
             )
           })}
