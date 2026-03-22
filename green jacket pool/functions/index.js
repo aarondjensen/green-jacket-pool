@@ -386,3 +386,20 @@ exports.syncScoresScheduled = functions.pubsub
     }
     return null
   })
+
+// ── GET SCORECARD — proxies ESPN scorecard API to avoid CORS ─────────────────
+exports.getScorecard = functions.https.onRequest(async (req, res) => {
+  res.set(cors)
+  if (req.method === 'OPTIONS') return handleOptions(res)
+  const { espnId, eventId } = req.query
+  if (!espnId || !eventId) return res.status(400).json({ error: 'espnId and eventId required' })
+  try {
+    const url = `https://site.api.espn.com/apis/site/v2/sports/golf/players/${espnId}/scorecards?event=${eventId}&_=${Date.now()}`
+    const response = await fetch(url, { headers: HEADERS })
+    if (!response.ok) throw new Error(`ESPN ${response.status}`)
+    const json = await response.json()
+    res.json(json)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})

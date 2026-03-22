@@ -57,7 +57,9 @@ const holeScoreShape = (score, par) => {
   return 'w-6 h-6 flex items-center justify-center text-xs font-bold mx-auto'
 }
 
-// Scorecard for one player — fetches ESPN data on mount
+const SCORECARD_URL = 'https://us-central1-green-jacket-pool.cloudfunctions.net/getScorecard'
+
+// Scorecard for one player — fetches via Cloud Function proxy (avoids CORS)
 function Scorecard({ espnId, eventId, fullName }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -65,11 +67,10 @@ function Scorecard({ espnId, eventId, fullName }) {
 
   useEffect(() => {
     if (!espnId || !eventId) { setError('No player ID'); setLoading(false); return }
-    const url = `https://site.api.espn.com/apis/site/v2/sports/golf/players/${espnId}/scorecards?event=${eventId}`
-    fetch(url)
+    fetch(`${SCORECARD_URL}?espnId=${espnId}&eventId=${eventId}`)
       .then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(json => { setData(json); setLoading(false) })
-      .catch(e => { setError(`Failed to load scorecard`); setLoading(false) })
+      .catch(e => { setError('Scorecard unavailable'); setLoading(false) })
   }, [espnId, eventId])
 
   if (loading) return (
