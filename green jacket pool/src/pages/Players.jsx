@@ -102,18 +102,23 @@ function Scorecard({ espnId, eventId }) {
   const toParColor = toPar < 0 ? 'text-red-500' : toPar > 0 ? 'text-gray-800' : 'text-gray-500'
 
   const renderHalf = (holes, label) => (
-    <div className="overflow-x-auto">
-      <table className="w-full text-center border-collapse text-xs">
+    <div className="overflow-x-auto px-3 py-1">
+      <table className="text-center border-collapse text-xs" style={{tableLayout: 'fixed', width: 'max-content', minWidth: '100%', maxWidth: '460px'}}>
+        <colgroup>
+          <col style={{width: '3rem'}} />
+          {holes.map(h => <col key={h.number} style={{width: '2rem'}} />)}
+          <col style={{width: '2.5rem'}} />
+        </colgroup>
         <thead>
           <tr className="bg-gray-50">
-            <td className="text-left text-gray-400 font-semibold px-2 py-1.5 w-10 uppercase text-xs">Hole</td>
-            {holes.map(h => <td key={h.number} className="text-gray-400 font-semibold py-1.5 w-8">{h.number}</td>)}
-            <td className="text-gray-500 font-bold py-1.5 px-2">{label}</td>
+            <td className="text-left text-gray-400 font-semibold px-2 py-1.5 uppercase text-xs">Hole</td>
+            {holes.map(h => <td key={h.number} className="text-gray-400 font-semibold py-1.5">{h.number}</td>)}
+            <td className="text-gray-500 font-bold py-1.5 px-1">{label}</td>
           </tr>
           <tr className="bg-gray-50/50">
             <td className="text-left text-gray-300 px-2 py-1">Par</td>
             {holes.map(h => <td key={h.number} className="text-gray-300 py-1">{h.par}</td>)}
-            <td className="text-gray-400 font-semibold py-1 px-2">{holes.reduce((s, h) => s + h.par, 0)}</td>
+            <td className="text-gray-400 font-semibold py-1 px-1">{holes.reduce((s, h) => s + h.par, 0)}</td>
           </tr>
         </thead>
         <tbody>
@@ -129,7 +134,7 @@ function Scorecard({ espnId, eventId }) {
                 </td>
               )
             })}
-            <td className="py-2 px-2 font-bold text-gray-700">{holes.reduce((s, h) => s + h.score, 0)}</td>
+            <td className="py-2 px-1 font-bold text-gray-700">{holes.reduce((s, h) => s + h.score, 0)}</td>
           </tr>
         </tbody>
       </table>
