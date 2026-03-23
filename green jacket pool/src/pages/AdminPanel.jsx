@@ -131,36 +131,26 @@ function GroupsTab() {
         return null
       }
 
-      // ── Try DataGolf first (available before ESPN posts the field) ──
+      // ── Try DataGolf first via Cloud Function scraper (no API key needed) ──
       try {
-        const dgResp = await fetch('https://feeds.datagolf.com/field-updates?tour=pga&file_format=json', {
-          headers: { Accept: 'application/json' }
-        })
+        const dgResp = await fetch('https://us-central1-green-jacket-pool.cloudfunctions.net/scrapeDatagolfField')
         if (dgResp.ok) {
           const dgData = await dgResp.json()
-          const field = dgData?.field || []
-          tournamentName = dgData?.event_name || ''
-          if (field.length > 0) {
-            players = field.map((p, i) => {
-              const raw = p.player_name || ''
-              let name = raw
-              if (raw.includes(',')) {
-                const parts = raw.split(',')
-                name = `${parts[1]?.trim()} ${parts[0]?.trim()}`
-              }
-              name = name.trim()
+          if (dgData.success && dgData.players?.length > 0) {
+            tournamentName = dgData.tournamentName || ''
+            players = dgData.players.map(p => {
               // Enrich with cached espnId + headshot where available
-              const cached = enrichFromCache(name)
+              const cached = enrichFromCache(p.name)
               return {
-                name,
-                espnId: cached?.espnId || `dg_${p.dg_id || i}`,
+                name: p.name,
+                espnId: cached?.espnId || `dg_${p.name.replace(/\s+/g, '_').toLowerCase()}`,
                 headshot: cached?.headshot || '',
               }
-            }).filter(p => p.name).sort((a, b) => a.name.localeCompare(b.name))
+            })
             source = 'DataGolf'
           }
         }
-      } catch (_) { /* DataGolf failed — fall through to ESPN */ }
+      } catch (_) { /* DataGolf scrape failed — fall through to ESPN */ }
 
       // ── Try ESPN if DataGolf came up empty ──
       if (players.length === 0 && eventId) {
@@ -191,11 +181,12 @@ function GroupsTab() {
       }
 
       // ── Confirm with admin before loading ──
-      const label = tournamentName || 'this tournament'
+      const label = tournamentName || 'Unknown tournament'
       const confirmed = window.confirm(
         `Load field from ${source}?\n\n` +
         `Tournament: ${label}\n` +
         `Players: ${players.length}\n\n` +
+        `⚠️ Verify this is the correct tournament before confirming.\n` +
         `This will replace the current player database.`
       )
       if (!confirmed) {

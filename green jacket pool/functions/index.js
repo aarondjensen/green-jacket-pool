@@ -512,3 +512,68 @@ exports.resetTournament = functions.https.onRequest(async (req, res) => {
     res.status(500).json({ success: false, error: err.message })
   }
 })
+
+// ── SCRAPE DATAGOLF FIELD — parses datagolf.com/fields/pga-tour HTML server-side ──
+// Runs server-side to avoid CORS issues and get around the API key requirement.
+exports.scrapeDatagolfField = functions.https.onRequest(async (req, res) => {
+  res.set(cors)
+  if (req.method === 'OPTIONS') return handleOptions(res)
+  try {
+    const resp = await fetch('https://datagolf.com/fields/pga-tour', {
+      headers: {
+        ...HEADERS,
+        'Accept': 'text/html,application/xhtml+xml',
+      }
+    })
+    if (!resp.ok) throw new Error(`DataGolf returned ${resp.status}`)
+    const html = await resp.text()
+
+    // ── Extract tournament name from <title> or <h1> ──
+    const titleMatch = html.match(/<title>([^<]+)<\/title>/)
+    // Title format: "Texas Children's Houston Open | Field List & Tee Times | Data Golf"
+    const tournamentName = titleMatch
+      ? titleMatch[1].split('|')[0].trim()
+      : ''
+
+    // ── Extract player names from the highlight player <select> dropdown ──
+    // Names appear as: <option value="...">Last, First</option>
+    const optionMatches = [...html.matchAll(/<option[^>]*>([^<]+),\s*([^<]+)<\/option>/g)]
+
+    let players = []
+    if (optionMatches.length > 0) {
+      players = optionMatches
+        .map(m => {
+          const last = m[1].trim()
+          const first = m[2].trim()
+          if (!last || !first) return null
+          // Convert "Last, First" → "First Last"
+          return { name: `${first} ${last}`, espnId: '', headshot: '' }
+        })
+        .filter(Boolean)
+        .filter(p => p.name.length > 3)
+        // Remove duplicates
+        .filter((p, i, arr) => arr.findIndex(x => x.name === p.name) === i)
+        .sort((a, b) => a.name.localeCompare(b.name))
+    }
+
+    // ── Fallback: parse table rows if dropdown was empty ──
+    if (players.length === 0) {
+      // Look for player names in table cells — they appear as plain text
+      const tdMatches = [...html.matchAll(/<td[^>]*class="[^"]*player[^"]*"[^>]*>([^<]+)<\/td>/gi)]
+      players = tdMatches
+        .map(m => ({ name: m[1].trim(), espnId: '', headshot: '' }))
+        .filter(p => p.name.length > 3 && p.name.includes(' '))
+        .filter((p, i, arr) => arr.findIndex(x => x.name === p.name) === i)
+        .sort((a, b) => a.name.localeCompare(b.name))
+    }
+
+    if (players.length === 0) {
+      return res.json({ success: false, error: 'Could not parse field from DataGolf page. Layout may have changed.' })
+    }
+
+    res.json({ success: true, players, tournamentName, count: players.length })
+  } catch (err) {
+    console.error('scrapeDatagolfField error:', err)
+    res.status(500).json({ success: false, error: err.message })
+  }
+})
