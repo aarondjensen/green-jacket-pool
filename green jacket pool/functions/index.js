@@ -515,7 +515,8 @@ exports.resetTournament = functions.https.onRequest(async (req, res) => {
 
 // ── SCRAPE DATAGOLF FIELD — parses datagolf.com/fields/pga-tour HTML server-side ──
 // Runs server-side to avoid CORS issues and get around the API key requirement.
-exports.scrapeDatagolfField = functions.https.onRequest(async (req, res) => {
+// Increased timeout + memory for HTML fetch/parse
+exports.scrapeDatagolfField = functions.runWith({ timeoutSeconds: 120, memory: '512MB' }).https.onRequest(async (req, res) => {
   res.set(cors)
   if (req.method === 'OPTIONS') return handleOptions(res)
   try {
