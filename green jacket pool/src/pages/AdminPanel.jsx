@@ -98,32 +98,119 @@ function GroupsTab() {
     setEspnLoading(true)
     setEspnError('')
     try {
-      const resp = await fetch(
-        `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`,
-        { headers: { Accept: 'application/json' } }
-      )
-      if (!resp.ok) throw new Error(`ESPN ${resp.status}`)
-      const data = await resp.json()
-      const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
-      if (competitors.length === 0) {
-        setEspnError('No players in this event yet — the field may not be posted. Try a different event ID or paste manually.')
+      let players = []
+      let tournamentName = ''
+      let source = ''
+
+      // ── Load Firestore player cache for headshot/espnId enrichment ──
+      let cachedByName = {}
+      try {
+        const cacheSnap = await getDocs(collection(db, 'players'))
+        cacheSnap.forEach(d => {
+          const data = d.data()
+          if (data.name) {
+            // Index by normalized name for fuzzy matching
+            const key = data.name.toLowerCase().trim()
+            cachedByName[key] = data
+            // Also index by last name for partial matching
+            const lastName = key.split(' ').slice(-1)[0]
+            if (!cachedByName[lastName]) cachedByName[lastName] = data
+          }
+        })
+      } catch (_) { /* cache unavailable */ }
+
+      const enrichFromCache = (name) => {
+        const key = name.toLowerCase().trim()
+        if (cachedByName[key]) return cachedByName[key]
+        const lastName = key.split(' ').slice(-1)[0]
+        if (cachedByName[lastName]) return cachedByName[lastName]
+        // Partial match
+        for (const [k, v] of Object.entries(cachedByName)) {
+          if (k.includes(key) || key.includes(k)) return v
+        }
+        return null
+      }
+
+      // ── Try DataGolf first (available before ESPN posts the field) ──
+      try {
+        const dgResp = await fetch('https://feeds.datagolf.com/field-updates?tour=pga&file_format=json', {
+          headers: { Accept: 'application/json' }
+        })
+        if (dgResp.ok) {
+          const dgData = await dgResp.json()
+          const field = dgData?.field || []
+          tournamentName = dgData?.event_name || ''
+          if (field.length > 0) {
+            players = field.map((p, i) => {
+              const raw = p.player_name || ''
+              let name = raw
+              if (raw.includes(',')) {
+                const parts = raw.split(',')
+                name = `${parts[1]?.trim()} ${parts[0]?.trim()}`
+              }
+              name = name.trim()
+              // Enrich with cached espnId + headshot where available
+              const cached = enrichFromCache(name)
+              return {
+                name,
+                espnId: cached?.espnId || `dg_${p.dg_id || i}`,
+                headshot: cached?.headshot || '',
+              }
+            }).filter(p => p.name).sort((a, b) => a.name.localeCompare(b.name))
+            source = 'DataGolf'
+          }
+        }
+      } catch (_) { /* DataGolf failed — fall through to ESPN */ }
+
+      // ── Try ESPN if DataGolf came up empty ──
+      if (players.length === 0 && eventId) {
+        const espnResp = await fetch(
+          `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`,
+          { headers: { Accept: 'application/json' } }
+        )
+        if (espnResp.ok) {
+          const data = await espnResp.json()
+          tournamentName = data?.events?.[0]?.name || ''
+          const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
+          if (competitors.length > 0) {
+            players = competitors.map(p => ({
+              name: p.athlete?.displayName || '',
+              espnId: p.athlete?.id || '',
+              headshot: p.athlete?.headshot?.href ||
+                `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${p.athlete?.id}.png&w=96&h=70&cb=1`,
+            })).filter(p => p.name).sort((a, b) => a.name.localeCompare(b.name))
+            source = 'ESPN'
+          }
+        }
+      }
+
+      if (players.length === 0) {
+        setEspnError('No field data found from DataGolf or ESPN. The field may not be posted yet — try pasting manually.')
         setEspnLoading(false)
         return
       }
-      const players = competitors
-        .map(p => ({
-          name: p.athlete?.displayName || '',
-          espnId: p.athlete?.id || '',
-          headshot: p.athlete?.headshot?.href ||
-            `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${p.athlete?.id}.png&w=96&h=70&cb=1`,
-        }))
-        .filter(p => p.name)
-        .sort((a, b) => a.name.localeCompare(b.name))
+
+      // ── Confirm with admin before loading ──
+      const label = tournamentName || 'this tournament'
+      const confirmed = window.confirm(
+        `Load field from ${source}?\n\n` +
+        `Tournament: ${label}\n` +
+        `Players: ${players.length}\n\n` +
+        `This will replace the current player database.`
+      )
+      if (!confirmed) {
+        setEspnLoading(false)
+        return
+      }
+
       setEspnField(players)
-      // Persist to players collection — headshots cached forever
-      await savePlayersToDb(players)
+      // Persist headshots from ESPN players; DataGolf players will get headshots from cache
+      // Save players with real ESPN IDs to cache (updates headshots for any new players)
+      // Skip dg_ prefixed IDs — those are DataGolf-only and have no headshot to store
+      const toCache = players.filter(p => p.espnId && !p.espnId.startsWith('dg_') && !p.espnId.startsWith('manual_'))
+      if (toCache.length > 0) await savePlayersToDb(toCache)
     } catch (err) {
-      setEspnError('Could not load from ESPN. Check the event ID or paste manually.')
+      setEspnError('Could not load field: ' + err.message)
     }
     setEspnLoading(false)
   }
@@ -402,10 +489,10 @@ function GroupsTab() {
           )}
         </div>
         <p className="text-xs text-gray-400 mb-3">
-          Fetching from ESPN saves headshots permanently — groups can be built any time without re-fetching.
+          Fetches from DataGolf (primary) or ESPN (fallback). Headshots are cached permanently so groups can be built any time.
         </p>
 
-        {/* ESPN fetch — single input + button */}
+        {/* Field fetch — ESPN event ID used as fallback if DataGolf is empty */}
         <div className="flex gap-2 mb-3">
           <input
             type="text"
@@ -421,7 +508,7 @@ function GroupsTab() {
             disabled={espnLoading}
             className="px-4 py-2 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-60 flex items-center gap-1.5 flex-shrink-0">
             <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
-            {espnLoading ? 'Loading…' : 'Fetch'}
+            {espnLoading ? 'Loading…' : 'Fetch Field'}
           </button>
         </div>
 
@@ -1782,13 +1869,34 @@ function ResetTournamentCard() {
   const [done, setDone] = useState(false)
 
   const handleReset = async () => {
-    if (!confirm('Reset for new tournament?\n\nThis will:\n• Clear all golfer scores\n• Clear all entries (rosters)\n• Clear all groups\n• Clear cached players\n• Reset sync metadata\n• Reset tournament settings\n\nProfiles and history are preserved.')) return
+    if (!confirm('Reset for new tournament?\n\nThis will:\n• Clear all golfer scores\n• Reset sync metadata\n• Reset tournament settings (isActive, isLocked, liveScoring)\n\nEntries, profiles, and history are preserved.')) return
     setResetting(true)
     try {
-      // Use Cloud Function — runs with admin SDK so it bypasses Firestore security rules
-      const resp = await fetch('https://us-central1-green-jacket-pool.cloudfunctions.net/resetTournament')
-      const data = await resp.json()
-      if (!data.success) throw new Error(data.error || 'Reset failed')
+      // Clear golferScores collection
+      const scoresSnap = await getDocs(collection(db, 'golferScores'))
+      const batch = writeBatch(db)
+      scoresSnap.forEach(d => batch.delete(d.ref))
+      await batch.commit()
+
+      // Clear players collection (will be re-fetched for new tournament)
+      const playersSnap = await getDocs(collection(db, 'players'))
+      const batch2 = writeBatch(db)
+      playersSnap.forEach(d => batch2.delete(d.ref))
+      await batch2.commit()
+
+      // Reset syncMeta
+      await setDoc(doc(db, 'settings', 'syncMeta'), {
+        lastSync: null, playerCount: 0, eventId: '', source: '',
+      })
+
+      // Reset tournament settings — preserve entryFee, payoutSplits, countingPlayers
+      await setDoc(doc(db, 'settings', 'tournament'), {
+        isActive: false,
+        isLocked: false,
+        liveScoring: false,
+        espnEventId: '',
+      }, { merge: true })
+
       setDone(true)
       setTimeout(() => setDone(false), 4000)
     } catch (err) {
@@ -1800,7 +1908,7 @@ function ResetTournamentCard() {
   return (
     <div className="bg-red-50 border border-red-200 rounded-2xl p-4">
       <p className="text-sm font-semibold text-red-700 mb-1">Reset for New Tournament</p>
-      <p className="text-xs text-red-500 mb-3">Clears scores, entries, and groups. Keeps profiles, history, and payout settings.</p>
+      <p className="text-xs text-red-500 mb-3">Clears scores, resets sync. Keeps entries, profiles, history, and payout settings.</p>
       <button onClick={handleReset} disabled={resetting}
         className="w-full py-2.5 rounded-xl font-semibold text-sm border border-red-300 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
         {done ? <><CheckCircle size={15} className="text-green-500" /> Reset complete</> : resetting ? 'Resetting...' : '🔄 Reset for New Tournament'}
