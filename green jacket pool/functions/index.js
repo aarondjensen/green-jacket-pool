@@ -346,17 +346,22 @@ exports.getField = functions.https.onRequest(async (req, res) => {
   }
 })
 
-// ── SCHEDULED SYNC — every 1 min during tournament hours (Thu-Sun 8am-7pm ET) ──
+// ── SCHEDULED SYNC — every 1 min during tournament hours (Thu-Sun 7:30am-8pm ET) ──
 exports.syncScoresScheduled = functions.pubsub
   .schedule('every 1 minutes')
   .timeZone('America/New_York')
   .onRun(async () => {
-    const now = new Date()
-    const hour = now.getHours()
-    const day = now.getDay() // 0=Sun, 1=Mon, ..., 4=Thu, 5=Fri, 6=Sat
-    // Only run Thu(4), Fri(5), Sat(6), Sun(0) between 8am and 7pm ET
+    // Always compute current time in ET explicitly — new Date().getHours() returns UTC
+    const nowET = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })
+    const etDate = new Date(nowET)
+    const hour = etDate.getHours()
+    const minute = etDate.getMinutes()
+    const day = etDate.getDay() // 0=Sun, 1=Mon, ..., 4=Thu, 5=Fri, 6=Sat
+    // Only run Thu(4), Fri(5), Sat(6), Sun(0) between 7:30am and 8pm ET
     const isTournamentDay = [0, 4, 5, 6].includes(day)
-    if (!isTournamentDay || hour < 8 || hour >= 19) return null
+    const afterStart = hour > 7 || (hour === 7 && minute >= 30)
+    const beforeEnd = hour < 20
+    if (!isTournamentDay || !afterStart || !beforeEnd) return null
     try {
       // Always auto-discover — no hardcoded ID needed
       const eventId = await getCurrentEventId()
@@ -455,5 +460,55 @@ exports.getScorecard = functions.https.onRequest(async (req, res) => {
   } catch (err) {
     console.error('getScorecard error:', err.message)
     res.status(500).json({ error: err.message })
+  }
+})
+
+// ── RESET TOURNAMENT — clears all data for new tournament (admin SDK bypasses rules) ──
+exports.resetTournament = functions.https.onRequest(async (req, res) => {
+  res.set(cors)
+  if (req.method === 'OPTIONS') return handleOptions(res)
+  try {
+    const deleteCollection = async (collName) => {
+      const snap = await db.collection(collName).get()
+      if (snap.empty) return
+      // Firestore batch limit is 500
+      const chunks = []
+      const docs = snap.docs
+      for (let i = 0; i < docs.length; i += 400) chunks.push(docs.slice(i, i + 400))
+      for (const chunk of chunks) {
+        const batch = db.batch()
+        chunk.forEach(d => batch.delete(d.ref))
+        await batch.commit()
+      }
+    }
+
+    // Clear all tournament data
+    await deleteCollection('golferScores')
+    await deleteCollection('players')
+    await deleteCollection('entries')
+
+    // Clear groups
+    await db.collection('settings').doc('groups').set({
+      groups: [],
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    })
+
+    // Reset syncMeta
+    await db.collection('settings').doc('syncMeta').set({
+      lastSync: null, playerCount: 0, eventId: '', source: '',
+    })
+
+    // Reset tournament settings — preserve entryFee, payoutSplits, countingPlayers
+    await db.collection('settings').doc('tournament').set({
+      isActive: false,
+      isLocked: false,
+      liveScoring: false,
+      espnEventId: '',
+    }, { merge: true })
+
+    res.json({ success: true })
+  } catch (err) {
+    console.error('resetTournament error:', err)
+    res.status(500).json({ success: false, error: err.message })
   }
 })
