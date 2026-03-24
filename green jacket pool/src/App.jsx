@@ -55,35 +55,9 @@ function Layout({ children }) {
         {children}
       </div>
 
-      {/* More popup — right-aligned above the More tab, dismiss on outside click */}
+      {/* More popup backdrop */}
       {showMore && (
         <div className="fixed inset-0 z-40" onClick={() => setShowMore(false)} />
-      )}
-      {showMore && (
-        <div className="fixed bottom-16 right-4 z-50 w-48">
-          <div className="bg-masters-dark rounded-2xl border border-white/10 shadow-2xl overflow-hidden mb-2">
-            <button
-              onClick={() => { navigate('/history'); setShowMore(false) }}
-              className={`w-full flex items-center gap-3 px-4 py-3.5 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/history' ? 'text-masters-gold' : 'text-white/80'}`}>
-              <Clock size={16} />
-              <span className="font-semibold text-sm">History</span>
-            </button>
-            {profile?.isAdmin && (
-              <button
-                onClick={() => { navigate('/admin'); setShowMore(false) }}
-                className={`w-full flex items-center gap-3 px-4 py-3.5 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/admin' ? 'text-masters-gold' : 'text-white/80'}`}>
-                <Shield size={16} />
-                <span className="font-semibold text-sm">Admin Panel</span>
-              </button>
-            )}
-            <button
-              onClick={() => { signOut(); setShowMore(false) }}
-              className="w-full flex items-center gap-3 px-4 py-3.5 text-white/80 hover:bg-white/5 transition-colors">
-              <LogOut size={16} />
-              <span className="font-semibold text-sm">Sign Out</span>
-            </button>
-          </div>
-        </div>
       )}
 
       {/* Bottom nav */}
@@ -102,15 +76,43 @@ function Layout({ children }) {
               </NavLink>
             )
           })}
-          {/* More button */}
-          <button
-            onClick={() => setShowMore(s => !s)}
-            className={`flex-1 flex flex-col items-center gap-0.5 py-3 transition-colors
-              ${showMore ? 'text-masters-gold' : 'text-white/40 hover:text-white/70'}`}>
-            {showMore ? <X size={20} /> : <MoreHorizontal size={20} />}
-            <span className="text-xs font-medium">More</span>
-            {showMore && <div className="w-4 h-0.5 bg-masters-gold rounded-full" />}
-          </button>
+          {/* More button — popup positioned relative to this */}
+          <div className="flex-1 relative">
+            {showMore && (
+              <div className="absolute bottom-full right-0 z-50 w-48 mb-2">
+                <div className="bg-masters-dark rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
+                  <button
+                    onClick={() => { navigate('/history'); setShowMore(false) }}
+                    className={`w-full flex items-center gap-3 px-4 py-3.5 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/history' ? 'text-masters-gold' : 'text-white/80'}`}>
+                    <Clock size={16} />
+                    <span className="font-semibold text-sm">History</span>
+                  </button>
+                  {profile?.isAdmin && (
+                    <button
+                      onClick={() => { navigate('/admin'); setShowMore(false) }}
+                      className={`w-full flex items-center gap-3 px-4 py-3.5 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/admin' ? 'text-masters-gold' : 'text-white/80'}`}>
+                      <Shield size={16} />
+                      <span className="font-semibold text-sm">Admin Panel</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => { signOut(); setShowMore(false) }}
+                    className="w-full flex items-center gap-3 px-4 py-3.5 text-white/80 hover:bg-white/5 transition-colors">
+                    <LogOut size={16} />
+                    <span className="font-semibold text-sm">Sign Out</span>
+                  </button>
+                </div>
+              </div>
+            )}
+            <button
+              onClick={() => setShowMore(s => !s)}
+              className={`w-full flex flex-col items-center gap-0.5 py-3 transition-colors
+                ${showMore ? 'text-masters-gold' : 'text-white/40 hover:text-white/70'}`}>
+              {showMore ? <X size={20} /> : <MoreHorizontal size={20} />}
+              <span className="text-xs font-medium">More</span>
+              {showMore && <div className="w-4 h-0.5 bg-masters-gold rounded-full" />}
+            </button>
+          </div>
         </div>
       </div>
     </div>
