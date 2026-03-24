@@ -506,6 +506,18 @@ exports.resetTournament = functions.https.onRequest(async (req, res) => {
       espnEventId: '',
     }, { merge: true })
 
+    // Reset payment status on all profiles
+    const profilesSnap = await db.collection('profiles').get()
+    if (!profilesSnap.empty) {
+      const chunks = []
+      for (let i = 0; i < profilesSnap.docs.length; i += 400) chunks.push(profilesSnap.docs.slice(i, i + 400))
+      for (const chunk of chunks) {
+        const batch = db.batch()
+        chunk.forEach(d => batch.update(d.ref, { hasPaid: false, paymentType: '', paidAt: null }))
+        await batch.commit()
+      }
+    }
+
     res.json({ success: true })
   } catch (err) {
     console.error('resetTournament error:', err)

@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
-import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, scoreDisplay, scoreColor as scoreColorBase } from '../lib/firebase'
-// Override: over-par scores should be gray/black, not blue
-const scoreColor = (score) => { const n = Number(score); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-500' : 'text-gray-800' }
+import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, scoreDisplay, scoreColor } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Plus, Edit3, Save, Trash2, Lock, X, Check, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
 
@@ -530,9 +528,9 @@ export default function MyTeams() {
       )}
       <div className="mb-3 flex items-center gap-2 flex-wrap">
         <h2 className="font-display text-2xl text-white">My Teams</h2>
-        {profile?.hasPaid
+        {allEntries.length > 0 && (profile?.hasPaid
           ? <span className="bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">✓ Paid</span>
-          : <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">Unpaid</span>}
+          : <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">Unpaid</span>)}
         {isLocked && (
           <span className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-2.5 py-1 rounded-full">
             <Lock size={11} className="text-amber-500 flex-shrink-0" />
@@ -643,14 +641,14 @@ export default function MyTeams() {
             )
           }
           return (
-            <button key={num} onClick={() => setEditing(num)} disabled={isLocked || groups.length === 0}
-              className="bg-white/5 rounded-2xl border-2 border-dashed border-white/20 p-6 text-center hover:border-masters-gold hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed group flex flex-col items-center justify-center">
-              <div className="w-10 h-10 rounded-full bg-masters-gold/20 flex items-center justify-center mb-2 group-hover:bg-masters-gold/30 transition-colors">
-                <Plus size={20} className="text-masters-gold" />
+            <button key={num} onClick={() => groups.length > 0 && setEditing(num)} disabled={isLocked}
+              className={`bg-white/5 rounded-2xl border-2 border-dashed border-white/20 p-6 text-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed group flex flex-col items-center justify-center ${groups.length > 0 ? 'hover:border-masters-gold hover:bg-white/10 cursor-pointer' : 'cursor-default'}`}>
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center mb-2 transition-colors ${groups.length > 0 ? 'bg-masters-gold/20 group-hover:bg-masters-gold/30' : 'bg-white/10'}`}>
+                <Plus size={20} className={groups.length > 0 ? 'text-masters-gold' : 'text-white/30'} />
               </div>
-              <p className="font-semibold text-white">Create Team {num}</p>
+              <p className={`font-semibold ${groups.length > 0 ? 'text-white' : 'text-white/40'}`}>Create Team {num}</p>
               <p className="text-xs text-white/40 mt-1">
-                {groups.length === 0 ? 'Groups not set up yet' : `Pick from ${groups.length} groups`}
+                {groups.length === 0 ? 'Groups not set up yet — check back soon' : `Pick from ${groups.length} groups`}
               </p>
             </button>
           )
