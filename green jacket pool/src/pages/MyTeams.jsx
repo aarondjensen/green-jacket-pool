@@ -49,24 +49,24 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
 
   return (
     <div id={`group-${group.id}`} className={`rounded-2xl shadow-sm overflow-hidden border-2 transition-all duration-300 ${groupComplete ? 'border-masters-green bg-green-100' : 'border-gray-200 bg-white'}`}>
-      {/* Header — tappable to toggle collapse */}
-      <button onClick={() => setCollapsed(c => !c)} className={`w-full flex items-center justify-between px-3 py-2.5 transition-colors ${groupComplete ? 'bg-masters-green/20' : 'bg-gray-50'}`}>
-        <div className="flex items-center gap-2 min-w-0">
-          {/* Show selected golfer names when collapsed */}
-          {collapsed && selectedGolfers.length > 0 ? (
-            <span className="text-xs text-masters-green font-medium truncate">
-              {selectedGolfers.map(g => {
+      {/* Header — tappable to toggle collapse. 3-col grid keeps group name always centered */}
+      <button onClick={() => setCollapsed(c => !c)} className={`w-full grid px-3 py-2.5 transition-colors ${groupComplete ? 'bg-masters-green/20' : 'bg-gray-50'}`} style={{gridTemplateColumns: '1fr auto 1fr'}}>
+        {/* Left: selected golfer name(s) */}
+        <span className="text-xs text-masters-green font-medium truncate self-center text-left">
+          {collapsed && selectedGolfers.length > 0
+            ? selectedGolfers.map(g => {
                 const parts = g.name.split(' ')
                 return parts.length > 1 ? `${parts[0][0]}. ${parts[parts.length-1]}` : g.name
-              }).join(', ')}
-            </span>
-          ) : (
-            <div className="w-2" />
-          )}
-        </div>
-        <span className={`font-bold text-sm text-center flex-shrink-0 transition-colors ${groupComplete ? 'text-masters-green' : 'text-gray-700'}`}>{group.name}</span>
-        <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${groupComplete ? 'bg-masters-green/10 text-masters-green' : 'bg-orange-100 text-orange-600'}`}>
-          {selectedArr.length}/{picksAllowed}
+              }).join(', ')
+            : ''}
+        </span>
+        {/* Center: group name — always perfectly centered */}
+        <span className={`font-bold text-sm text-center flex-shrink-0 transition-colors px-3 ${groupComplete ? 'text-masters-green' : 'text-gray-700'}`}>{group.name}</span>
+        {/* Right: pick counter */}
+        <span className="self-center flex justify-end">
+          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${groupComplete ? 'bg-masters-green/10 text-masters-green' : 'bg-orange-100 text-orange-600'}`}>
+            {selectedArr.length}/{picksAllowed}
+          </span>
         </span>
       </button>
       {/* 3-column golfer grid — hidden when collapsed */}
@@ -152,6 +152,9 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
+  // For new entries with no picks yet, show team name prompt first
+  const isNewEntry = !entry?.golferIds?.length
+  const [namingStep, setNamingStep] = useState(isNewEntry)
 
   const showToast = (msg) => {
     setToast(msg)
@@ -221,26 +224,62 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
     return firstId ? g.golfers?.find(gl => gl.id === firstId) || null : null
   })
 
+  // ── Team name prompt screen (new entries only) ────────────────────────────
+  if (namingStep) {
+    return (
+      <div className="max-w-sm mx-auto pt-12 px-4">
+        <div className="text-center mb-8">
+          <h2 className="font-display text-2xl text-white mb-1">Name Your Team</h2>
+          <p className="text-white/40 text-sm">You can change this later</p>
+        </div>
+        <div className="bg-white rounded-2xl p-6 shadow-lg">
+          <input
+            value={name}
+            onChange={e => setName(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter' && name.trim()) setNamingStep(false) }}
+            autoFocus
+            maxLength={40}
+            placeholder="e.g. A. Jensen"
+            className="w-full text-xl font-bold text-masters-dark text-center border-b-2 border-gray-200 focus:border-masters-green focus:outline-none py-2 mb-6 transition-colors"
+          />
+          <button
+            onClick={() => {
+              if (name.trim()) {
+                setNamingStep(false)
+                autoSave(picks, name.trim())
+              }
+            }}
+            disabled={!name.trim()}
+            className="w-full py-3 rounded-xl bg-masters-green text-white font-bold text-sm disabled:opacity-40 transition-colors hover:bg-masters-dark">
+            Continue to Picks →
+          </button>
+          <button onClick={onCancel} className="w-full mt-2 py-2 text-sm text-gray-400 hover:text-gray-600 transition-colors">
+            Cancel
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="relative">
       {/* Sticky team header */}
       <div id="team-sticky-header" className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
         {/* Row 1: name | CENTERED save | counter */}
         <div className="grid grid-cols-3 items-center gap-1 mb-2">
-          <input
-            value={name}
-            onChange={e => setName(e.target.value)}
-            onBlur={() => autoSave(picks, name)}
-            disabled={isLocked}
-            className="bg-transparent text-white font-display text-base font-bold focus:outline-none border-b border-transparent focus:border-white/30 transition-colors truncate"
-            placeholder="Team name..."
-            maxLength={40}
-          />
+          <button
+            onClick={() => !isLocked && setNamingStep(true)}
+            className="text-left truncate min-w-0">
+            <span className="text-white font-display text-base font-bold truncate block">
+              {name || 'Team name…'}
+            </span>
+            {!isLocked && <span className="text-white/30 text-xs">tap to edit</span>}
+          </button>
           {!isLocked ? (
             <button onClick={handleSave} disabled={!complete || saving}
               className={`py-1.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-1 w-full
                 ${complete ? 'bg-masters-gold text-masters-dark hover:bg-masters-gold/80' : 'bg-white/10 text-white/30 cursor-not-allowed'}`}>
-              {saving ? 'Saving…' : <><Save size={13} /> Save</>}
+              {saving ? 'Saving…' : <><Save size={13} /> Confirm & Save</>}
             </button>
           ) : <div />}
           <div className="flex justify-end">
