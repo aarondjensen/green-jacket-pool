@@ -340,6 +340,7 @@ export default function MyTeams() {
   }, [user])
 
   const isLocked = settings.isLocked || settings.isActive
+  const isActive = !!settings.isActive
   const countingCount = settings.countingPlayers || 6
 
   // Build a flat golfer map from groups for display
@@ -574,20 +575,22 @@ export default function MyTeams() {
                     <h3 className="font-display text-sm text-masters-dark font-bold truncate min-w-0">{entry.entryName}</h3>
                     {isLocked && <Lock size={10} className="text-amber-500 flex-shrink-0" />}
                   </div>
-                  {/* Right: rank (+ payout) + score */}
-                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                    {rankLabel ? (
-                      <div className="flex items-center gap-1">
-                        <span className="bg-masters-green/10 text-masters-green text-xs font-bold px-2 py-0.5 rounded-full">{rankLabel}</span>
-                        {payout && (
-                          <span className="text-xs font-bold text-masters-gold">${payout.toLocaleString()}</span>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="bg-gray-100 text-gray-400 text-xs font-bold px-2 py-0.5 rounded-full">–</span>
-                    )}
-                    <p className={`text-2xl font-bold font-display ${scoreColor(countingScore)}`}>{scoreDisplay(countingScore)}</p>
-                  </div>
+                  {/* Right: rank (+ payout) + score — only shown once tournament is active */}
+                  {isActive && (
+                    <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                      {rankLabel ? (
+                        <div className="flex items-center gap-1">
+                          <span className="bg-masters-green/10 text-masters-green text-xs font-bold px-2 py-0.5 rounded-full">{rankLabel}</span>
+                          {payout && (
+                            <span className="text-xs font-bold text-masters-gold">${payout.toLocaleString()}</span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="bg-gray-100 text-gray-400 text-xs font-bold px-2 py-0.5 rounded-full">–</span>
+                      )}
+                      <p className={`text-2xl font-bold font-display ${scoreColor(countingScore)}`}>{scoreDisplay(countingScore)}</p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Headshot grid — compact */}
@@ -608,7 +611,7 @@ export default function MyTeams() {
                       ? (g.effectiveScore > 0 ? `+${g.effectiveScore}` : `${g.effectiveScore}`)
                       : g.thru === 'F' ? 'F' : /^\d+$/.test(g.thru) && g.thru !== '0' ? `T${g.thru}` : ''
                     return (
-                    <div key={g.id} className={`flex flex-col items-center gap-0.5 ${i >= countingCount ? 'opacity-35' : ''}`}>
+                    <div key={g.id} className={`flex flex-col items-center gap-0.5 ${isActive && i >= countingCount ? 'opacity-35' : ''}`}>
                       {g.headshot
                         ? <img src={g.headshot} alt={g.name}
                             className={`w-12 h-12 rounded-full object-cover border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
@@ -619,8 +622,8 @@ export default function MyTeams() {
                           </div>
                       }
                       <span className="text-xs text-gray-700 font-semibold truncate w-full text-center leading-tight">{g.name.split(' ').pop()}</span>
-                      <span className={`text-xs font-bold leading-none ${scoreClass}`}>{scoreStr}</span>
-                      <span className="text-xs text-gray-400 leading-none">{thruStr}</span>
+                      {isActive && <span className={`text-xs font-bold leading-none ${scoreClass}`}>{scoreStr}</span>}
+                      {isActive && <span className="text-xs text-gray-400 leading-none">{thruStr}</span>}
                     </div>
                     )
                   })}

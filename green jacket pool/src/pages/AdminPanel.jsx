@@ -98,110 +98,32 @@ function GroupsTab() {
     setEspnLoading(true)
     setEspnError('')
     try {
-      let players = []
-      let tournamentName = ''
-      let source = ''
-
-      // ── Load Firestore player cache for headshot/espnId enrichment ──
-      let cachedByName = {}
-      try {
-        const cacheSnap = await getDocs(collection(db, 'players'))
-        cacheSnap.forEach(d => {
-          const data = d.data()
-          if (data.name) {
-            // Index by normalized name for fuzzy matching
-            const key = data.name.toLowerCase().trim()
-            cachedByName[key] = data
-            // Also index by last name for partial matching
-            const lastName = key.split(' ').slice(-1)[0]
-            if (!cachedByName[lastName]) cachedByName[lastName] = data
-          }
-        })
-      } catch (_) { /* cache unavailable */ }
-
-      const enrichFromCache = (name) => {
-        const key = name.toLowerCase().trim()
-        if (cachedByName[key]) return cachedByName[key]
-        const lastName = key.split(' ').slice(-1)[0]
-        if (cachedByName[lastName]) return cachedByName[lastName]
-        // Partial match
-        for (const [k, v] of Object.entries(cachedByName)) {
-          if (k.includes(key) || key.includes(k)) return v
-        }
-        return null
-      }
-
-      // ── Try DataGolf first via Cloud Function scraper (no API key needed) ──
-      try {
-        const dgResp = await fetch('https://us-central1-green-jacket-pool.cloudfunctions.net/scrapeDatagolfField')
-        if (dgResp.ok) {
-          const dgData = await dgResp.json()
-          if (dgData.success && dgData.players?.length > 0) {
-            tournamentName = dgData.tournamentName || ''
-            players = dgData.players.map(p => {
-              // Enrich with cached espnId + headshot where available
-              const cached = enrichFromCache(p.name)
-              return {
-                name: p.name,
-                espnId: cached?.espnId || `dg_${p.name.replace(/\s+/g, '_').toLowerCase()}`,
-                headshot: cached?.headshot || '',
-              }
-            })
-            source = 'DataGolf'
-          }
-        }
-      } catch (_) { /* DataGolf scrape failed — fall through to ESPN */ }
-
-      // ── Try ESPN if DataGolf came up empty ──
-      if (players.length === 0 && eventId) {
-        const espnResp = await fetch(
-          `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`,
-          { headers: { Accept: 'application/json' } }
-        )
-        if (espnResp.ok) {
-          const data = await espnResp.json()
-          tournamentName = data?.events?.[0]?.name || ''
-          const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
-          if (competitors.length > 0) {
-            players = competitors.map(p => ({
-              name: p.athlete?.displayName || '',
-              espnId: p.athlete?.id || '',
-              headshot: p.athlete?.headshot?.href ||
-                `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${p.athlete?.id}.png&w=96&h=70&cb=1`,
-            })).filter(p => p.name).sort((a, b) => a.name.localeCompare(b.name))
-            source = 'ESPN'
-          }
-        }
-      }
-
-      if (players.length === 0) {
-        setEspnError('No field data found from DataGolf or ESPN. The field may not be posted yet — try pasting manually.')
-        setEspnLoading(false)
-        return
-      }
-
-      // ── Confirm with admin before loading ──
-      const label = tournamentName || 'Unknown tournament'
-      const confirmed = window.confirm(
-        `Load field from ${source}?\n\n` +
-        `Tournament: ${label}\n` +
-        `Players: ${players.length}\n\n` +
-        `⚠️ Verify this is the correct tournament before confirming.\n` +
-        `This will replace the current player database.`
+      const resp = await fetch(
+        `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`,
+        { headers: { Accept: 'application/json' } }
       )
-      if (!confirmed) {
+      if (!resp.ok) throw new Error(`ESPN ${resp.status}`)
+      const data = await resp.json()
+      const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
+      if (competitors.length === 0) {
+        setEspnError('No players in this event yet — the field may not be posted. Try a different event ID or paste manually.')
         setEspnLoading(false)
         return
       }
-
+      const players = competitors
+        .map(p => ({
+          name: p.athlete?.displayName || '',
+          espnId: p.athlete?.id || '',
+          headshot: p.athlete?.headshot?.href ||
+            `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${p.athlete?.id}.png&w=96&h=70&cb=1`,
+        }))
+        .filter(p => p.name)
+        .sort((a, b) => a.name.localeCompare(b.name))
       setEspnField(players)
-      // Persist headshots from ESPN players; DataGolf players will get headshots from cache
-      // Save players with real ESPN IDs to cache (updates headshots for any new players)
-      // Skip dg_ prefixed IDs — those are DataGolf-only and have no headshot to store
-      const toCache = players.filter(p => p.espnId && !p.espnId.startsWith('dg_') && !p.espnId.startsWith('manual_'))
-      if (toCache.length > 0) await savePlayersToDb(toCache)
+      // Persist to players collection — headshots cached forever
+      await savePlayersToDb(players)
     } catch (err) {
-      setEspnError('Could not load field: ' + err.message)
+      setEspnError('Could not load from ESPN. Check the event ID or paste manually.')
     }
     setEspnLoading(false)
   }
@@ -480,10 +402,10 @@ function GroupsTab() {
           )}
         </div>
         <p className="text-xs text-gray-400 mb-3">
-          Fetches from DataGolf (primary) or ESPN (fallback). Headshots are cached permanently so groups can be built any time.
+          Fetching from ESPN saves headshots permanently — groups can be built any time without re-fetching.
         </p>
 
-        {/* Field fetch — ESPN event ID used as fallback if DataGolf is empty */}
+        {/* ESPN fetch — single input + button */}
         <div className="flex gap-2 mb-3">
           <input
             type="text"
@@ -499,7 +421,7 @@ function GroupsTab() {
             disabled={espnLoading}
             className="px-4 py-2 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-60 flex items-center gap-1.5 flex-shrink-0">
             <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
-            {espnLoading ? 'Loading…' : 'Fetch Field'}
+            {espnLoading ? 'Loading…' : 'Fetch'}
           </button>
         </div>
 
@@ -524,35 +446,50 @@ function GroupsTab() {
       </div>
 
       {/* Golfers synced to groups */}
-      {espnField.length > 0 && (
-        <div className="bg-white rounded-2xl border border-masters-light overflow-hidden mt-4">
-          <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between">
-            <p className="font-semibold text-sm text-masters-dark">{espnField.length} golfers in player database</p>
-            <div className="relative">
-              <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
-              <input placeholder="Search..." onChange={e => setFieldSearch(prev => ({ ...prev, _all: e.target.value }))}
-                className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-32" />
+      {espnField.length > 0 && (() => {
+        const unassignedCount = espnField.filter(p => !assignedNames.has(p.name)).length
+        const assignedCount = espnField.length - unassignedCount
+        const showUnassignedOnly = fieldSearch._unassignedOnly || false
+        const filtered = espnField
+          .filter(p => !showUnassignedOnly || !assignedNames.has(p.name))
+          .filter(p => !(fieldSearch._all) || p.name.toLowerCase().includes((fieldSearch._all||'').toLowerCase()))
+        return (
+          <div className="bg-white rounded-2xl border border-masters-light overflow-hidden mt-4">
+            <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="font-semibold text-sm text-masters-dark">{espnField.length} golfers</p>
+                <button
+                  onClick={() => setFieldSearch(prev => ({ ...prev, _unassignedOnly: !prev._unassignedOnly }))}
+                  className={`text-xs font-semibold px-2.5 py-1 rounded-full border transition-colors flex-shrink-0 ${showUnassignedOnly ? 'bg-orange-500 text-white border-orange-500' : 'bg-gray-100 text-gray-500 border-gray-200 hover:border-orange-300 hover:text-orange-500'}`}>
+                  {showUnassignedOnly ? `Unassigned (${unassignedCount})` : `Unassigned (${unassignedCount})`}
+                </button>
+              </div>
+              <div className="relative flex-shrink-0">
+                <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
+                <input placeholder="Search..." onChange={e => setFieldSearch(prev => ({ ...prev, _all: e.target.value }))}
+                  className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-28" />
+              </div>
             </div>
-          </div>
-          <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
-            {espnField
-              .filter(p => !(fieldSearch._all) || p.name.toLowerCase().includes((fieldSearch._all||'').toLowerCase()))
-              .slice(0, 60)
-              .map(p => (
+            <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
+              {filtered.slice(0, 100).map(p => (
                 <div key={p.name} className="flex items-center px-4 py-2 gap-2">
                   {p.headshot
                     ? <img src={p.headshot} alt={p.name} className="w-6 h-6 rounded-full object-cover flex-shrink-0" />
                     : <div className="w-6 h-6 rounded-full bg-gray-100 flex-shrink-0" />
                   }
                   <p className="text-sm text-gray-700 flex-1 truncate">{p.name}</p>
-                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${assignedNames.has(p.name) ? 'bg-masters-green/10 text-masters-green' : 'bg-gray-100 text-gray-400'}`}>
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full flex-shrink-0 ${assignedNames.has(p.name) ? 'bg-masters-green/10 text-masters-green' : 'bg-orange-50 text-orange-500'}`}>
                     {assignedNames.has(p.name) ? 'Assigned' : 'Unassigned'}
                   </span>
                 </div>
               ))}
+              {filtered.length === 0 && (
+                <p className="text-center text-gray-400 py-6 text-sm">No players match</p>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
     </div>
   )
 }
