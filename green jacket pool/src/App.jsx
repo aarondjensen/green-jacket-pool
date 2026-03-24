@@ -55,37 +55,33 @@ function Layout({ children }) {
         {children}
       </div>
 
-      {/* More drawer backdrop */}
+      {/* More popup — right-aligned above the More tab, dismiss on outside click */}
       {showMore && (
-        <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={() => setShowMore(false)} />
+        <div className="fixed inset-0 z-40" onClick={() => setShowMore(false)} />
       )}
-
-      {/* More drawer — slides up, sits above nav */}
       {showMore && (
-        <div className="fixed bottom-16 left-0 right-0 z-50 px-4">
-          <div className="max-w-2xl mx-auto">
-            <div className="bg-masters-dark rounded-2xl border border-white/10 shadow-2xl overflow-hidden mb-2">
+        <div className="fixed bottom-16 right-4 z-50 w-48">
+          <div className="bg-masters-dark rounded-2xl border border-white/10 shadow-2xl overflow-hidden mb-2">
+            <button
+              onClick={() => { navigate('/history'); setShowMore(false) }}
+              className={`w-full flex items-center gap-3 px-4 py-3.5 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/history' ? 'text-masters-gold' : 'text-white/80'}`}>
+              <Clock size={16} />
+              <span className="font-semibold text-sm">History</span>
+            </button>
+            {profile?.isAdmin && (
               <button
-                onClick={() => { navigate('/history'); setShowMore(false) }}
-                className={`w-full flex items-center gap-3 px-5 py-4 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/history' ? 'text-masters-gold' : 'text-white/80'}`}>
-                <Clock size={18} />
-                <span className="font-semibold">History</span>
+                onClick={() => { navigate('/admin'); setShowMore(false) }}
+                className={`w-full flex items-center gap-3 px-4 py-3.5 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/admin' ? 'text-masters-gold' : 'text-white/80'}`}>
+                <Shield size={16} />
+                <span className="font-semibold text-sm">Admin Panel</span>
               </button>
-              {profile?.isAdmin && (
-                <button
-                  onClick={() => { navigate('/admin'); setShowMore(false) }}
-                  className={`w-full flex items-center gap-3 px-5 py-4 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/admin' ? 'text-masters-gold' : 'text-white/80'}`}>
-                  <Shield size={18} />
-                  <span className="font-semibold">Admin Panel</span>
-                </button>
-              )}
-              <button
-                onClick={() => { signOut(); setShowMore(false) }}
-                className="w-full flex items-center gap-3 px-5 py-4 text-white/80 hover:bg-white/5 transition-colors">
-                <LogOut size={18} />
-                <span className="font-semibold">Sign Out</span>
-              </button>
-            </div>
+            )}
+            <button
+              onClick={() => { signOut(); setShowMore(false) }}
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-white/80 hover:bg-white/5 transition-colors">
+              <LogOut size={16} />
+              <span className="font-semibold text-sm">Sign Out</span>
+            </button>
           </div>
         </div>
       )}
