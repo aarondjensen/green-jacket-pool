@@ -98,7 +98,7 @@ function NameCollectionModal({ onSubmit }) {
 
 // ── Verify Page ───────────────────────────────────────────────────────────────
 export const VerifyPage = () => {
-  const { completeSignIn, isSignInWithEmailLink, loading } = useAuth()
+  const { completeSignIn, isSignInWithEmailLink, loading, pendingSocialUser, completeSocialProfile } = useAuth()
   const navigate = useNavigate()
   const [status, setStatus] = useState('checking')
   const [email, setEmail] = useState('')
@@ -155,6 +155,7 @@ export const VerifyPage = () => {
 
   return (
     <div className="min-h-screen augusta-bg flex flex-col items-center justify-center p-4">
+      {pendingSocialUser && <NameCollectionModal onSubmit={async (f, l) => { await completeSocialProfile(f, l); navigate('/') }} />}
       <AuthCard>
         <div className="text-center py-4">
           {(status === 'checking' || status === 'verifying') && (
@@ -227,8 +228,8 @@ export const LoginPage = () => {
       <AuthCard>
         {step === 'main' ? (
           <>
-            <h2 className="font-display text-xl text-white mb-1 text-center">Welcome Back</h2>
-            <p className="text-white/40 text-xs text-center mb-5">Sign in to your pool account</p>
+            <h2 className="font-display text-xl text-white mb-1 text-center">Sign In</h2>
+            <p className="text-white/40 text-xs text-center mb-5">New or returning — sign in the same way</p>
             <SocialButtons onGoogle={handleGoogle} loading={loading} />
             <Divider />
             <form onSubmit={handleEmail} className="space-y-3">
@@ -243,11 +244,7 @@ export const LoginPage = () => {
                 {loading ? 'Sending...' : <><Mail size={15} /><span>Send Sign-In Link</span></>}
               </button>
             </form>
-            <div className="mt-5 text-center">
-              <p className="text-sm text-white/40">New to the pool?{' '}
-                <button onClick={() => navigate('/register')} className="text-masters-gold font-semibold hover:underline">Create Account</button>
-              </p>
-            </div>
+
           </>
         ) : (
           <div className="text-center py-4">
