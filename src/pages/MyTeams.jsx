@@ -48,7 +48,7 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
   const selectedGolfers = selectedArr.map(id => group.golfers?.find(g => g.id === id)).filter(Boolean)
 
   return (
-    <div id={`group-${group.id}`} className={`rounded-2xl shadow-sm overflow-hidden border-2 transition-all duration-300 ${groupComplete ? 'border-masters-green bg-green-100' : 'border-gray-200 bg-white'}`} style={{scrollMarginTop: '160px'}}>
+    <div id={`group-${group.id}`} className={`rounded-2xl shadow-sm overflow-hidden border-2 transition-all duration-300 ${groupComplete ? 'border-masters-green bg-green-100' : 'border-gray-200 bg-white'}`} style={{scrollMarginTop: '200px'}}>
       {/* Header — tappable to toggle collapse. 3-col grid keeps group name always centered */}
       <button onClick={() => setCollapsed(c => !c)} className={`w-full grid px-3 py-2.5 transition-colors ${groupComplete ? 'bg-masters-green/20' : 'bg-gray-50'}`} style={{gridTemplateColumns: '1fr auto 1fr'}}>
         {/* Left: selected golfer name(s) */}
@@ -217,20 +217,10 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
     setSaving(false)
   }
 
-  // On mount, ensure Group 1 is visible below the sticky header
+  // On mount, scroll to top so Group 1 header is always visible below sticky nav
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const sticky = document.getElementById('team-sticky-header')
-      const firstGroup = document.getElementById(`group-${groups[0]?.id}`)
-      if (!sticky || !firstGroup) return
-      const stickyBottom = sticky.getBoundingClientRect().bottom
-      const groupTop = firstGroup.getBoundingClientRect().top
-      if (groupTop < stickyBottom + 8) {
-        window.scrollBy({ top: groupTop - stickyBottom - 16, behavior: 'smooth' })
-      }
-    }, 100)
-    return () => clearTimeout(timer)
-  }, [groups])
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [])
 
   // One golfer per group slot (first pick per group), indexed by group position
   const selectedByGroup = groups.map(g => {
@@ -352,7 +342,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
           <p className="text-xs text-gray-400 mt-1">The admin needs to create groups before you can pick</p>
         </div>
       ) : (
-        <div className="space-y-3 mb-4">
+        <div className="space-y-3 mb-4" style={{paddingTop: '4px'}}>
           {groups.map((group) => {
             return (
               <GolferGroup key={group.id} group={group}

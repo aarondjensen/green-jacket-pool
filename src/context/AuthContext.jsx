@@ -99,8 +99,13 @@ export const AuthProvider = ({ children }) => {
       const snap = await getDoc(ref)
       if (!snap.exists()) {
         await createProfile(firebaseUser, firstName, lastName)
+        // No name collected (plain login flow) — prompt for it
+        if (!firstName) setPendingSocialUser(firebaseUser)
       } else {
         await loadProfile(firebaseUser)
+        // Existing profile missing name — prompt to fill it in
+        const profileData = snap.data()
+        if (!profileData.firstName) setPendingSocialUser(firebaseUser)
       }
       localStorage.removeItem('emailForSignIn')
       localStorage.removeItem('pendingFirstName')
