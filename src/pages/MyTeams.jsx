@@ -417,6 +417,7 @@ export default function MyTeams() {
   const isLocked = settings.isLocked || settings.isActive
   const isActive = !!settings.isActive
   const countingCount = settings.countingPlayers || 6
+  const totalRequired = groups.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0)
 
   // Build a flat golfer map from groups for display
   const allGolfers = groups.flatMap(g => g.golfers || [])
@@ -641,8 +642,23 @@ export default function MyTeams() {
             const isTie = rankInfo?.isTie ?? false
             const rankLabel = rankNum ? (isTie ? `T${rankNum}` : ordinal(rankNum)) : null
             const payout = rankNum ? payoutByRank[rankNum] : null
+            const isIncomplete = (entry.golferIds || []).length < totalRequired
             return (
-              <div key={num} className="bg-white rounded-2xl border border-masters-light shadow-sm px-3 pt-3 pb-2.5">
+              <div key={num} className={`bg-white rounded-2xl shadow-sm px-3 pt-3 pb-2.5 border-2 ${isIncomplete && !isLocked ? 'border-red-400' : 'border-masters-light'}`}>
+                {/* Incomplete roster warning */}
+                {isIncomplete && !isLocked && (
+                  <div className="flex items-center gap-2 bg-red-500 rounded-xl px-3 py-2.5 mb-3">
+                    <AlertCircle size={16} className="text-white flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-white font-bold text-sm leading-tight">Incomplete Roster</p>
+                      <p className="text-white/80 text-xs leading-tight">{(entry.golferIds || []).length} of {totalRequired} picks made — tap Edit to finish</p>
+                    </div>
+                    <button onClick={() => setEditing(num)}
+                      className="bg-white text-red-500 font-bold text-xs px-3 py-1.5 rounded-lg flex-shrink-0">
+                      Edit
+                    </button>
+                  </div>
+                )}
                 {/* Header */}
                 <div className="flex items-center justify-between mb-2">
                   {/* Left: name + lock */}
