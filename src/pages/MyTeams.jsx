@@ -76,7 +76,8 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
             {(group.golfers || []).map(golfer => {
               const gs = golferScores[golfer.id] || {}
               const isSelected = selectedArr.includes(golfer.id)
-              const lastName = golfer.name.split(' ').slice(-1)[0]
+              const nameParts = golfer.name.split(' ')
+              const lastName = nameParts.length > 1 ? `${nameParts[0][0]}. ${nameParts[nameParts.length-1]}` : golfer.name
               return (
                 <button key={golfer.id} disabled={isLocked} onClick={() => handleSelect(golfer.id)}
                   className={`flex flex-col items-center gap-1 transition-all ${isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
@@ -318,7 +319,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
                       {golfer.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
                     </div>
                 }
-                <span className="text-white/70 leading-none text-center truncate w-full" style={{fontSize:'9px'}}>{golfer.name.split(' ').slice(-1)[0]}</span>
+                <span className="text-white/70 leading-none text-center truncate w-full" style={{fontSize:'9px'}}>{golfer.name.split(' ').length > 1 ? `${golfer.name[0]}. ${golfer.name.split(' ').slice(-1)[0]}` : golfer.name}</span>
               </div>
             ) : (
               <button key={i} onClick={() => {
