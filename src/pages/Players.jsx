@@ -37,7 +37,8 @@ const totalColor = (s) => {
 const lastName = (full) => {
   if (!full) return ''
   const parts = full.trim().split(' ')
-  return parts.length > 1 ? parts.slice(1).join(' ') : full
+  if (parts.length < 2) return full
+  return `${parts[0][0]}. ${parts.slice(1).join(' ')}`
 }
 
 
