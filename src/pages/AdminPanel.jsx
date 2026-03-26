@@ -26,6 +26,13 @@ const tabs = ['Groups', 'Setup', 'Payments', 'Rosters']
 
 // ─── GROUPS TAB ───────────────────────────────────────────────────────────────
 function GroupsTab() {
+  const [tournamentEventId, setTournamentEventId] = useState('')
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
+      if (snap.exists()) setTournamentEventId(snap.data().espnEventId || '')
+    })
+    return unsub
+  }, [])
   const [groups, setGroups] = useState([])
   const [loading, setLoading] = useState(true)
   const [saved, setSaved] = useState(false)
@@ -405,14 +412,18 @@ function GroupsTab() {
           Fetching from ESPN saves headshots permanently — groups can be built any time without re-fetching.
         </p>
 
-        {/* ESPN fetch — single input + button */}
+        {/* Field fetch — tournament dropdown connected to Setup tab */}
         <div className="flex gap-2 mb-3">
-          <input
-            type="text"
-            defaultValue="401811938"
+          <select
             id="groups-event-id"
-            className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 font-mono"
-            placeholder="ESPN Event ID (e.g. 401811938)" />
+            defaultValue={tournamentEventId || '401811940'}
+            className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50">
+            {PGA_EVENTS_2026.map(e => (
+              <option key={e.id} value={e.id}>
+                {e.name} {tournamentEventId === e.id ? '(Active)' : ''}
+              </option>
+            ))}
+          </select>
           <button
             onClick={() => {
               const id = document.getElementById('groups-event-id').value.trim()
@@ -421,7 +432,7 @@ function GroupsTab() {
             disabled={espnLoading}
             className="px-4 py-2 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-60 flex items-center gap-1.5 flex-shrink-0">
             <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
-            {espnLoading ? 'Loading…' : 'Fetch'}
+            {espnLoading ? 'Loading…' : 'Fetch Field'}
           </button>
         </div>
 
@@ -796,7 +807,7 @@ function ScoresTab() {
                   <p className={`text-sm font-semibold ${espnEventId === event.id ? 'text-masters-dark' : 'text-gray-600'}`}>
                     {event.name}
                   </p>
-                  <p className="text-xs text-gray-400">{event.dates}</p>
+                  <p className="text-xs text-gray-400">{event.dates} · <span className="font-mono">{event.id}</span></p>
                 </div>
               </div>
               {espnEventId === event.id && (
@@ -805,9 +816,7 @@ function ScoresTab() {
             </button>
           ))}
         </div>
-        <p className="text-xs text-gray-400 mt-3">ESPN ID: <span className="font-mono">{espnEventId}</span>
-          {settingsSaving && <span className="ml-2 text-masters-green">saving…</span>}
-        </p>
+        {settingsSaving && <p className="text-xs text-masters-green mt-2">saving…</p>}
       </div>
 
       {/* ── 2. Live scoring toggle ── */}
@@ -1505,47 +1514,35 @@ function RostersTab({ entries, profiles }) {
 
 
 // ─── PAYOUT BREAKDOWN ─────────────────────────────────────────────────────────
-// splits stores DOLLAR amounts directly — no percentage conversion that causes rounding drift
 function PayoutBreakdown({ form, setForm, entries }) {
   const totalEntries = entries.length
   const entryFee = parseFloat(form.entryFee) || 0
   const topPercent = parseInt(form.topPercentPaid) || 10
   const prizePool = entryFee * totalEntries
 
+  // numPaidBase = 10% default, but user can add extra spots on top
   const numPaidBase = Math.max(1, Math.ceil(totalEntries * (topPercent / 100)))
 
-  // Initialize splits as dollar amounts
+  // splits array drives how many rows show — starts at numPaidBase entries
   const initSplits = () => {
     const saved = form.payoutSplits
-    if (saved && saved.length > 0) {
-      // Detect if saved splits are percentages (all <= 100, sum ~100) or dollars
-      const sum = saved.reduce((s, v) => s + (parseFloat(v) || 0), 0)
-      const looksLikePct = sum <= 100.5 && saved.every(v => v <= 100)
-      if (looksLikePct && prizePool > 0) {
-        // Convert old percentage splits to dollars
-        return saved.map(pct => Math.round((parseFloat(pct) / 100) * prizePool))
-      }
-      return saved
-    }
-    // Auto-generate dollar defaults
-    if (prizePool <= 0) return Array(numPaidBase).fill(0)
-    const pcts = numPaidBase === 1 ? [100] : numPaidBase === 2 ? [60, 40] : numPaidBase === 3 ? [50, 30, 20] : (() => {
-      const base = Array.from({ length: numPaidBase }, (_, i) => Math.max(1, Math.round((numPaidBase - i) / ((numPaidBase * (numPaidBase + 1)) / 2) * 100)))
-      const s = base.reduce((a, b) => a + b, 0); base[0] += 100 - s; return base
-    })()
-    return pcts.map(p => Math.round((p / 100) * prizePool))
+    if (saved && saved.length > 0) return saved
+    // Auto-generate sensible defaults based on numPaidBase
+    if (numPaidBase === 1) return [100]
+    if (numPaidBase === 2) return [60, 40]
+    if (numPaidBase === 3) return [50, 30, 20]
+    // For larger fields, spread evenly with top-heavy weighting
+    const total = numPaidBase
+    const base = Array.from({ length: total }, (_, i) => Math.max(1, Math.round((total - i) / ((total * (total + 1)) / 2) * 100)))
+    const sum = base.reduce((s, v) => s + v, 0)
+    base[0] += 100 - sum // fix rounding
+    return base
   }
 
   const [splits, setSplits] = useState(initSplits)
+  const numPaid = splits.length // actual number of paid spots (can exceed numPaidBase)
 
-  const dollarTotal = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
-
-  const updateSplit = (i, val) => {
-    const newSplits = [...splits]
-    newSplits[i] = parseFloat(val) || 0
-    setSplits(newSplits)
-    setForm(prev => ({ ...prev, payoutSplits: newSplits }))
-  }
+  const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
 
   const addSplit = () => {
     const newSplits = [...splits, 0]
@@ -1560,17 +1557,24 @@ function PayoutBreakdown({ form, setForm, entries }) {
     setForm(prev => ({ ...prev, payoutSplits: newSplits }))
   }
 
-  const ordinal = (n) => {
-    const s = ['th','st','nd','rd']; const v = n % 100
-    return n + (s[(v-20)%10] || s[v] || s[0])
+  const updateSplit = (i, val) => {
+    const newSplits = [...splits]
+    newSplits[i] = parseFloat(val) || 0
+    setSplits(newSplits)
+    setForm(prev => ({ ...prev, payoutSplits: newSplits }))
   }
 
-  const remaining = prizePool - dollarTotal
+  const ordinal = (n) => {
+    const s = ['th','st','nd','rd']
+    const v = n % 100
+    return n + (s[(v-20)%10] || s[v] || s[0])
+  }
 
   return (
     <div className="bg-white rounded-2xl border border-masters-light p-4">
       <p className="text-xs font-bold text-gray-500 tracking-wider mb-3">Prize Pool</p>
 
+      {/* Inputs row */}
       <div className="grid grid-cols-2 gap-3 mb-4">
         <div>
           <label className="text-xs text-gray-500 mb-1 block">Entry Fee ($)</label>
@@ -1586,6 +1590,7 @@ function PayoutBreakdown({ form, setForm, entries }) {
         </div>
       </div>
 
+      {/* Calculated totals */}
       <div className="grid grid-cols-3 gap-2 mb-4">
         <div className="bg-masters-green/5 rounded-xl p-2.5 text-center border border-masters-green/10">
           <p className="text-lg font-bold text-masters-green">{totalEntries}</p>
@@ -1601,34 +1606,41 @@ function PayoutBreakdown({ form, setForm, entries }) {
         </div>
       </div>
 
-      {prizePool > 0 && (
+      {/* Payout breakdown */}
+      {prizePool > 0 && numPaid > 0 && (
         <div>
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-bold text-gray-500 tracking-wider">Payout Breakdown</p>
-            <p className="text-xs text-gray-400">Enter dollar amounts directly</p>
+            <p className="text-xs text-gray-400">Edit % or $ — both update together</p>
           </div>
           <div className="space-y-2 mb-3">
-            {splits.map((amt, i) => {
-              const dollars = parseFloat(amt) || 0
-              const pct = prizePool > 0 ? ((dollars / prizePool) * 100).toFixed(1) : '0'
+            {splits.map((pct, i) => {
+              const amount = splitSum > 0 ? Math.round(((parseFloat(pct)||0) / splitSum) * prizePool) : 0
               return (
                 <div key={i} className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-masters-dark w-7 flex-shrink-0">{ordinal(i + 1)}</span>
                   <div className="flex-1 bg-gray-100 rounded-full h-2 relative overflow-hidden">
                     <div className="h-2 rounded-full bg-masters-green transition-all"
-                      style={{ width: `${prizePool > 0 ? Math.min(100, (dollars / prizePool) * 100) : 0}%` }} />
+                      style={{ width: `${splitSum > 0 ? (pct / splitSum) * 100 : 0}%` }} />
                   </div>
-                  <span className="text-xs text-gray-400 flex-shrink-0 w-10 text-right">{pct}%</span>
-                  <span className="text-xs text-gray-300 flex-shrink-0">/</span>
-                  <span className="text-xs text-gray-400 flex-shrink-0">$</span>
-                  <input
-                    type="number"
-                    value={dollars === 0 ? '' : dollars}
-                    min="0"
+                  <input type="number" value={pct === 0 ? '' : pct} min="0" max="100"
                     placeholder="0"
                     onChange={e => updateSplit(i, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-                    className="w-16 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green font-semibold"
-                  />
+                    className="w-12 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
+                  <span className="text-xs text-gray-400 flex-shrink-0">%</span>
+                  <span className="text-xs text-gray-300 flex-shrink-0">/</span>
+                  <span className="text-xs text-gray-400 flex-shrink-0">$</span>
+                  <input type="number" value={amount === 0 ? '' : amount} min="0"
+                    placeholder="0"
+                    onChange={e => {
+                      // Convert $ amount back to % and update
+                      const dollarVal = parseFloat(e.target.value) || 0
+                      if (prizePool > 0) {
+                        const newPct = (dollarVal / prizePool) * splitSum
+                        updateSplit(i, Math.round(newPct * 10) / 10)
+                      }
+                    }}
+                    className="w-14 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
                   {splits.length > 1 && (
                     <button onClick={() => removeSplit(i)} className="text-red-300 hover:text-red-500 flex-shrink-0 ml-0.5">
                       <X size={12} />
@@ -1639,8 +1651,9 @@ function PayoutBreakdown({ form, setForm, entries }) {
             })}
           </div>
           <div className="flex items-center justify-between mt-3">
-            <span className={`text-xs font-semibold ${Math.abs(remaining) < 1 ? 'text-masters-green' : remaining > 0 ? 'text-orange-500' : 'text-red-500'}`}>
-              {Math.abs(remaining) < 1 ? `Total: $${dollarTotal.toLocaleString()} ✓` : remaining > 0 ? `$${remaining.toLocaleString()} unallocated` : `Over by $${Math.abs(remaining).toLocaleString()}`}
+            <span className={`text-xs font-semibold ${Math.abs(splitSum - 100) < 0.5 ? 'text-masters-green' : 'text-orange-500'}`}>
+              Total: {splitSum.toFixed(1)}%
+              {Math.abs(splitSum - 100) > 0.5 ? ' — adjust to reach 100%' : ' ✓'}
             </span>
             <button onClick={addSplit}
               className="flex items-center gap-1 text-xs font-semibold text-masters-green hover:text-masters-dark border border-masters-green/30 hover:border-masters-green px-2.5 py-1.5 rounded-lg transition-colors">
