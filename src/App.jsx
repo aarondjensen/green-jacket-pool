@@ -36,7 +36,7 @@ function Layout({ children }) {
   ]
 
   return (
-    <div className="min-h-screen augusta-bg pb-20" style={{paddingBottom: 'calc(5rem + env(safe-area-inset-bottom))', paddingTop: 'env(safe-area-inset-top)'}}>
+    <div className="min-h-screen augusta-bg pb-20" style={{paddingBottom: 'calc(6rem + env(safe-area-inset-bottom))', paddingTop: 'env(safe-area-inset-top)'}}>
       {/* Header */}
       <div className="sticky top-0 z-40 bg-masters-dark/90 backdrop-blur-md border-b border-white/10 shadow-xl">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-center" style={{paddingLeft: 'max(1rem, env(safe-area-inset-left))', paddingRight: 'max(1rem, env(safe-area-inset-right))'}}>
@@ -45,7 +45,7 @@ function Layout({ children }) {
               <img src="/favicon.svg" alt="logo" className="w-7 h-7" />
               <span className="font-masters-script text-base text-white leading-none tracking-widest whitespace-nowrap">THE GREEN JACKET POOL</span>
             </div>
-            <p className="text-masters-gold text-xs tracking-[0.2em] uppercase leading-none mt-1" style={{fontWeight:200}}>THE 2026 EDITION</p>
+            <p className="text-masters-gold text-xs tracking-[0.2em] uppercase leading-none mt-1" style={{fontWeight:200}}>2026 EDITION</p>
           </div>
         </div>
       </div>
@@ -61,7 +61,7 @@ function Layout({ children }) {
       )}
 
       {/* Bottom nav */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-masters-dark/95 backdrop-blur-md border-t border-white/10" style={{paddingBottom: 'env(safe-area-inset-bottom)'}}>
+      <div className="fixed bottom-0 left-0 right-0 z-50 bg-masters-dark/95 backdrop-blur-md border-t border-white/10 shadow-lg" style={{paddingBottom: 'max(env(safe-area-inset-bottom), 8px)'}}>
         <div className="max-w-2xl mx-auto flex">
           {navItems.map(({ to, label, icon: Icon }) => {
             const isActive = location.pathname.startsWith(to)
@@ -123,9 +123,16 @@ function AppRoutes() {
   const { user, loading } = useAuth()
   const [tournamentActive, setTournamentActive] = useState(false)
 
+  const navigate = useNavigate()
+
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
-      if (snap.exists()) setTournamentActive(!!snap.data().isActive)
+      if (snap.exists()) {
+        const active = !!snap.data().isActive
+        setTournamentActive(active)
+        // When tournament goes live, redirect everyone to leaderboard
+        if (active) navigate('/leaderboard', { replace: true })
+      }
     })
     return unsub
   }, [])

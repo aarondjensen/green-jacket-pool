@@ -451,24 +451,31 @@ export default function MyTeams() {
     return n + (s[(v-20)%10] || s[v] || s[0])
   }
 
-  const scoreByName = useMemo(() => {
-    const m = {}
+  const { scoreByName, scoreByEspnId } = useMemo(() => {
+    const byName = {}
+    const byEspnId = {}
     Object.values(golferScores).forEach(s => {
-      if (s.normalizedFullName) m[s.normalizedFullName] = s
-      if (s.normalizedLastName) m[s.normalizedLastName] = s
+      if (s.normalizedFullName) byName[s.normalizedFullName] = s
+      if (s.normalizedLastName) byName[s.normalizedLastName] = s
+      if (s.espnId) byEspnId[String(s.espnId)] = s
     })
-    return m
+    return { scoreByName: byName, scoreByEspnId: byEspnId }
   }, [golferScores])
 
-  // Plain function — no useMemo, no closure issues
-  const findGolferScore = (name) => {
+  // Look up by espnId first (authoritative), fall back to name matching
+  const findGolferScore = (name, espnId) => {
+    // espnId is the suffix of the golfer.id field (groupId_espnId)
+    if (espnId) {
+      const byId = scoreByEspnId[String(espnId)]
+      if (byId) return byId
+    }
     const n = myteamsNorm(name)
     if (scoreByName[n]) return scoreByName[n]
     const last = n.split(' ').pop()
     if (scoreByName[last]) return scoreByName[last]
+    // Only do partial matching on full name, not just last name (too ambiguous)
     for (const [key, val] of Object.entries(scoreByName)) {
-      if (key.includes(n) || n.includes(key)) return val
-      if (key.includes(last) && last.length > 3) return val
+      if (key === n || key.includes(n)) return val
     }
     return null
   }
@@ -479,13 +486,17 @@ export default function MyTeams() {
     if (!entryId || !allEntries.length || !groups.length) return null
     const sm = scoreByName
 
-    const findScore = (name) => {
+    const findScore = (name, espnId) => {
+      if (espnId) {
+        const byId = scoreByEspnId[String(espnId)]
+        if (byId) return byId
+      }
       const n = myteamsNorm(name)
       if (sm[n]) return sm[n]
       const last = n.split(' ').pop()
       if (sm[last]) return sm[last]
       for (const [key, val] of Object.entries(sm)) {
-        if (key.includes(n) || n.includes(key)) return val
+        if (key === n || key.includes(n)) return val
       }
       return null
     }
@@ -495,7 +506,8 @@ export default function MyTeams() {
       const players = (golferIds || []).map(id => {
         const g = allG.find(x => x.id === id)
         if (!g) return { effectiveScore: 0 }
-        const s = findScore(g.name)
+        const gEspnId = g.id ? g.id.split('_').slice(1).join('_') : null
+        const s = findScore(g.name, gEspnId)
         return { effectiveScore: mcEffectiveScore(s), isCut: s?.isCut || false, isWD: s?.isWD || false }
       }).sort((a, b) => a.effectiveScore - b.effectiveScore)
       return players.slice(0, countingCount).reduce((sum, p) => sum + p.effectiveScore, 0)
@@ -612,7 +624,8 @@ export default function MyTeams() {
           if (entry) {
             const golferDetails = (entry.golferIds || []).map(id => {
               const golfer = allGolfers.find(g => g.id === id)
-              const espnScore = golfer ? findGolferScore(golfer.name) : null
+              const golferEspnId = golfer?.id ? golfer.id.split('_').slice(1).join('_') : null
+              const espnScore = golfer ? findGolferScore(golfer.name, golferEspnId) : null
               const effectiveScore = mcEffectiveScore(espnScore)
               return {
                 id, name: golfer?.name || id,
