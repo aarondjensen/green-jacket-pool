@@ -219,10 +219,17 @@ export default function Players() {
       setRawScores(snap.docs.map(d => ({ id: d.id, ...d.data() })))
     })
     const u2 = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
-      if (snap.exists()) setSyncMeta(snap.data())
+      if (snap.exists()) {
+        setSyncMeta(snap.data())
+        // syncMeta.eventId is set by the sync function — most reliable source
+        if (snap.data().eventId) setEventId(snap.data().eventId)
+      }
     })
     const u3 = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
-      if (snap.exists() && snap.data().espnEventId) setEventId(snap.data().espnEventId)
+      if (snap.exists() && snap.data().espnEventId) {
+        // Only use as fallback if syncMeta hasn't provided it yet
+        setEventId(prev => prev || snap.data().espnEventId)
+      }
     })
     const u4 = onSnapshot(collection(db, 'entries'), snap => {
       setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() })))
