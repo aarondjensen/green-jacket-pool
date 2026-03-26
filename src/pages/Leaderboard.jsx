@@ -455,23 +455,23 @@ export default function Leaderboard() {
                       ) : counting.length === 0 ? (
                         <p className="text-xs text-gray-400 text-center py-1">No picks yet</p>
                       ) : (
-                        <div className="grid gap-x-1 gap-y-1" style={{gridTemplateColumns: `repeat(${Math.min(counting.length, 6)}, 1fr)`}}>
+                        <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
                             const notStarted = !p.isCut && !p.isWD && p.thru && p.thru !== '-' && p.thru !== 'F' && !/^\d+$/.test(p.thru)
                             const display = fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, notStarted, p.thru)
                             const isMC = p.isCut || p.isWD
                             return (
-                              <div key={p.id} className={`flex flex-col items-center text-center ${p.penalized ? 'opacity-70' : ''}`}>
-                                <span className="text-masters-dark/70 font-semibold truncate w-full leading-tight" style={{fontSize:'10px'}}>
+                              <div key={p.id} className={`flex flex-col items-center text-center min-w-0 ${p.penalized ? 'opacity-70' : ''}`} style={{flex:'1 1 0', minWidth:0, maxWidth:`${Math.floor(100/counting.length)}%`}}>
+                                <span className="text-masters-dark/70 font-semibold leading-tight w-full text-center overflow-hidden" style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
                                   {p.lastName}
                                 </span>
-                                <span className={`font-bold leading-none truncate w-full ${
+                                <span className={`font-bold leading-none w-full text-center overflow-hidden ${
                                   isMC ? 'text-gray-400'
                                   : notStarted ? 'text-masters-dark/40'
                                   : p.totalScore < 0 ? 'text-red-400/80'
                                   : p.totalScore > 0 ? 'text-gray-800'
                                   : 'text-masters-dark/50'
-                                }`} style={{fontSize:'10px'}}>
+                                }`} style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
                                   {display}
                                 </span>
                               </div>
