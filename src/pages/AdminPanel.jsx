@@ -913,27 +913,56 @@ const PAYMENT_METHODS = [
 ]
 
 // Compact payment chip — tapping cycles through states, long-press menu via state
-function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
+function PaymentChip({ profileId, paymentType, hasPaid, paidAt, paymentNote, onSet }) {
   const [open, setOpen] = useState(false)
-
   const current = PAYMENT_METHODS.find(m => m.value === paymentType)
 
+  // Format paidAt ISO string to date input value (YYYY-MM-DD)
+  const dateInputVal = paidAt ? new Date(paidAt).toISOString().split('T')[0] : ''
+
+  const saveDate = async (dateStr) => {
+    if (!dateStr) return
+    const iso = new Date(dateStr + 'T12:00:00').toISOString()
+    await setDoc(doc(db, 'profiles', profileId), { paidAt: iso }, { merge: true })
+  }
+
+  const saveNote = async (note) => {
+    await setDoc(doc(db, 'profiles', profileId), { paymentNote: note }, { merge: true })
+  }
+
   return (
-    <div className="relative flex items-center gap-1.5 flex-shrink-0">
-      {hasPaid && paidAt && (
-        <span className="text-xs text-gray-400 font-medium">
-          {new Date(paidAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' })}
-        </span>
+    <div className="relative flex flex-col items-end gap-1 flex-shrink-0">
+      <div className="flex items-center gap-1.5">
+        {hasPaid && (
+          <input
+            type="date"
+            defaultValue={dateInputVal}
+            key={dateInputVal}
+            onBlur={e => saveDate(e.target.value)}
+            className="text-xs text-gray-400 border-0 bg-transparent focus:outline-none focus:ring-1 focus:ring-masters-green rounded px-1 w-28 cursor-pointer"
+          />
+        )}
+        <button
+          onClick={() => setOpen(o => !o)}
+          className={`text-xs rounded-lg px-2.5 py-1.5 font-semibold border transition-colors flex items-center gap-1
+            ${hasPaid ? 'bg-masters-green text-white border-masters-green' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
+          {hasPaid && current
+            ? <span className="flex items-center">{current.icon}</span>
+            : <span>Unpaid</span>}
+          <span className="opacity-60 text-xs">▾</span>
+        </button>
+      </div>
+      {hasPaid && (
+        <input
+          type="text"
+          defaultValue={paymentNote || ''}
+          key={paymentNote || ''}
+          onBlur={e => saveNote(e.target.value)}
+          placeholder="Note (e.g. paid for family)"
+          className="text-xs text-gray-400 border border-gray-200 rounded-lg px-2 py-1 w-full focus:outline-none focus:ring-1 focus:ring-masters-green placeholder-gray-300 bg-white"
+          style={{minWidth: '140px', maxWidth: '180px'}}
+        />
       )}
-      <button
-        onClick={() => setOpen(o => !o)}
-        className={`text-xs rounded-lg px-2.5 py-1.5 font-semibold border transition-colors flex items-center gap-1
-          ${hasPaid ? 'bg-masters-green text-white border-masters-green' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
-        {hasPaid && current
-          ? <span className="flex items-center">{current.icon}</span>
-          : <span>Unpaid</span>}
-        <span className="opacity-60 text-xs">▾</span>
-      </button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
@@ -1071,6 +1100,7 @@ function PaymentsTab({ profiles, entries }) {
               paymentType={p.paymentType}
               hasPaid={p.hasPaid}
               paidAt={p.paidAt}
+              paymentNote={p.paymentNote || ''}
               onSet={val => setPaymentMethod(p.id, val)}
             />
           </div>
@@ -1614,7 +1644,6 @@ function PayoutBreakdown({ form, setForm, entries }) {
                     <div className="h-2 rounded-full bg-masters-green transition-all"
                       style={{ width: `${splitSum > 0 ? (pct / splitSum) * 100 : 0}%` }} />
                   </div>
-                  {/* % input — controlled, updates splits directly */}
                   <input type="number" value={pct === 0 ? '' : pct} min="0" max="100"
                     placeholder="0"
                     onChange={e => updateSplit(i, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
@@ -1622,12 +1651,12 @@ function PayoutBreakdown({ form, setForm, entries }) {
                   <span className="text-xs text-gray-400 flex-shrink-0">%</span>
                   <span className="text-xs text-gray-300 flex-shrink-0">/</span>
                   <span className="text-xs text-gray-400 flex-shrink-0">$</span>
-                  {/* $ input — uncontrolled while typing, converts to % on blur */}
-                  <input type="number" defaultValue={amount === 0 ? '' : amount} key={`dollar-${i}-${amount}`} min="0"
+                  <input type="number" value={amount === 0 ? '' : amount} min="0"
                     placeholder="0"
-                    onBlur={e => {
+                    onChange={e => {
+                      // Convert $ amount back to % and update
                       const dollarVal = parseFloat(e.target.value) || 0
-                      if (prizePool > 0 && splitSum > 0) {
+                      if (prizePool > 0) {
                         const newPct = (dollarVal / prizePool) * splitSum
                         updateSplit(i, Math.round(newPct * 10) / 10)
                       }

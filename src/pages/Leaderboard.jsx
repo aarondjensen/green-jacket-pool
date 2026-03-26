@@ -469,7 +469,7 @@ export default function Leaderboard() {
                             const isInProgress = !p.isCut && !p.isWD && /^\d+$/.test(p.thru) && p.thru !== '0'
                             const display = fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, notStarted, p.thru)
                             const isMC = p.isCut || p.isWD
-                            const thruLabel = isInProgress ? `T${p.thru}` : p.thru === 'F' ? 'F' : null
+                            const thruLabel = isInProgress ? `Thru ${p.thru}` : p.thru === 'F' ? 'F' : null
                             return (
                               <div key={p.id} className={`flex flex-col items-center text-center min-w-0 ${p.penalized ? 'opacity-70' : ''}`} style={{flex:'1 1 0', minWidth:0, maxWidth:`${Math.floor(100/counting.length)}%`}}>
                                 <span className="text-masters-dark/70 font-semibold leading-tight w-full text-center overflow-hidden" style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
