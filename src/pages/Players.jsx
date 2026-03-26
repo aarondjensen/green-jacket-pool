@@ -319,7 +319,7 @@ export default function Players() {
   const activeCount = rawScores.filter(s => !s.isCut && !s.isWD).length
   const cutCount = rawScores.filter(s => s.isCut || s.isWD).length
   const myTeamCount = myTeamScoreIds.size
-  const cols = `2rem 1fr 2.2rem 2.2rem${hasRd3 ? ' 2.2rem' : ''}${hasRd4 ? ' 2.2rem' : ''} 2.8rem 1.2rem`
+  const cols = `1.2rem 2rem 1fr 2.2rem 2.2rem${hasRd3 ? ' 2.2rem' : ''}${hasRd4 ? ' 2.2rem' : ''} 2.8rem`
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -363,13 +363,13 @@ export default function Players() {
         {/* Column headers */}
         <div className="grid border-b border-gray-100 px-3 py-2 bg-gray-50/80" style={{gridTemplateColumns: cols}}>
           <span />
+          <span />
           <span className="text-xs font-bold text-gray-400">PLAYER</span>
           <span className="text-xs font-bold text-gray-400 text-center">R1</span>
           <span className="text-xs font-bold text-gray-400 text-center">R2</span>
           {hasRd3 && <span className={`text-xs font-bold text-center ${worstScores.rd3 !== null ? 'text-orange-400' : 'text-gray-400'}`}>R3</span>}
           {hasRd4 && <span className={`text-xs font-bold text-center ${worstScores.rd4 !== null ? 'text-orange-400' : 'text-gray-400'}`}>R4</span>}
           <span className="text-xs font-bold text-gray-400 text-right">TOT</span>
-          <span />
         </div>
 
         <div className="divide-y divide-gray-50">
@@ -396,6 +396,7 @@ export default function Players() {
                   onClick={() => setExpandedId(isExpanded ? null : s.id)}
                   className={`w-full grid items-center px-3 py-2 transition-colors text-left ${isExpanded ? 'bg-masters-green/5' : 'hover:bg-gray-50/50'} ${isMC ? 'opacity-50' : ''}`}
                   style={{gridTemplateColumns: cols}}>
+                  <ChevronDown size={12} className={`text-gray-300 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                   <div className="flex-shrink-0">
                     {s.headshot
                       ? <img src={s.headshot} alt={s.fullName} className="w-6 h-6 rounded-full object-cover" onError={e => e.target.style.display='none'} />
@@ -421,7 +422,7 @@ export default function Players() {
                   <span className={`text-sm text-right ${totalColor(s)}`}>
                     {isMC ? (s.isWD ? 'WD' : 'MC') : fmtTotal(s)}
                   </span>
-                  <ChevronDown size={12} className={`text-gray-300 ml-1 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+
                 </button>
 
                 {isExpanded && s.espnId && (
