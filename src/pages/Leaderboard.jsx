@@ -245,10 +245,13 @@ export default function Leaderboard() {
     const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
     if (splitSum === 0) return {}
 
-    // Base amounts per position
+    // Detect if splits are dollar amounts or percentages
+    // Dollar amounts: sum roughly equals prizePool; percentages: sum ~100
+    const looksLikeDollars = prizePool > 0 && Math.abs(splitSum - prizePool) < prizePool * 0.5 && splitSum > 200
     const baseAmounts = {}
-    splits.forEach((pct, i) => {
-      baseAmounts[i + 1] = ((parseFloat(pct) || 0) / splitSum) * prizePool
+    splits.forEach((val, i) => {
+      const v = parseFloat(val) || 0
+      baseAmounts[i + 1] = looksLikeDollars ? v : (v / splitSum) * prizePool
     })
 
     // Find ties and split combined prize equally

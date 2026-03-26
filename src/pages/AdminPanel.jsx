@@ -913,56 +913,27 @@ const PAYMENT_METHODS = [
 ]
 
 // Compact payment chip — tapping cycles through states, long-press menu via state
-function PaymentChip({ profileId, paymentType, hasPaid, paidAt, paymentNote, onSet }) {
+function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
   const [open, setOpen] = useState(false)
+
   const current = PAYMENT_METHODS.find(m => m.value === paymentType)
 
-  // Format paidAt ISO string to date input value (YYYY-MM-DD)
-  const dateInputVal = paidAt ? new Date(paidAt).toISOString().split('T')[0] : ''
-
-  const saveDate = async (dateStr) => {
-    if (!dateStr) return
-    const iso = new Date(dateStr + 'T12:00:00').toISOString()
-    await setDoc(doc(db, 'profiles', profileId), { paidAt: iso }, { merge: true })
-  }
-
-  const saveNote = async (note) => {
-    await setDoc(doc(db, 'profiles', profileId), { paymentNote: note }, { merge: true })
-  }
-
   return (
-    <div className="relative flex flex-col items-end gap-1 flex-shrink-0">
-      <div className="flex items-center gap-1.5">
-        {hasPaid && (
-          <input
-            type="date"
-            defaultValue={dateInputVal}
-            key={dateInputVal}
-            onBlur={e => saveDate(e.target.value)}
-            className="text-xs text-gray-400 border-0 bg-transparent focus:outline-none focus:ring-1 focus:ring-masters-green rounded px-1 w-28 cursor-pointer"
-          />
-        )}
-        <button
-          onClick={() => setOpen(o => !o)}
-          className={`text-xs rounded-lg px-2.5 py-1.5 font-semibold border transition-colors flex items-center gap-1
-            ${hasPaid ? 'bg-masters-green text-white border-masters-green' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
-          {hasPaid && current
-            ? <span className="flex items-center">{current.icon}</span>
-            : <span>Unpaid</span>}
-          <span className="opacity-60 text-xs">▾</span>
-        </button>
-      </div>
-      {hasPaid && (
-        <input
-          type="text"
-          defaultValue={paymentNote || ''}
-          key={paymentNote || ''}
-          onBlur={e => saveNote(e.target.value)}
-          placeholder="Note (e.g. paid for family)"
-          className="text-xs text-gray-400 border border-gray-200 rounded-lg px-2 py-1 w-full focus:outline-none focus:ring-1 focus:ring-masters-green placeholder-gray-300 bg-white"
-          style={{minWidth: '140px', maxWidth: '180px'}}
-        />
+    <div className="relative flex items-center gap-1.5 flex-shrink-0">
+      {hasPaid && paidAt && (
+        <span className="text-xs text-gray-400 font-medium">
+          {new Date(paidAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' })}
+        </span>
       )}
+      <button
+        onClick={() => setOpen(o => !o)}
+        className={`text-xs rounded-lg px-2.5 py-1.5 font-semibold border transition-colors flex items-center gap-1
+          ${hasPaid ? 'bg-masters-green text-white border-masters-green' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
+        {hasPaid && current
+          ? <span className="flex items-center">{current.icon}</span>
+          : <span>Unpaid</span>}
+        <span className="opacity-60 text-xs">▾</span>
+      </button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
@@ -1100,7 +1071,6 @@ function PaymentsTab({ profiles, entries }) {
               paymentType={p.paymentType}
               hasPaid={p.hasPaid}
               paidAt={p.paidAt}
-              paymentNote={p.paymentNote || ''}
               onSet={val => setPaymentMethod(p.id, val)}
             />
           </div>
@@ -1535,35 +1505,47 @@ function RostersTab({ entries, profiles }) {
 
 
 // ─── PAYOUT BREAKDOWN ─────────────────────────────────────────────────────────
+// splits stores DOLLAR amounts directly — no percentage conversion that causes rounding drift
 function PayoutBreakdown({ form, setForm, entries }) {
   const totalEntries = entries.length
   const entryFee = parseFloat(form.entryFee) || 0
   const topPercent = parseInt(form.topPercentPaid) || 10
   const prizePool = entryFee * totalEntries
 
-  // numPaidBase = 10% default, but user can add extra spots on top
   const numPaidBase = Math.max(1, Math.ceil(totalEntries * (topPercent / 100)))
 
-  // splits array drives how many rows show — starts at numPaidBase entries
+  // Initialize splits as dollar amounts
   const initSplits = () => {
     const saved = form.payoutSplits
-    if (saved && saved.length > 0) return saved
-    // Auto-generate sensible defaults based on numPaidBase
-    if (numPaidBase === 1) return [100]
-    if (numPaidBase === 2) return [60, 40]
-    if (numPaidBase === 3) return [50, 30, 20]
-    // For larger fields, spread evenly with top-heavy weighting
-    const total = numPaidBase
-    const base = Array.from({ length: total }, (_, i) => Math.max(1, Math.round((total - i) / ((total * (total + 1)) / 2) * 100)))
-    const sum = base.reduce((s, v) => s + v, 0)
-    base[0] += 100 - sum // fix rounding
-    return base
+    if (saved && saved.length > 0) {
+      // Detect if saved splits are percentages (all <= 100, sum ~100) or dollars
+      const sum = saved.reduce((s, v) => s + (parseFloat(v) || 0), 0)
+      const looksLikePct = sum <= 100.5 && saved.every(v => v <= 100)
+      if (looksLikePct && prizePool > 0) {
+        // Convert old percentage splits to dollars
+        return saved.map(pct => Math.round((parseFloat(pct) / 100) * prizePool))
+      }
+      return saved
+    }
+    // Auto-generate dollar defaults
+    if (prizePool <= 0) return Array(numPaidBase).fill(0)
+    const pcts = numPaidBase === 1 ? [100] : numPaidBase === 2 ? [60, 40] : numPaidBase === 3 ? [50, 30, 20] : (() => {
+      const base = Array.from({ length: numPaidBase }, (_, i) => Math.max(1, Math.round((numPaidBase - i) / ((numPaidBase * (numPaidBase + 1)) / 2) * 100)))
+      const s = base.reduce((a, b) => a + b, 0); base[0] += 100 - s; return base
+    })()
+    return pcts.map(p => Math.round((p / 100) * prizePool))
   }
 
   const [splits, setSplits] = useState(initSplits)
-  const numPaid = splits.length // actual number of paid spots (can exceed numPaidBase)
 
-  const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
+  const dollarTotal = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
+
+  const updateSplit = (i, val) => {
+    const newSplits = [...splits]
+    newSplits[i] = parseFloat(val) || 0
+    setSplits(newSplits)
+    setForm(prev => ({ ...prev, payoutSplits: newSplits }))
+  }
 
   const addSplit = () => {
     const newSplits = [...splits, 0]
@@ -1578,24 +1560,17 @@ function PayoutBreakdown({ form, setForm, entries }) {
     setForm(prev => ({ ...prev, payoutSplits: newSplits }))
   }
 
-  const updateSplit = (i, val) => {
-    const newSplits = [...splits]
-    newSplits[i] = parseFloat(val) || 0
-    setSplits(newSplits)
-    setForm(prev => ({ ...prev, payoutSplits: newSplits }))
-  }
-
   const ordinal = (n) => {
-    const s = ['th','st','nd','rd']
-    const v = n % 100
+    const s = ['th','st','nd','rd']; const v = n % 100
     return n + (s[(v-20)%10] || s[v] || s[0])
   }
+
+  const remaining = prizePool - dollarTotal
 
   return (
     <div className="bg-white rounded-2xl border border-masters-light p-4">
       <p className="text-xs font-bold text-gray-500 tracking-wider mb-3">Prize Pool</p>
 
-      {/* Inputs row */}
       <div className="grid grid-cols-2 gap-3 mb-4">
         <div>
           <label className="text-xs text-gray-500 mb-1 block">Entry Fee ($)</label>
@@ -1611,7 +1586,6 @@ function PayoutBreakdown({ form, setForm, entries }) {
         </div>
       </div>
 
-      {/* Calculated totals */}
       <div className="grid grid-cols-3 gap-2 mb-4">
         <div className="bg-masters-green/5 rounded-xl p-2.5 text-center border border-masters-green/10">
           <p className="text-lg font-bold text-masters-green">{totalEntries}</p>
@@ -1627,41 +1601,34 @@ function PayoutBreakdown({ form, setForm, entries }) {
         </div>
       </div>
 
-      {/* Payout breakdown */}
-      {prizePool > 0 && numPaid > 0 && (
+      {prizePool > 0 && (
         <div>
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-bold text-gray-500 tracking-wider">Payout Breakdown</p>
-            <p className="text-xs text-gray-400">Edit % or $ — both update together</p>
+            <p className="text-xs text-gray-400">Enter dollar amounts directly</p>
           </div>
           <div className="space-y-2 mb-3">
-            {splits.map((pct, i) => {
-              const amount = splitSum > 0 ? Math.round(((parseFloat(pct)||0) / splitSum) * prizePool) : 0
+            {splits.map((amt, i) => {
+              const dollars = parseFloat(amt) || 0
+              const pct = prizePool > 0 ? ((dollars / prizePool) * 100).toFixed(1) : '0'
               return (
                 <div key={i} className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-masters-dark w-7 flex-shrink-0">{ordinal(i + 1)}</span>
                   <div className="flex-1 bg-gray-100 rounded-full h-2 relative overflow-hidden">
                     <div className="h-2 rounded-full bg-masters-green transition-all"
-                      style={{ width: `${splitSum > 0 ? (pct / splitSum) * 100 : 0}%` }} />
+                      style={{ width: `${prizePool > 0 ? Math.min(100, (dollars / prizePool) * 100) : 0}%` }} />
                   </div>
-                  <input type="number" value={pct === 0 ? '' : pct} min="0" max="100"
-                    placeholder="0"
-                    onChange={e => updateSplit(i, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-                    className="w-12 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
-                  <span className="text-xs text-gray-400 flex-shrink-0">%</span>
+                  <span className="text-xs text-gray-400 flex-shrink-0 w-10 text-right">{pct}%</span>
                   <span className="text-xs text-gray-300 flex-shrink-0">/</span>
                   <span className="text-xs text-gray-400 flex-shrink-0">$</span>
-                  <input type="number" value={amount === 0 ? '' : amount} min="0"
+                  <input
+                    type="number"
+                    value={dollars === 0 ? '' : dollars}
+                    min="0"
                     placeholder="0"
-                    onChange={e => {
-                      // Convert $ amount back to % and update
-                      const dollarVal = parseFloat(e.target.value) || 0
-                      if (prizePool > 0) {
-                        const newPct = (dollarVal / prizePool) * splitSum
-                        updateSplit(i, Math.round(newPct * 10) / 10)
-                      }
-                    }}
-                    className="w-14 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
+                    onChange={e => updateSplit(i, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                    className="w-16 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green font-semibold"
+                  />
                   {splits.length > 1 && (
                     <button onClick={() => removeSplit(i)} className="text-red-300 hover:text-red-500 flex-shrink-0 ml-0.5">
                       <X size={12} />
@@ -1672,9 +1639,8 @@ function PayoutBreakdown({ form, setForm, entries }) {
             })}
           </div>
           <div className="flex items-center justify-between mt-3">
-            <span className={`text-xs font-semibold ${Math.abs(splitSum - 100) < 0.5 ? 'text-masters-green' : 'text-orange-500'}`}>
-              Total: {splitSum.toFixed(1)}%
-              {Math.abs(splitSum - 100) > 0.5 ? ' — adjust to reach 100%' : ' ✓'}
+            <span className={`text-xs font-semibold ${Math.abs(remaining) < 1 ? 'text-masters-green' : remaining > 0 ? 'text-orange-500' : 'text-red-500'}`}>
+              {Math.abs(remaining) < 1 ? `Total: $${dollarTotal.toLocaleString()} ✓` : remaining > 0 ? `$${remaining.toLocaleString()} unallocated` : `Over by $${Math.abs(remaining).toLocaleString()}`}
             </span>
             <button onClick={addSplit}
               className="flex items-center gap-1 text-xs font-semibold text-masters-green hover:text-masters-dark border border-masters-green/30 hover:border-masters-green px-2.5 py-1.5 rounded-lg transition-colors">
