@@ -62,7 +62,8 @@ function Scorecard({ espnId, eventId }) {
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    if (!espnId || !eventId) { setError('No player ID'); setLoading(false); return }
+    if (!eventId) { setError('Set ESPN Event ID in Admin → Setup'); setLoading(false); return }
+    if (!espnId) { setError('No ESPN ID for this player'); setLoading(false); return }
     fetch(`${SCORECARD_URL}?espnId=${espnId}&eventId=${eventId}`)
       .then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(json => { setData(json); setLoading(false) })
@@ -337,8 +338,7 @@ export default function Players() {
 
       <div className="flex gap-2 mb-3 flex-wrap">
         {[
-          { key: 'all',    label: `All (${rawScores.length})` },
-          { key: 'active', label: `Active (${activeCount})` },
+          { key: 'all', label: `All (${rawScores.length})` },
           ...(user && myTeamCount > 0 ? [{ key: 'myteam', label: `My Players (${myTeamCount})` }] : []),
         ].map(({ key, label }) => (
           <button key={key} onClick={() => setFilter(key)}
