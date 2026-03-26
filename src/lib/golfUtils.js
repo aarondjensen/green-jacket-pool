@@ -113,7 +113,7 @@ export function fmtThru(thru, isCut, isWD) {
   if (!thru || thru === '-' || thru === 'CUT') return ''
   if (thru === 'F') return 'F'
   const n = parseInt(thru)
-  if (!isNaN(n) && n > 0) return `T${n}`
+  if (!isNaN(n) && n > 0) return `Thru ${n}`
   // Looks like a tee time — strip any seconds component
   const cleaned = thru.replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim()
   return cleaned
