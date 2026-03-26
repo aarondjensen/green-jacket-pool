@@ -446,50 +446,35 @@ function GroupsTab() {
       </div>
 
       {/* Golfers synced to groups */}
-      {espnField.length > 0 && (() => {
-        const unassignedCount = espnField.filter(p => !assignedNames.has(p.name)).length
-        const assignedCount = espnField.length - unassignedCount
-        const showUnassignedOnly = fieldSearch._unassignedOnly || false
-        const filtered = espnField
-          .filter(p => !showUnassignedOnly || !assignedNames.has(p.name))
-          .filter(p => !(fieldSearch._all) || p.name.toLowerCase().includes((fieldSearch._all||'').toLowerCase()))
-        return (
-          <div className="bg-white rounded-2xl border border-masters-light overflow-hidden mt-4">
-            <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 flex-wrap">
-                <p className="font-semibold text-sm text-masters-dark">{espnField.length} golfers</p>
-                <button
-                  onClick={() => setFieldSearch(prev => ({ ...prev, _unassignedOnly: !prev._unassignedOnly }))}
-                  className={`text-xs font-semibold px-2.5 py-1 rounded-full border transition-colors flex-shrink-0 ${showUnassignedOnly ? 'bg-orange-500 text-white border-orange-500' : 'bg-gray-100 text-gray-500 border-gray-200 hover:border-orange-300 hover:text-orange-500'}`}>
-                  {showUnassignedOnly ? `Unassigned (${unassignedCount})` : `Unassigned (${unassignedCount})`}
-                </button>
-              </div>
-              <div className="relative flex-shrink-0">
-                <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
-                <input placeholder="Search..." onChange={e => setFieldSearch(prev => ({ ...prev, _all: e.target.value }))}
-                  className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-28" />
-              </div>
+      {espnField.length > 0 && (
+        <div className="bg-white rounded-2xl border border-masters-light overflow-hidden mt-4">
+          <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between">
+            <p className="font-semibold text-sm text-masters-dark">{espnField.length} golfers in player database</p>
+            <div className="relative">
+              <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
+              <input placeholder="Search..." onChange={e => setFieldSearch(prev => ({ ...prev, _all: e.target.value }))}
+                className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-32" />
             </div>
-            <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
-              {filtered.slice(0, 100).map(p => (
+          </div>
+          <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
+            {espnField
+              .filter(p => !(fieldSearch._all) || p.name.toLowerCase().includes((fieldSearch._all||'').toLowerCase()))
+              .slice(0, 60)
+              .map(p => (
                 <div key={p.name} className="flex items-center px-4 py-2 gap-2">
                   {p.headshot
                     ? <img src={p.headshot} alt={p.name} className="w-6 h-6 rounded-full object-cover flex-shrink-0" />
                     : <div className="w-6 h-6 rounded-full bg-gray-100 flex-shrink-0" />
                   }
                   <p className="text-sm text-gray-700 flex-1 truncate">{p.name}</p>
-                  <span className={`text-xs px-1.5 py-0.5 rounded-full flex-shrink-0 ${assignedNames.has(p.name) ? 'bg-masters-green/10 text-masters-green' : 'bg-orange-50 text-orange-500'}`}>
+                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${assignedNames.has(p.name) ? 'bg-masters-green/10 text-masters-green' : 'bg-gray-100 text-gray-400'}`}>
                     {assignedNames.has(p.name) ? 'Assigned' : 'Unassigned'}
                   </span>
                 </div>
               ))}
-              {filtered.length === 0 && (
-                <p className="text-center text-gray-400 py-6 text-sm">No players match</p>
-              )}
-            </div>
           </div>
-        )
-      })()}
+        </div>
+      )}
     </div>
   )
 }
@@ -573,8 +558,8 @@ function LeaderboardTab() {
 
 // Known PGA Tour events — only up to The Masters (our tournament)
 const PGA_EVENTS_2026 = [
-  { id: '401811938', name: 'Valspar Championship',          dates: 'Mar 19–23' },
   { id: '401811940', name: "Texas Children's Houston Open", dates: 'Mar 26–30' },
+  { id: '401811941', name: 'Valero Texas Open',             dates: 'Apr 2–6' },
   { id: '401811942', name: 'The Masters',                   dates: 'Apr 10–13' },
 ]
 
@@ -587,7 +572,7 @@ function ScoresTab() {
   const [autoSync, setAutoSync] = useState(false)
 
   // Settings persisted to Firestore
-  const [espnEventId, setEspnEventId] = useState('401811938')
+  const [espnEventId, setEspnEventId] = useState('401811940')
   const [liveScoring, setLiveScoring] = useState(false)
   const [settingsSaving, setSettingsSaving] = useState(false)
 
