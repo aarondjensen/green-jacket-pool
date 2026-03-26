@@ -558,8 +558,8 @@ function LeaderboardTab() {
 
 // Known PGA Tour events — only up to The Masters (our tournament)
 const PGA_EVENTS_2026 = [
+  { id: '401811938', name: 'Valspar Championship',          dates: 'Mar 19–23' },
   { id: '401811940', name: "Texas Children's Houston Open", dates: 'Mar 26–30' },
-  { id: '401811941', name: 'Valero Texas Open',             dates: 'Apr 2–6' },
   { id: '401811942', name: 'The Masters',                   dates: 'Apr 10–13' },
 ]
 
@@ -572,7 +572,7 @@ function ScoresTab() {
   const [autoSync, setAutoSync] = useState(false)
 
   // Settings persisted to Firestore
-  const [espnEventId, setEspnEventId] = useState('401811940')
+  const [espnEventId, setEspnEventId] = useState('401811938')
   const [liveScoring, setLiveScoring] = useState(false)
   const [settingsSaving, setSettingsSaving] = useState(false)
 
@@ -1614,6 +1614,7 @@ function PayoutBreakdown({ form, setForm, entries }) {
                     <div className="h-2 rounded-full bg-masters-green transition-all"
                       style={{ width: `${splitSum > 0 ? (pct / splitSum) * 100 : 0}%` }} />
                   </div>
+                  {/* % input — controlled, updates splits directly */}
                   <input type="number" value={pct === 0 ? '' : pct} min="0" max="100"
                     placeholder="0"
                     onChange={e => updateSplit(i, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
@@ -1621,12 +1622,12 @@ function PayoutBreakdown({ form, setForm, entries }) {
                   <span className="text-xs text-gray-400 flex-shrink-0">%</span>
                   <span className="text-xs text-gray-300 flex-shrink-0">/</span>
                   <span className="text-xs text-gray-400 flex-shrink-0">$</span>
-                  <input type="number" value={amount === 0 ? '' : amount} min="0"
+                  {/* $ input — uncontrolled while typing, converts to % on blur */}
+                  <input type="number" defaultValue={amount === 0 ? '' : amount} key={`dollar-${i}-${amount}`} min="0"
                     placeholder="0"
-                    onChange={e => {
-                      // Convert $ amount back to % and update
+                    onBlur={e => {
                       const dollarVal = parseFloat(e.target.value) || 0
-                      if (prizePool > 0) {
+                      if (prizePool > 0 && splitSum > 0) {
                         const newPct = (dollarVal / prizePool) * splitSum
                         updateSplit(i, Math.round(newPct * 10) / 10)
                       }
