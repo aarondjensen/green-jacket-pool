@@ -245,10 +245,13 @@ export default function Leaderboard() {
     const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
     if (splitSum === 0) return {}
 
-    // Base amounts per position
+    // Detect if splits are dollar amounts or percentages
+    // Dollar amounts: sum roughly equals prizePool; percentages: sum ~100
+    const looksLikeDollars = prizePool > 0 && Math.abs(splitSum - prizePool) < prizePool * 0.5 && splitSum > 200
     const baseAmounts = {}
-    splits.forEach((pct, i) => {
-      baseAmounts[i + 1] = ((parseFloat(pct) || 0) / splitSum) * prizePool
+    splits.forEach((val, i) => {
+      const v = parseFloat(val) || 0
+      baseAmounts[i + 1] = looksLikeDollars ? v : (v / splitSum) * prizePool
     })
 
     // Find ties and split combined prize equally
@@ -370,7 +373,15 @@ export default function Leaderboard() {
 
                 {(() => {
                   const isExpanded = expandedEntryId === entry.id
-                  const counting = (entry.players || []).slice(0, countingCount)
+                  const allPlayers = (entry.players || []).slice(0, countingCount)
+                  // Sort: started/finished first, not-yet-started last
+                  const counting = [...allPlayers].sort((a, b) => {
+                    const aStarted = a.isCut || a.isWD || a.thru === 'F' || /^\d+$/.test(a.thru)
+                    const bStarted = b.isCut || b.isWD || b.thru === 'F' || /^\d+$/.test(b.thru)
+                    if (aStarted && !bStarted) return -1
+                    if (!aStarted && bStarted) return 1
+                    return a.effectiveScore - b.effectiveScore
+                  })
                   const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
                   const rankLabel = tieCount > 1 ? `T${rankNum}` : `${rankNum}`
                   const isFirst = rankNum === 1
@@ -455,25 +466,35 @@ export default function Leaderboard() {
                       ) : counting.length === 0 ? (
                         <p className="text-xs text-gray-400 text-center py-1">No picks yet</p>
                       ) : (
-                        <div className="grid gap-x-1 gap-y-1" style={{gridTemplateColumns: `repeat(${Math.min(counting.length, 6)}, 1fr)`}}>
+                        <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
-                            const notStarted = !p.isCut && !p.isWD && p.thru && p.thru !== '-' && p.thru !== 'F' && !/^\d+$/.test(p.thru)
+                            const hasTeeTime = !p.isCut && !p.isWD && p.thru && p.thru !== '-' && p.thru !== 'F' && !/^\d+$/.test(p.thru)
+                            // Only treat as "not started" if they have no score yet (R1 not played)
+                            const notStarted = hasTeeTime && (p.totalScore === 0 || p.totalScore === undefined || p.totalScore === null)
+                            const isInProgress = !p.isCut && !p.isWD && /^\d+$/.test(p.thru) && p.thru !== '0'
                             const display = fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, notStarted, p.thru)
                             const isMC = p.isCut || p.isWD
+                            // Show tee time below score for players waiting on next round
+                            const thruLabel = isInProgress ? `Thru ${p.thru}` : p.thru === 'F' ? 'F' : hasTeeTime && !notStarted ? p.thru : null
                             return (
-                              <div key={p.id} className={`flex flex-col items-center text-center ${p.penalized ? 'opacity-70' : ''}`}>
-                                <span className="text-masters-dark/70 font-semibold truncate w-full leading-tight" style={{fontSize:'10px'}}>
+                              <div key={p.id} className={`flex flex-col items-center text-center min-w-0 ${p.penalized ? 'opacity-70' : ''}`} style={{flex:'1 1 0', minWidth:0, maxWidth:`${Math.floor(100/counting.length)}%`}}>
+                                <span className="text-masters-dark/70 font-semibold leading-tight w-full text-center overflow-hidden" style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
                                   {p.lastName}
                                 </span>
-                                <span className={`font-bold leading-none truncate w-full ${
+                                <span className={`font-bold leading-none w-full text-center overflow-hidden ${
                                   isMC ? 'text-gray-400'
                                   : notStarted ? 'text-masters-dark/40'
                                   : p.totalScore < 0 ? 'text-red-400/80'
                                   : p.totalScore > 0 ? 'text-gray-800'
                                   : 'text-masters-dark/50'
-                                }`} style={{fontSize:'10px'}}>
+                                }`} style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
                                   {display}
                                 </span>
+                                {thruLabel && (
+                                  <span className="text-masters-dark/30 leading-none w-full text-center" style={{fontSize:'9px', display:'block', whiteSpace:'nowrap'}}>
+                                    {thruLabel}
+                                  </span>
+                                )}
                               </div>
                             )
                           })}

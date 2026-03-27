@@ -348,6 +348,10 @@ export default function Stats() {
                           <div className="w-9 h-9 rounded-full bg-gray-100 border-2 border-dashed border-gray-300 flex items-center justify-center flex-shrink-0">
                             <span className="text-gray-300 font-bold" style={{fontSize:'9px'}}>WD</span>
                           </div>
+                        ) : shared ? (
+                          <div style={{border: '3px solid #1a5c38', outline: '2px solid #1a5c38', outlineOffset: '2px', borderRadius: '9999px', display:'inline-block'}}>
+                            <Avatar headshot={gData?.headshot || g.headshot} name={g.name} size="lg" />
+                          </div>
                         ) : (
                           <Avatar headshot={gData?.headshot || g.headshot} name={g.name} size="lg" />
                         )}
@@ -586,14 +590,17 @@ export default function Stats() {
           <SectionCard title="Optimal Roster" right={<span className={`text-lg font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span>}>
             <div className="px-3 pt-2.5 pb-3">
               <div className="grid gap-x-2 gap-y-3" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
-                {optimalRoster.map(({ golfer }) => {
+                {optimalRoster.map(({ golfer, groupName }) => {
                   const s = golfer.score
                   const isCounting = countingIds.has(golfer.id)
                   return (
                     <div key={golfer.id} className={`flex flex-col items-center text-center gap-0.5 transition-opacity ${isCounting ? 'opacity-100' : 'opacity-30'}`}>
+                      <span className="text-masters-green font-bold truncate w-full leading-tight" style={{fontSize:'9px', letterSpacing:'0.05em', textTransform:'uppercase'}}>
+                        {groupName}
+                      </span>
                       <Avatar headshot={golfer.headshot} name={golfer.name} size="lg" />
                       <span className="text-xs text-masters-dark/70 font-semibold truncate w-full leading-tight">
-                        {golfer.name.split(' ').pop()}
+                        {golfer.name.split(' ').length > 1 ? `${golfer.name[0]}. ${golfer.name.split(' ').pop()}` : golfer.name}
                       </span>
                       <span className={`text-xs font-bold leading-none ${
                         s.isCut || s.isWD ? 'text-gray-400'
