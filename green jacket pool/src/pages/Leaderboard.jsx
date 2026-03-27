@@ -80,7 +80,7 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
       thru: espnScore?.thru || '-',
       isCut,
       isWD,
-      hasStarted: !!(espnScore && (espnScore.position && espnScore.position !== '-' || espnScore.thru === 'F' || /^\d+$/.test(espnScore.thru))),
+      hasStarted: !!(espnScore && (espnScore.rd1 !== undefined || espnScore.rd2 !== undefined || espnScore.totalScore !== 0 || espnScore.thru === 'F' || /^[1-9]\d*$/.test(espnScore.thru))),
     }
   }).filter(Boolean)
     .sort((a, b) => a.effectiveScore - b.effectiveScore)
