@@ -78,9 +78,10 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
       effectiveScore,
       position: espnScore?.position || '-',
       thru: espnScore?.thru || '-',
+      rd1: espnScore?.rd1,
+      rd2: espnScore?.rd2,
       isCut,
       isWD,
-      hasStarted: !!(espnScore && (espnScore.rd1 !== undefined || espnScore.rd2 !== undefined || espnScore.totalScore !== 0 || espnScore.thru === 'F' || /^[1-9]\d*$/.test(espnScore.thru))),
     }
   }).filter(Boolean)
     .sort((a, b) => a.effectiveScore - b.effectiveScore)
@@ -470,8 +471,8 @@ export default function Leaderboard() {
                         <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
                             const hasTeeTime = !p.isCut && !p.isWD && p.thru && p.thru !== '-' && p.thru !== 'F' && !/^\d+$/.test(p.thru)
-                            // Only treat as "not started" if they haven't played any holes yet
-                            const notStarted = hasTeeTime && !p.hasStarted
+                            // Only suppress score if player truly hasn't started (no score at all)
+                            const notStarted = hasTeeTime && p.totalScore === 0 && p.rd1 === undefined && p.rd2 === undefined
                             const isInProgress = !p.isCut && !p.isWD && /^\d+$/.test(p.thru) && p.thru !== '0'
                             const display = fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, notStarted, p.thru)
                             const isMC = p.isCut || p.isWD
