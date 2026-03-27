@@ -49,7 +49,17 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
     const isWD = espnScore?.isWD || false
     const totalScore = espnScore?.totalScore ?? 0
     const effectiveScore = mcEffectiveScore(espnScore ? { ...espnScore, isCut, isWD } : null)
-    return { id, name: golfer.name, lastName: golfer.name.split(' ').slice(-1)[0], totalScore, effectiveScore, position: espnScore?.position || '-', thru: espnScore?.thru || '-', isCut, isWD }
+    return {
+      id,
+      name: golfer.name,
+      lastName: golfer.name.split(' ').slice(-1)[0],
+      totalScore,
+      effectiveScore,
+      position: espnScore?.position || '-',
+      thru: espnScore?.thru || '-',
+      isCut,
+      isWD,
+    }
   }).filter(Boolean).sort((a, b) => a.effectiveScore - b.effectiveScore)
   const counting = players.slice(0, countingCount)
   const score = counting.reduce((sum, p) => sum + p.effectiveScore, 0)
@@ -57,13 +67,18 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
   return { score, players: playersWithEffective }
 }
 
-const fmtGolferScore = (isCut, isWD, totalScore, effectiveScore) => {
-  if (isCut) return effectiveScore !== undefined && effectiveScore !== totalScore ? `MC (${effectiveScore > 0 ? '+' : ''}${effectiveScore})` : 'MC'
-  if (isWD) return effectiveScore !== undefined && effectiveScore !== totalScore ? `WD (${effectiveScore > 0 ? '+' : ''}${effectiveScore})` : 'WD'
+const fmtGolferScore = (isCut, isWD, totalScore, effectiveScore, notStarted, thru) => {
+  if (isCut) return effectiveScore !== undefined && effectiveScore !== totalScore
+    ? `MC (${effectiveScore > 0 ? '+' : ''}${effectiveScore})` : 'MC'
+  if (isWD) return effectiveScore !== undefined && effectiveScore !== totalScore
+    ? `WD (${effectiveScore > 0 ? '+' : ''}${effectiveScore})` : 'WD'
+  if (notStarted) return thru
   return fmtScore(totalScore)
 }
 
-const GreenJacket = () => <img src="/favicon-96x96.png" alt="Past Winner" className="w-4 h-4 flex-shrink-0" />
+const GreenJacket = () => (
+  <img src="/favicon-96x96.png" alt="Past Winner" className="w-4 h-4 flex-shrink-0" />
+)
 
 export default function Leaderboard() {
   const { user } = useAuth()
@@ -81,18 +96,36 @@ export default function Leaderboard() {
   const [settingsLoaded, setSettingsLoaded] = useState(false)
 
   useEffect(() => {
-    const unsubEntries = onSnapshot(collection(db, 'entries'), snap => { setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() }))); setLoading(false) })
-    const unsubProfiles = onSnapshot(collection(db, 'profiles'), snap => { const map = {}; snap.forEach(d => { map[d.id] = d.data() }); setProfileMap(map) })
-    const unsubScores = onSnapshot(collection(db, 'golferScores'), snap => { setRawScores(snap.docs.map(d => ({ id: d.id, ...d.data() }))) })
-    const unsubGroups = onSnapshot(doc(db, 'settings', 'groups'), snap => { if (snap.exists()) setGroups(snap.data().groups || []) })
-    const unsubSettings = onSnapshot(doc(db, 'settings', 'tournament'), snap => { if (snap.exists()) setSettings(snap.data()); setSettingsLoaded(true) })
-    const unsubSync = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => { if (snap.exists()) setSyncMeta(snap.data()) })
+    const unsubEntries = onSnapshot(collection(db, 'entries'), snap => {
+      setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() })))
+      setLoading(false)
+    })
+    const unsubProfiles = onSnapshot(collection(db, 'profiles'), snap => {
+      const map = {}
+      snap.forEach(d => { map[d.id] = d.data() })
+      setProfileMap(map)
+    })
+    const unsubScores = onSnapshot(collection(db, 'golferScores'), snap => {
+      setRawScores(snap.docs.map(d => ({ id: d.id, ...d.data() })))
+    })
+    const unsubGroups = onSnapshot(doc(db, 'settings', 'groups'), snap => {
+      if (snap.exists()) setGroups(snap.data().groups || [])
+    })
+    const unsubSettings = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
+      if (snap.exists()) setSettings(snap.data())
+      setSettingsLoaded(true)
+    })
+    const unsubSync = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
+      if (snap.exists()) setSyncMeta(snap.data())
+    })
     return () => { unsubEntries(); unsubScores(); unsubGroups(); unsubSettings(); unsubSync(); unsubProfiles() }
   }, [])
 
   useEffect(() => {
     if (!user) return
-    const unsub = onSnapshot(doc(db, 'profiles', user.uid), snap => { if (snap.exists()) setFavorites(new Set(snap.data().favorites || [])) })
+    const unsub = onSnapshot(doc(db, 'profiles', user.uid), snap => {
+      if (snap.exists()) setFavorites(new Set(snap.data().favorites || []))
+    })
     return unsub
   }, [user])
 
@@ -115,14 +148,23 @@ export default function Leaderboard() {
   }, [rawScores])
 
   const worstRoundScores = useMemo(() => {
-    const fromMeta = { rd1: syncMeta?.worstRd1 ?? null, rd2: syncMeta?.worstRd2 ?? null, rd3: syncMeta?.worstRd3 ?? null, rd4: syncMeta?.worstRd4 ?? null }
+    const fromMeta = {
+      rd1: syncMeta?.worstRd1 ?? null,
+      rd2: syncMeta?.worstRd2 ?? null,
+      rd3: syncMeta?.worstRd3 ?? null,
+      rd4: syncMeta?.worstRd4 ?? null,
+    }
     const active = rawScores.filter(s => !s.isWD && !s.isCut)
     const liveWorst = (rdKey, laterRdKey) => {
-      const played = active.filter(s => s[rdKey] !== 0 || (laterRdKey && s[laterRdKey] !== undefined && s[laterRdKey] !== 0))
+      const played = active.filter(s =>
+        s[rdKey] !== 0 || (laterRdKey && s[laterRdKey] !== undefined && s[laterRdKey] !== 0)
+      )
       if (played.length === 0) return null
       return Math.max(...played.map(s => s[rdKey]))
     }
-    return { rd1: fromMeta.rd1, rd2: fromMeta.rd2, rd3: fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4'), rd4: fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null) }
+    const rd3 = fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4')
+    const rd4 = fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null)
+    return { rd1: fromMeta.rd1, rd2: fromMeta.rd2, rd3, rd4 }
   }, [syncMeta, rawScores])
 
   const countingCount = settings.countingPlayers || 6
@@ -134,26 +176,42 @@ export default function Leaderboard() {
       return { ...entry, score, players }
     }).sort((a, b) => a.score - b.score)
     let rank = 1
-    return computed.map((e, i) => { if (i > 0 && e.score !== computed[i - 1].score) rank = i + 1; return { ...e, rank } })
+    return computed.map((e, i) => {
+      if (i > 0 && e.score !== computed[i - 1].score) rank = i + 1
+      return { ...e, rank }
+    })
   }, [entries, groups, scoreMap, countingCount])
 
   const payoutByRank = useMemo(() => {
     const splits = settings.payoutSplits
     const entryFee = parseFloat(settings.entryFee) || 0
-    const prizePool = entryFee * entries.length
+    const totalEntries = entries.length
+    const prizePool = entryFee * totalEntries
     if (!splits || splits.length === 0 || prizePool === 0) return {}
     const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
     if (splitSum === 0) return {}
     const looksLikeDollars = prizePool > 0 && Math.abs(splitSum - prizePool) < prizePool * 0.5 && splitSum > 200
     const baseAmounts = {}
-    splits.forEach((val, i) => { const v = parseFloat(val) || 0; baseAmounts[i + 1] = looksLikeDollars ? v : (v / splitSum) * prizePool })
+    splits.forEach((val, i) => {
+      const v = parseFloat(val) || 0
+      baseAmounts[i + 1] = looksLikeDollars ? v : (v / splitSum) * prizePool
+    })
     const rankGroups = {}
-    rankedEntries.forEach(e => { const r = parseInt(e.rank); if (!rankGroups[r]) rankGroups[r] = 0; rankGroups[r]++ })
+    rankedEntries.forEach(e => {
+      const r = parseInt(e.rank)
+      if (!rankGroups[r]) rankGroups[r] = 0
+      rankGroups[r]++
+    })
     const map = {}
     Object.entries(rankGroups).forEach(([rank, tieCount]) => {
       const r = parseInt(rank)
-      if (tieCount === 1) { if (baseAmounts[r]) map[r] = Math.round(baseAmounts[r]) }
-      else { let combined = 0; for (let i = 0; i < tieCount; i++) combined += baseAmounts[r + i] || 0; map[r] = Math.round(combined / tieCount) }
+      if (tieCount === 1) {
+        if (baseAmounts[r]) map[r] = Math.round(baseAmounts[r])
+      } else {
+        let combined = 0
+        for (let i = 0; i < tieCount; i++) combined += baseAmounts[r + i] || 0
+        map[r] = Math.round(combined / tieCount)
+      }
     })
     return map
   }, [settings, entries.length, rankedEntries])
@@ -161,21 +219,27 @@ export default function Leaderboard() {
   const toggleFavorite = async (entryId) => {
     if (!user) return
     const newFavs = new Set(favorites)
-    if (newFavs.has(entryId)) newFavs.delete(entryId); else newFavs.add(entryId)
+    if (newFavs.has(entryId)) newFavs.delete(entryId)
+    else newFavs.add(entryId)
     setFavorites(newFavs)
     await setDoc(doc(db, 'profiles', user.uid), { favorites: [...newFavs] }, { merge: true })
   }
 
   const filtered = rankedEntries.filter(e => {
     const q = search.toLowerCase()
-    return !q || e.entryName?.toLowerCase().includes(q) || e.players?.some(p => p.name?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q))
+    return !q || e.entryName?.toLowerCase().includes(q) ||
+      e.players?.some(p => p.name?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q))
   })
 
   const favEntries = filtered.filter(e => favorites.has(e.id))
   const otherEntries = filtered.filter(e => !favorites.has(e.id))
   const sorted = [...favEntries, ...otherEntries]
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-10 h-10 border-4 border-masters-gold border-t-transparent rounded-full animate-spin" /></div>
+  if (loading) return (
+    <div className="flex items-center justify-center h-64">
+      <div className="w-10 h-10 border-4 border-masters-gold border-t-transparent rounded-full animate-spin" />
+    </div>
+  )
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -192,11 +256,13 @@ export default function Leaderboard() {
             <div className="col-span-2 text-center flex-shrink-0">$</div>
             <div className="col-span-6 flex items-center gap-1.5 pl-1 min-w-0">
               {!showSearch && <span>Team</span>}
-              <button onClick={() => setShowSearch(s => !s)} className={`flex items-center gap-1 transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/40 hover:text-white/80'}`}>
+              <button onClick={() => setShowSearch(s => !s)}
+                className={`flex items-center gap-1 transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/40 hover:text-white/80'}`}>
                 <Search size={12} />
               </button>
               {showSearch && (
-                <input value={search} onChange={e => setSearch(e.target.value)} autoFocus placeholder="Search..."
+                <input value={search} onChange={e => setSearch(e.target.value)} autoFocus
+                  placeholder="Search..."
                   className="flex-1 min-w-0 bg-transparent border-b border-white/30 text-white placeholder-white/30 focus:outline-none focus:border-masters-gold/70 text-xs py-0.5" />
               )}
             </div>
@@ -252,38 +318,62 @@ export default function Leaderboard() {
                   const isFirst = rankNum === 1
                   return (
                   <>
-                  <div onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
+                  <div
+                    onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
                     className={`grid grid-cols-12 gap-0 px-3 py-3 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border relative
-                      ${isExpanded ? '' : 'last:border-0'} ${isEven ? 'bg-white/60' : 'bg-masters-board'} ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}>
+                      ${isExpanded ? '' : 'last:border-0'}
+                      ${isEven ? 'bg-white/60' : 'bg-masters-board'}
+                      ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}
+                  >
                     <div className="col-span-1 flex-shrink-0 relative">
-                      {isFirst && <img src="/favicon-96x96.png" alt="" className="absolute pointer-events-none select-none" style={{left:'50%',top:'50%',transform:'translate(-50%,-50%)',width:'2.5rem',height:'2.5rem',objectFit:'contain',opacity:0.15,filter:'grayscale(20%)',zIndex:0}} />}
+                      {isFirst && (
+                        <img src="/favicon-96x96.png" alt=""
+                          className="absolute pointer-events-none select-none"
+                          style={{left:'50%',top:'50%',transform:'translate(-50%,-50%)',width:'2.5rem',height:'2.5rem',objectFit:'contain',opacity:0.15,filter:'grayscale(20%)',zIndex:0}} />
+                      )}
                       <div className="flex items-center justify-center h-full" style={{zIndex:1,position:'relative'}}>
-                        <span className={`text-sm font-bold leading-none ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>{rankLabel}</span>
+                        <span className={`text-sm font-bold leading-none ${rankNum <= 3 ? 'text-masters-green' : 'text-masters-dark/60'}`}>
+                          {rankLabel}
+                        </span>
                       </div>
                     </div>
+
                     <div className="col-span-2 flex items-center justify-center flex-shrink-0">
-                      {inPrize && payoutByRank[rankNum] ? <span className="font-bold text-masters-green text-xs">${payoutByRank[rankNum].toLocaleString()}</span> : <span className="text-masters-dark/15 text-xs">—</span>}
+                      {inPrize && payoutByRank[rankNum] ? (
+                        <span className="font-bold text-masters-green text-xs">${payoutByRank[rankNum].toLocaleString()}</span>
+                      ) : (
+                        <span className="text-masters-dark/15 text-xs">—</span>
+                      )}
                     </div>
+
                     <div className="col-span-6 pl-1 flex items-center gap-1.5 min-w-0">
-                      <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }} className={`p-0.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
+                      <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
+                        className={`p-0.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
                         <Star size={13} className={isFav ? 'fill-masters-green' : ''} />
                       </button>
                       <div className="flex flex-col min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0">
                           <p className="font-bold text-masters-dark text-sm truncate leading-tight">{entry.entryName}</p>
-                          {profileMap[entry.userId]?.isPastWinner && <span className="flex-shrink-0"><GreenJacket /></span>}
+                          {profileMap[entry.userId]?.isPastWinner && (
+                            <span className="flex-shrink-0"><GreenJacket /></span>
+                          )}
                         </div>
                         {(() => {
                           const prof = profileMap[entry.userId]
                           const first = prof?.firstName?.[0]
                           const last = prof?.lastName
                           const label = first && last ? `${first}. ${last}` : last || prof?.firstName || null
-                          return label ? <p className="text-masters-dark/40 font-medium truncate leading-tight" style={{fontSize:'10px'}}>{label}</p> : null
+                          return label ? (
+                            <p className="text-masters-dark/40 font-medium truncate leading-tight" style={{fontSize:'10px'}}>{label}</p>
+                          ) : null
                         })()}
                       </div>
                     </div>
+
                     <div className="col-span-3 flex items-center justify-center flex-shrink-0">
-                      <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>{fmtScore(entry.score)}</span>
+                      <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
+                        {fmtScore(entry.score)}
+                      </span>
                     </div>
                   </div>
 
@@ -297,8 +387,9 @@ export default function Leaderboard() {
                         <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
                             const isMC = p.isCut || p.isWD
-                            // Exact same logic as MyTeams scoreStr/thruStr
+                            // Always show score — same as MyTeams, never replace with tee time
                             const display = isMC ? (p.isCut ? 'MC' : 'WD') : fmtScore(p.totalScore)
+                            // Only show Thru X or F — tee times are ignored
                             const thruLabel = isMC ? null
                               : p.thru === 'F' ? 'F'
                               : /^\d+$/.test(p.thru) && p.thru !== '0' ? `Thru ${p.thru}`
@@ -312,7 +403,7 @@ export default function Leaderboard() {
                                   isMC ? 'text-gray-400'
                                   : p.totalScore < 0 ? 'text-red-400/80'
                                   : p.totalScore > 0 ? 'text-gray-800'
-                                  : 'text-masters-dark/50'
+                                  : 'text-masters-dark/60'
                                 }`} style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
                                   {display}
                                 </span>
