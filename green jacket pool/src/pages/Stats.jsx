@@ -2,48 +2,16 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { db, collection, doc, onSnapshot } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { TrendingUp, Zap, AlertTriangle, Users, Star, Award, BarChart2 } from 'lucide-react'
-import { normalizeName as normGolf, buildScoreMap, findScore as findScoreGolf, computeWorstRoundScores, mcEffectiveScore as mcEffGolf } from '../lib/golfUtils'
-
-const ordinal = (n) => {
-  const s = ['th','st','nd','rd'], v = n % 100
-  return n + (s[(v-20)%10] || s[v] || s[0])
-}
-
-const fmtScore = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'E'; return n > 0 ? `+${n}` : `${n}` }
-const scoreColor = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-600' : 'text-gray-800' }
-
-// Format golfer score with MC/WD status + effective score in parens
-const fmtGolferScore = (score) => {
-  if (!score) return '-'
-  const { isCut, isWD, totalScore } = score
-  const label = isCut ? 'MC' : isWD ? 'WD' : null
-  if (!label) return fmtScore(totalScore)
-  return label
-}
-const fmtGolferScoreWithPenalty = (score, effectiveScore) => {
-  if (!score) return '-'
-  const { isCut, isWD, totalScore } = score
-  const label = isCut ? 'MC' : isWD ? 'WD' : null
-  if (!label) return fmtScore(totalScore)
-  if (effectiveScore !== undefined && effectiveScore !== totalScore) {
-    return `${label} (${effectiveScore > 0 ? '+' : ''}${effectiveScore})`
-  }
-  return label
-}
-
-// Pure utility — no hooks, defined at module level
-function lookup(name, map) {
-  return findScoreGolf(name, map)
-}
+import {
+  normalizeName, buildScoreMap, findScore, computeWorstRoundScores,
+  mcEffectiveScore as mcEffGolf, fmtScore, fmtScoreWithPenalty,
+  scoreColor, ordinal, getAvatarColor, getInitials,
+} from '../lib/golfUtils'
 
 const Avatar = ({ headshot, name, size = 'sm' }) => {
   const sz = size === 'sm' ? 'w-7 h-7' : 'w-9 h-9'
-  const parts = (name||'').split(' ')
-  const initials = parts.length >= 2 ? `${parts[0][0]}${parts[parts.length-1][0]}` : (parts[0]?.[0]||'?')
-  const colors = ['#1a5c38','#2d6a4f','#1b4332','#40916c']
-  const color = colors[(name?.charCodeAt(0)||0) % colors.length]
   if (headshot) return <img src={headshot} alt={name} className={`${sz} rounded-full object-cover flex-shrink-0`} onError={e => e.target.style.display='none'} />
-  return <div className={`${sz} rounded-full flex items-center justify-center flex-shrink-0 text-white font-bold text-xs`} style={{backgroundColor: color}}>{initials.toUpperCase()}</div>
+  return <div className={`${sz} rounded-full flex items-center justify-center flex-shrink-0 text-white font-bold text-xs`} style={{backgroundColor: getAvatarColor(name)}}>{getInitials(name)}</div>
 }
 
 const SectionCard = ({ title, icon: Icon, children, sub, right }) => (
@@ -131,7 +99,7 @@ export default function Stats() {
       ...g,
       picks: pickCounts[g.id] || 0,
       pct: totalEntries > 0 ? Math.round(((pickCounts[g.id]||0) / totalEntries) * 100) : 0,
-      score: lookup(g.name, sm),
+      score: findScore(g.name, sm),
       group: groups.find(gr => gr.golfers?.some(x => x.id === g.id))?.name || '',
     }))
 
@@ -139,7 +107,7 @@ export default function Stats() {
       const players = (e.golferIds||[]).map(id => {
         const g = allGolfers.find(x => x.id === id)
         if (!g) return { score: 0, effectiveScore: 0, isCut: false, isWD: false }
-        const s = lookup(g.name, sm)
+        const s = findScore(g.name, sm)
         const effectiveScore = s ? mcEffectiveScore(s) : 0
         return { score: s?.totalScore ?? 0, effectiveScore, isCut: s?.isCut || false, isWD: s?.isWD || false }
       }).sort((a,b) => a.effectiveScore - b.effectiveScore)
@@ -183,21 +151,19 @@ export default function Stats() {
     const busts = isActive ? golferData.filter(g => g.score && (g.score.isCut || g.score.totalScore > 5) && g.pct >= 20)
       .sort((a,b) => b.pct - a.pct).slice(0, 5) : []
 
-    const differencemakers = []  // consolidated into hotHand above
-
     const ownershipByGroup = groups.map(g => ({
       ...g,
       golfers: (g.golfers||[]).map(gl => ({
         ...gl,
         picks: pickCounts[gl.id]||0,
         pct: totalEntries > 0 ? Math.round(((pickCounts[gl.id]||0)/totalEntries)*100) : 0,
-        score: lookup(gl.name, sm),
+        score: findScore(gl.name, sm),
       })).sort((a,b) => b.picks - a.picks)
     }))
 
     const groupSpread = groups.map(g => {
       const golfers = (g.golfers||[]).map(gl => ({
-        ...gl, picks: pickCounts[gl.id]||0, score: lookup(gl.name, sm)
+        ...gl, picks: pickCounts[gl.id]||0, score: findScore(gl.name, sm)
       })).filter(gl => gl.picks > 0).sort((a,b) => b.picks - a.picks)
       const total = golfers.reduce((s,x) => s+x.picks, 0)
       const entropy = total > 0 ? golfers.reduce((s,x) => { const p = x.picks/total; return s - (p > 0 ? p*Math.log2(p) : 0) }, 0) : 0
@@ -213,7 +179,7 @@ export default function Stats() {
     const optimalRoster = isActive ? groups.flatMap(g => {
       const picksAllowed = g.picksPerGroup || 1
       const ranked = (g.golfers||[])
-        .map(gl => ({ ...gl, score: lookup(gl.name, sm) }))
+        .map(gl => ({ ...gl, score: findScore(gl.name, sm) }))
         .filter(gl => gl.score && !gl.score.isCut && !gl.score.isWD)
         .sort((a,b) => a.score.totalScore - b.score.totalScore)
         .slice(0, picksAllowed)
@@ -234,7 +200,7 @@ export default function Stats() {
       const golfers = (e.golferIds || []).map(id => {
         const g = golferData.find(x => x.id === id)
         if (!g) return null
-        const s = lookup(g.name, sm)
+        const s = findScore(g.name, sm)
         return { ...g, score: s }
       }).filter(Boolean)
       return { entryName: e.entryName, golfers }
@@ -339,7 +305,7 @@ export default function Stats() {
                 </div>
                 <div className="grid gap-x-1 gap-y-2" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
                   {roster.map(g => {
-                    const s = lookup(g.name, sm)
+                    const s = findScore(g.name, sm)
                     const gData = golferData.find(x => x.id === g.id)
                     const shared = g.isShared
                     return (

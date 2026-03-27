@@ -2,7 +2,10 @@ import { useState, useEffect, useMemo } from 'react'
 import { db, collection, onSnapshot, doc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Search, ChevronDown } from 'lucide-react'
-import { fmtRoundCell } from '../lib/golfUtils'
+import {
+  fmtRoundCell, fmtScore, scoreColor, computeWorstRoundScores,
+  getLastName,
+} from '../lib/golfUtils'
 
 const fmtRound = (val) => {
   if (val === null || val === undefined) return '—'
@@ -21,7 +24,7 @@ const fmtTotal = (s) => {
 const roundColor = (val, isWorst) => {
   if (isWorst) return 'text-orange-500 font-bold'
   if (val === null || val === undefined) return 'text-gray-300'
-  if (val < 0) return 'text-red-500 font-semibold'
+  if (val < 0) return 'text-red-600 font-semibold'
   if (val > 0) return 'text-gray-800 font-semibold'
   return 'text-gray-500'
 }
@@ -29,15 +32,9 @@ const roundColor = (val, isWorst) => {
 const totalColor = (s) => {
   if (!s || s.isCut || s.isWD) return 'text-gray-400 font-semibold'
   const n = Number(s.totalScore)
-  if (n < 0) return 'text-red-500 font-bold'
+  if (n < 0) return 'text-red-600 font-bold'
   if (n > 0) return 'text-gray-800 font-bold'
   return 'text-gray-600 font-bold'
-}
-
-const lastName = (full) => {
-  if (!full) return ''
-  const parts = full.trim().split(' ')
-  return parts.length > 1 ? parts.slice(1).join(' ') : full
 }
 
 
@@ -268,27 +265,7 @@ export default function Players() {
   // Active round = highest round with any scores (used for column header highlight + thru-aware display)
   const activeRound = hasRd4 ? 4 : hasRd3 ? 3 : enriched.some(s => s.rd2 !== 0) ? 2 : 1
 
-  const worstScores = useMemo(() => {
-    const fromMeta = {
-      rd1: syncMeta?.worstRd1 ?? null,
-      rd2: syncMeta?.worstRd2 ?? null,
-      rd3: syncMeta?.worstRd3 ?? null,
-      rd4: syncMeta?.worstRd4 ?? null,
-    }
-    const active = enriched.filter(s => !s.isWD && !s.isCut)
-    const liveWorst = (rdKey, laterKey) => {
-      const played = active.filter(s =>
-        s[rdKey] !== 0 || (laterKey && s[laterKey] !== undefined && s[laterKey] !== 0)
-      )
-      return played.length > 0 ? Math.max(...played.map(s => s[rdKey])) : null
-    }
-    return {
-      rd1: fromMeta.rd1 !== null ? fromMeta.rd1 : liveWorst('rd1', 'rd2'),
-      rd2: fromMeta.rd2 !== null ? fromMeta.rd2 : liveWorst('rd2', 'rd3'),
-      rd3: fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4'),
-      rd4: fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null),
-    }
-  }, [syncMeta, enriched])
+  const worstScores = useMemo(() => computeWorstRoundScores(syncMeta, enriched), [syncMeta, enriched])
 
   const sorted = useMemo(() => {
     let players = [...enriched]
@@ -394,7 +371,7 @@ export default function Players() {
                       ? <img src={s.headshot} alt={s.fullName} className="w-6 h-6 rounded-full object-cover" onError={e => e.target.style.display='none'} />
                       : <div className="w-6 h-6 rounded-full bg-gray-100" />}
                   </div>
-                  <span className="text-sm text-gray-800 font-medium truncate pr-1">{lastName(s.fullName)}</span>
+                  <span className="text-sm text-gray-800 font-medium truncate pr-1">{getLastName(s.fullName)}</span>
                   <span className={`text-xs text-center ${roundColor(s.rd1, false)}`}>{fmtRound(s.rd1)}</span>
                   <span className={`text-xs text-center ${roundColor(s.rd2, false)}`}>{fmtRound(s.rd2)}</span>
                   {hasRd3 && (

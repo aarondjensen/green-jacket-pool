@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { db, doc, collection, onSnapshot, getDoc, getDocs } from '../lib/firebase'
 import { Trophy, ChevronDown, ChevronUp, Search } from 'lucide-react'
+import { ordinal } from '../lib/golfUtils'
 
 const YEARS = [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016]
 
@@ -14,17 +15,7 @@ const stripSuffix = (s) => (s || '')
   .replace(/\s+\d+$/, '')           // " 2"
   .trim()
 
-function findGolferScore(name, scoreMap) {
-  const n = String(name || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim()
-  if (scoreMap[n]) return scoreMap[n]
-  const last = n.split(' ').pop()
-  if (last && last.length > 3 && scoreMap[last]) return scoreMap[last]
-  for (const [k, v] of Object.entries(scoreMap)) {
-    if (k.includes(n) || n.includes(k)) return v
-  }
-  return null
-}
-
+// History uses a special fmtScore that handles prize money display
 const fmtScore = (s, isPrizeMoney) => {
   const n = Number(s)
   if (isNaN(n)) return '-'
@@ -36,14 +27,9 @@ const fmtScore = (s, isPrizeMoney) => {
 const scoreColor = (s, isPrizeMoney) => {
   if (isPrizeMoney) return 'text-masters-green'
   const n = Number(s)
-  if (n < 0) return 'text-red-500'
+  if (n < 0) return 'text-red-600'
   if (n > 0) return 'text-gray-800'
-  return 'text-gray-500'
-}
-
-const ordinal = (n) => {
-  const s = ['th','st','nd','rd'], v = n % 100
-  return n + (s[(v-20)%10] || s[v] || s[0])
+  return 'text-gray-600'
 }
 
 function GreenJacketBadge() {

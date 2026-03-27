@@ -1,23 +1,19 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
-import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp, scoreDisplay, scoreColor as scoreColorBase } from '../lib/firebase'
-// Override: over-par scores should be gray/black, not blue
-const scoreColor = (score) => { const n = Number(score); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-500' : 'text-gray-800' }
+import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Plus, Edit3, Save, Trash2, Lock, X, Check, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
-
-// Module-level — safe from TDZ issues
-const myteamsNorm = (n) => (n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/gi,'').toLowerCase().trim()
+import {
+  normalizeName, buildScoreMap, findScore, computeWorstRoundScores,
+  mcEffectiveScore, computePayouts, fmtScore, scoreColor, ordinal,
+  getAvatarColor, getInitials,
+} from '../lib/golfUtils'
 
 // Initials avatar for golfers without headshots
 const InitialsAvatar = ({ name }) => {
-  const parts = (name || '').trim().split(' ')
-  const initials = parts.length >= 2 ? `${parts[0][0]}${parts[parts.length - 1][0]}` : (parts[0]?.[0] || '?')
-  const colors = ['#1a5c38', '#2d6a4f', '#1b4332', '#40916c', '#52b788']
-  const color = colors[(name?.charCodeAt(0) || 0) % colors.length]
   return (
     <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 font-bold text-white text-xs uppercase"
-      style={{ backgroundColor: color }}>
-      {initials.toUpperCase()}
+      style={{ backgroundColor: getAvatarColor(name) }}>
+      {getInitials(name)}
     </div>
   )
 }
@@ -74,12 +70,12 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
                         onError={e => { e.target.style.display = 'none' }} />
                     : <div className="w-16 h-16 rounded-full flex items-center justify-center font-bold text-white text-lg transition-all"
                         style={{
-                          backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c','#52b788'][(golfer.name?.charCodeAt(0)||0)%5],
+                          backgroundColor: getAvatarColor(golfer.name),
                           border: isSelected ? '3px solid #1a5c38' : '2px solid #e5e7eb',
                           outline: isSelected ? '2px solid #1a5c38' : 'none',
                           outlineOffset: '2px'
                         }}>
-                        {golfer.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
+                        {getInitials(golfer.name)}
                       </div>
                   }
                   {isSelected && (
@@ -93,7 +89,7 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
                 </span>
                 {gs.totalScore !== undefined && (
                   <span className={`text-xs font-bold leading-none ${gs.isCut ? 'text-gray-400' : scoreColor(gs.totalScore)}`}>
-                    {gs.isCut ? 'CUT' : scoreDisplay(gs.totalScore)}
+                    {gs.isCut ? 'CUT' : fmtScore(gs.totalScore)}
                   </span>
                 )}
               </button>
@@ -241,8 +237,8 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
                       className="w-8 h-8 rounded-full object-cover border-2 border-masters-gold/60 mx-auto"
                       onError={e => e.target.style.display='none'} />
                   : <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-masters-gold/60 mx-auto"
-                      style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(golfer.name?.charCodeAt(0)||0)%4]}}>
-                      {golfer.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
+                      style={{backgroundColor: getAvatarColor(golfer.name)}}>
+                      {getInitials(golfer.name)}
                     </div>
                 }
                 <span className="text-white/70 leading-none text-center truncate w-full" style={{fontSize:'9px'}}>{golfer.name.split(' ').slice(-1)[0]}</span>
@@ -347,141 +343,48 @@ export default function MyTeams() {
   // Build a flat golfer map from groups for display
   const allGolfers = groups.flatMap(g => g.golfers || [])
 
-  const worstRoundScores = useMemo(() => {
-    const fromMeta = {
-      rd1: syncMeta?.worstRd1 ?? null,
-      rd2: syncMeta?.worstRd2 ?? null,
-      rd3: syncMeta?.worstRd3 ?? null,
-      rd4: syncMeta?.worstRd4 ?? null,
-    }
-    const active = Object.values(golferScores).filter(s => !s.isWD && !s.isCut)
-    const liveWorst = (rdKey, laterRdKey) => {
-      const played = active.filter(s =>
-        s[rdKey] !== 0 || (laterRdKey && s[laterRdKey] !== undefined && s[laterRdKey] !== 0)
-      )
-      if (played.length === 0) return null
-      return Math.max(...played.map(s => s[rdKey]))
-    }
-    return {
-      rd1: fromMeta.rd1 !== null ? fromMeta.rd1 : liveWorst('rd1', 'rd2'),
-      rd2: fromMeta.rd2 !== null ? fromMeta.rd2 : liveWorst('rd2', 'rd3'),
-      rd3: fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4'),
-      rd4: fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null),
-    }
-  }, [syncMeta, golferScores])
+  // Use shared buildScoreMap for consistent name matching (including Scandinavian characters)
+  const scoreMap = useMemo(() => buildScoreMap(Object.values(golferScores)), [golferScores])
 
-  const mcEffectiveScore = useCallback((s) => {
-    if (!s) return 0
-    if (!s.isCut && !s.isWD) return s.totalScore ?? 0
-    let score = s.totalScore ?? 0
-    if (worstRoundScores.rd3 !== null) score += worstRoundScores.rd3 + 1
-    if (worstRoundScores.rd4 !== null) score += worstRoundScores.rd4 + 1
-    return score
-  }, [worstRoundScores])
+  const worstRoundScores = useMemo(() => computeWorstRoundScores(syncMeta, Object.values(golferScores)), [syncMeta, golferScores])
 
-  const ordinal = (n) => {
-    const s = ['th','st','nd','rd']
-    const v = n % 100
-    return n + (s[(v-20)%10] || s[v] || s[0])
-  }
+  const mcEffective = useCallback((s) => mcEffectiveScore(s, worstRoundScores), [worstRoundScores])
 
-  const scoreByName = useMemo(() => {
-    const m = {}
-    Object.values(golferScores).forEach(s => {
-      if (s.normalizedFullName) m[s.normalizedFullName] = s
-      if (s.normalizedLastName) m[s.normalizedLastName] = s
-    })
-    return m
-  }, [golferScores])
+  const findGolferScore = useCallback((name) => findScore(name, scoreMap), [scoreMap])
 
-  // Plain function — no useMemo, no closure issues
-  const findGolferScore = (name) => {
-    const n = myteamsNorm(name)
-    if (scoreByName[n]) return scoreByName[n]
-    const last = n.split(' ').pop()
-    if (scoreByName[last]) return scoreByName[last]
-    for (const [key, val] of Object.entries(scoreByName)) {
-      if (key.includes(n) || n.includes(key)) return val
-      if (key.includes(last) && last.length > 3) return val
-    }
-    return null
-  }
-
-  // Compute rank for a given entry across all entries
-  const getEntryRank = (entryId) => {
-    try {
-    if (!entryId || !allEntries.length || !groups.length) return null
-    const sm = scoreByName
-
-    const findScore = (name) => {
-      const n = myteamsNorm(name)
-      if (sm[n]) return sm[n]
-      const last = n.split(' ').pop()
-      if (sm[last]) return sm[last]
-      for (const [key, val] of Object.entries(sm)) {
-        if (key.includes(n) || n.includes(key)) return val
-      }
-      return null
-    }
-
-    const computeScore = (golferIds) => {
-      const allG = groups.flatMap(g => g.golfers || [])
-      const players = (golferIds || []).map(id => {
+  // Compute ranks ONCE for all entries (O(n) — was O(n²) before)
+  const rankedEntries = useMemo(() => {
+    if (!allEntries.length || !groups.length) return []
+    const allG = groups.flatMap(g => g.golfers || [])
+    const scored = allEntries.map(e => {
+      const players = (e.golferIds || []).map(id => {
         const g = allG.find(x => x.id === id)
         if (!g) return { effectiveScore: 0 }
-        const s = findScore(g.name)
-        return { effectiveScore: mcEffectiveScore(s), isCut: s?.isCut || false, isWD: s?.isWD || false }
+        const s = findScore(g.name, scoreMap)
+        return { effectiveScore: mcEffectiveScore(s, worstRoundScores) }
       }).sort((a, b) => a.effectiveScore - b.effectiveScore)
-      return players.slice(0, countingCount).reduce((sum, p) => sum + p.effectiveScore, 0)
-    }
-
-    const scored = allEntries.map(e => ({ id: e.id, score: computeScore(e.golferIds) }))
-      .sort((a, b) => a.score - b.score)
-
+      const score = players.slice(0, countingCount).reduce((sum, p) => sum + p.effectiveScore, 0)
+      return { id: e.id, score }
+    }).sort((a, b) => a.score - b.score)
     let rank = 1
-    const ranked = scored.map((e, i) => {
-      if (i > 0 && e.score !== scored[i-1].score) rank = i + 1
+    return scored.map((e, i) => {
+      if (i > 0 && e.score !== scored[i - 1].score) rank = i + 1
       return { ...e, rank }
     })
+  }, [allEntries, groups, scoreMap, worstRoundScores, countingCount])
 
-    const found = ranked.find(e => e.id === entryId)
-    if (!found) return null
-    const tieCount = ranked.filter(e => e.rank === found.rank).length
-    return { rank: found.rank, isTie: tieCount > 1 }
-    } catch (e) { return null }
-  }
-
-  // Payout computation — after getEntryRank so it can call it safely
-  const payoutByRank = useMemo(() => {
-    const splits = settings.payoutSplits
-    const entryFee = parseFloat(settings.entryFee) || 0
-    const totalEntries = allEntries.length
-    const prizePool = entryFee * totalEntries
-    if (!splits?.length || prizePool === 0) return {}
-    const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
-    if (splitSum === 0) return {}
-    const baseAmounts = {}
-    splits.forEach((pct, i) => { baseAmounts[i + 1] = ((parseFloat(pct) || 0) / splitSum) * prizePool })
-    const rankGroups = {}
-    allEntries.forEach(e => {
-      const r = getEntryRank(e.id)
-      if (!r) return
-      const rn = r.rank
-      if (!rankGroups[rn]) rankGroups[rn] = 0
-      rankGroups[rn]++
-    })
+  // Index ranked entries by ID for O(1) lookup
+  const rankById = useMemo(() => {
     const map = {}
-    Object.entries(rankGroups).forEach(([rank, tieCount]) => {
-      const r = parseInt(rank)
-      if (tieCount === 1) { if (baseAmounts[r]) map[r] = Math.round(baseAmounts[r]) }
-      else {
-        let combined = 0
-        for (let i = 0; i < tieCount; i++) combined += baseAmounts[r + i] || 0
-        if (combined > 0) map[r] = Math.round(combined / tieCount)
-      }
-    })
+    const tieCounts = {}
+    rankedEntries.forEach(e => { tieCounts[e.rank] = (tieCounts[e.rank] || 0) + 1 })
+    rankedEntries.forEach(e => { map[e.id] = { rank: e.rank, isTie: tieCounts[e.rank] > 1 } })
     return map
-  }, [settings, allEntries])
+  }, [rankedEntries])
+
+  const getEntryRank = (entryId) => rankById[entryId] || null
+
+  const payoutByRank = useMemo(() => computePayouts(settings, allEntries.length, rankedEntries), [settings, allEntries.length, rankedEntries])
 
   const handleDelete = async (entryId) => {
     if (isLocked) return
@@ -547,7 +450,7 @@ export default function MyTeams() {
             const golferDetails = (entry.golferIds || []).map(id => {
               const golfer = allGolfers.find(g => g.id === id)
               const espnScore = golfer ? findGolferScore(golfer.name) : null
-              const effectiveScore = mcEffectiveScore(espnScore)
+              const effectiveScore = mcEffective(espnScore)
               return {
                 id, name: golfer?.name || id,
                 headshot: golfer?.headshot || '',
@@ -588,7 +491,7 @@ export default function MyTeams() {
                     ) : (
                       <span className="bg-gray-100 text-gray-400 text-xs font-bold px-2 py-0.5 rounded-full">–</span>
                     )}
-                    <p className={`text-2xl font-bold font-display ${scoreColor(countingScore)}`}>{scoreDisplay(countingScore)}</p>
+                    <p className={`text-2xl font-bold font-display ${scoreColor(countingScore)}`}>{fmtScore(countingScore)}</p>
                   </div>
                 </div>
 
@@ -599,7 +502,7 @@ export default function MyTeams() {
                       ? `MC`
                       : g.isWD
                       ? `WD`
-                      : scoreDisplay(g.score)
+                      : fmtScore(g.score)
                     const scoreVal = g.isCut || g.isWD ? g.effectiveScore : g.score
                     const scoreClass = g.isCut || g.isWD
                       ? 'text-gray-400'
@@ -616,8 +519,8 @@ export default function MyTeams() {
                             className={`w-12 h-12 rounded-full object-cover border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
                             onError={e => e.target.style.display='none'} />
                         : <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-xs border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
-                            style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(g.name?.charCodeAt(0)||0)%4]}}>
-                            {g.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
+                            style={{backgroundColor: getAvatarColor(g.name)}}>
+                            {getInitials(g.name)}
                           </div>
                       }
                       <span className="text-xs text-gray-700 font-semibold truncate w-full text-center leading-tight">{g.name.split(' ').pop()}</span>

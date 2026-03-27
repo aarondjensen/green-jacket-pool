@@ -2,79 +2,11 @@ import { useState, useEffect, useMemo } from 'react'
 import { db, doc, collection, onSnapshot, setDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Search, Star, Clock, Users } from 'lucide-react'
-
-const fmtScore = (score) => {
-  const n = Number(score)
-  if (isNaN(n) || n === 0) return 'E'
-  return n > 0 ? `+${n}` : `${n}`
-}
-const scoreColor = (score) => {
-  const n = Number(score)
-  if (isNaN(n) || n === 0) return 'text-gray-700'
-  return n < 0 ? 'text-red-700' : 'text-gray-800'
-}
-
-const normalizeName = (name) =>
-  (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
-
-const findScore = (golferName, scoreMap) => {
-  const norm = normalizeName(golferName)
-  if (scoreMap[norm]) return scoreMap[norm]
-  const lastName = norm.split(' ').slice(-1)[0]
-  if (scoreMap[lastName]) return scoreMap[lastName]
-  for (const [key, val] of Object.entries(scoreMap)) {
-    if (key.includes(norm) || norm.includes(key)) return val
-    if (key.includes(lastName) && lastName.length > 3) return val
-  }
-  return null
-}
-
-const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRoundScores = {}) => {
-  if (!golferIds || golferIds.length === 0) return { score: 0, players: [] }
-  const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
-  const mcEffectiveScore = (s) => {
-    if (!s) return 0
-    const { isCut, isWD } = s
-    if (!isCut && !isWD) return s.totalScore ?? 0
-    let score = s.totalScore ?? 0
-    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) score += worstRoundScores.rd3 + 1
-    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) score += worstRoundScores.rd4 + 1
-    return score
-  }
-  const players = golferIds.map(id => {
-    const golfer = allGroupGolfers.find(g => g.id === id)
-    if (!golfer) return null
-    const espnScore = findScore(golfer.name, scoreMap)
-    const isCut = espnScore?.isCut || false
-    const isWD = espnScore?.isWD || false
-    const totalScore = espnScore?.totalScore ?? 0
-    const effectiveScore = mcEffectiveScore(espnScore ? { ...espnScore, isCut, isWD } : null)
-    return {
-      id,
-      name: golfer.name,
-      lastName: golfer.name.split(' ').slice(-1)[0],
-      totalScore,
-      effectiveScore,
-      position: espnScore?.position || '-',
-      thru: espnScore?.thru || '-',
-      isCut,
-      isWD,
-    }
-  }).filter(Boolean).sort((a, b) => a.effectiveScore - b.effectiveScore)
-  const counting = players.slice(0, countingCount)
-  const score = counting.reduce((sum, p) => sum + p.effectiveScore, 0)
-  const playersWithEffective = players.map((p, i) => ({ ...p, penalized: i < countingCount && (p.isCut || p.isWD) }))
-  return { score, players: playersWithEffective }
-}
-
-const fmtGolferScore = (isCut, isWD, totalScore, effectiveScore, notStarted, thru) => {
-  if (isCut) return effectiveScore !== undefined && effectiveScore !== totalScore
-    ? `MC (${effectiveScore > 0 ? '+' : ''}${effectiveScore})` : 'MC'
-  if (isWD) return effectiveScore !== undefined && effectiveScore !== totalScore
-    ? `WD (${effectiveScore > 0 ? '+' : ''}${effectiveScore})` : 'WD'
-  if (notStarted) return thru
-  return fmtScore(totalScore)
-}
+import {
+  normalizeName, buildScoreMap, findScore, computeTeamScore,
+  computeWorstRoundScores, computePayouts,
+  fmtScore, scoreColor, fmtGolferScore,
+} from '../lib/golfUtils'
 
 const GreenJacket = () => (
   <img src="/favicon-96x96.png" alt="Past Winner" className="w-4 h-4 flex-shrink-0" />
@@ -129,43 +61,9 @@ export default function Leaderboard() {
     return unsub
   }, [user])
 
-  const scoreMap = useMemo(() => {
-    const map = {}
-    rawScores.forEach(s => {
-      if (s.normalizedFullName) map[s.normalizedFullName] = s
-      if (s.normalizedLastName) map[s.normalizedLastName] = s
-      if (s.fullName) {
-        const parts = normalizeName(s.fullName).split(' ')
-        if (parts.length >= 2) {
-          const initials = parts.slice(0, -1).map(p => p[0]).join('')
-          const lastName = parts[parts.length - 1]
-          map[`${initials} ${lastName}`] = s
-          map[`${initials}${lastName}`] = s
-        }
-      }
-    })
-    return map
-  }, [rawScores])
+  const scoreMap = useMemo(() => buildScoreMap(rawScores), [rawScores])
 
-  const worstRoundScores = useMemo(() => {
-    const fromMeta = {
-      rd1: syncMeta?.worstRd1 ?? null,
-      rd2: syncMeta?.worstRd2 ?? null,
-      rd3: syncMeta?.worstRd3 ?? null,
-      rd4: syncMeta?.worstRd4 ?? null,
-    }
-    const active = rawScores.filter(s => !s.isWD && !s.isCut)
-    const liveWorst = (rdKey, laterRdKey) => {
-      const played = active.filter(s =>
-        s[rdKey] !== 0 || (laterRdKey && s[laterRdKey] !== undefined && s[laterRdKey] !== 0)
-      )
-      if (played.length === 0) return null
-      return Math.max(...played.map(s => s[rdKey]))
-    }
-    const rd3 = fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4')
-    const rd4 = fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null)
-    return { rd1: fromMeta.rd1, rd2: fromMeta.rd2, rd3, rd4 }
-  }, [syncMeta, rawScores])
+  const worstRoundScores = useMemo(() => computeWorstRoundScores(syncMeta, rawScores), [syncMeta, rawScores])
 
   const countingCount = settings.countingPlayers || 6
   const prizeCount = settings.payoutSplits?.length || Math.max(1, Math.ceil(entries.length * ((settings.topPercentPaid || 10) / 100)))
@@ -180,41 +78,9 @@ export default function Leaderboard() {
       if (i > 0 && e.score !== computed[i - 1].score) rank = i + 1
       return { ...e, rank }
     })
-  }, [entries, groups, scoreMap, countingCount])
+  }, [entries, groups, scoreMap, countingCount, worstRoundScores])
 
-  const payoutByRank = useMemo(() => {
-    const splits = settings.payoutSplits
-    const entryFee = parseFloat(settings.entryFee) || 0
-    const totalEntries = entries.length
-    const prizePool = entryFee * totalEntries
-    if (!splits || splits.length === 0 || prizePool === 0) return {}
-    const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
-    if (splitSum === 0) return {}
-    const looksLikeDollars = prizePool > 0 && Math.abs(splitSum - prizePool) < prizePool * 0.5 && splitSum > 200
-    const baseAmounts = {}
-    splits.forEach((val, i) => {
-      const v = parseFloat(val) || 0
-      baseAmounts[i + 1] = looksLikeDollars ? v : (v / splitSum) * prizePool
-    })
-    const rankGroups = {}
-    rankedEntries.forEach(e => {
-      const r = parseInt(e.rank)
-      if (!rankGroups[r]) rankGroups[r] = 0
-      rankGroups[r]++
-    })
-    const map = {}
-    Object.entries(rankGroups).forEach(([rank, tieCount]) => {
-      const r = parseInt(rank)
-      if (tieCount === 1) {
-        if (baseAmounts[r]) map[r] = Math.round(baseAmounts[r])
-      } else {
-        let combined = 0
-        for (let i = 0; i < tieCount; i++) combined += baseAmounts[r + i] || 0
-        map[r] = Math.round(combined / tieCount)
-      }
-    })
-    return map
-  }, [settings, entries.length, rankedEntries])
+  const payoutByRank = useMemo(() => computePayouts(settings, entries.length, rankedEntries), [settings, entries.length, rankedEntries])
 
   const toggleFavorite = async (entryId) => {
     if (!user) return

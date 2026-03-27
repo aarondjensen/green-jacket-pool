@@ -1,6 +1,7 @@
 // ─── golfUtils.js ─────────────────────────────────────────────────────────────
 // Shared utilities for score lookups, name normalization, MC penalty scoring,
-// and tee-time / thru formatting. Used by Leaderboard, MyTeams, Stats, Players.
+// tee-time / thru formatting, and display helpers.
+// Used by Leaderboard, MyTeams, Stats, Players, History.
 // Keep this file free of React imports — pure JS only.
 
 // ── Name normalization ────────────────────────────────────────────────────────
@@ -93,20 +94,6 @@ export function mcEffectiveScore(espnScore, worstRoundScores) {
 }
 
 // ── Thru / tee-time display ───────────────────────────────────────────────────
-// Returns a human-readable string for a golfer's current round status.
-//
-// thru field values from Firestore (set by Cloud Function / Admin sync):
-//   "F"         → finished the round
-//   "6"         → in progress, thru hole 6
-//   "10:05 AM"  → hasn't teed off, tee time
-//   "CUT"       → missed cut
-//   "-"         → unknown / not started
-//
-// Returns one of:
-//   "F"         → finished
-//   "T6"        → thru 6 holes
-//   "10:05 AM"  → tee time (not started)
-//   ""          → nothing useful to show
 export function fmtThru(thru, isCut, isWD) {
   if (isCut) return 'MC'
   if (isWD) return 'WD'
@@ -114,23 +101,19 @@ export function fmtThru(thru, isCut, isWD) {
   if (thru === 'F') return 'F'
   const n = parseInt(thru)
   if (!isNaN(n) && n > 0) return `T${n}`
-  // Looks like a tee time — strip any seconds component
   const cleaned = thru.replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim()
   return cleaned
 }
 
 // ── Is a golfer "not started" this round? ─────────────────────────────────────
-// Returns true when thru contains a tee time (not a hole number, not F/CUT).
 export function isNotStarted(thru) {
   if (!thru || thru === '-' || thru === 'F' || thru === 'CUT') return false
   const n = parseInt(thru)
-  if (!isNaN(n)) return false  // it's a hole number or 0
-  return true  // it's a tee time string
+  if (!isNaN(n)) return false
+  return true
 }
 
 // ── Round cell display (active round aware) ───────────────────────────────────
-// For the currently active round, uses thru to distinguish "E" from "not started".
-// For completed rounds, treats 0 as E always.
 export function fmtRoundCell(val, isActiveRound, thru, isMC) {
   const fmt = (v) => {
     if (v === null || v === undefined) return '—'
@@ -140,12 +123,10 @@ export function fmtRoundCell(val, isActiveRound, thru, isMC) {
   if (!isActiveRound) return fmt(val)
   if (isMC) return val !== 0 ? fmt(val) : '—'
   if (val !== 0) return fmt(val)
-  // val is 0 — use thru to decide
   if (!thru || thru === '-' || thru === '0' || thru === 0) return '—'
   const thruNum = parseInt(thru)
-  if (!isNaN(thruNum) && thruNum > 0) return 'E'  // in progress at even
-  if (thru === 'F') return 'E'                      // finished at even
-  // thru is a tee time — player hasn't started, show it
+  if (!isNaN(thruNum) && thruNum > 0) return 'E'
+  if (thru === 'F') return 'E'
   return thru.replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim() || '—'
 }
 
@@ -161,4 +142,135 @@ export function fmtGolferScore(isCut, isWD, totalScore, effectiveScore, thru) {
   const n = Number(totalScore)
   if (isNaN(n) || n === 0) return 'E'
   return n > 0 ? `+${n}` : `${n}`
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Display & formatting helpers — consolidated from all components
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ── Format score for display ──────────────────────────────────────────────────
+// Universal: E for zero, +N for positive, -N for negative.
+export function fmtScore(score) {
+  const n = Number(score)
+  if (isNaN(n) || n === 0) return 'E'
+  return n > 0 ? `+${n}` : `${n}`
+}
+
+// ── Score color (Tailwind class) ──────────────────────────────────────────────
+// Consistent across all views:
+//   under par → red-600, over par → gray-800, even → gray-600
+export function scoreColor(score) {
+  const n = Number(score)
+  if (isNaN(n) || n === 0) return 'text-gray-600'
+  return n < 0 ? 'text-red-600' : 'text-gray-800'
+}
+
+// ── Ordinal suffix ────────────────────────────────────────────────────────────
+// 1 → "1st", 2 → "2nd", 11 → "11th", 22 → "22nd", etc.
+export function ordinal(n) {
+  const s = ['th', 'st', 'nd', 'rd']
+  const v = n % 100
+  return n + (s[(v - 20) % 10] || s[v] || s[0])
+}
+
+// ── Extract last name ─────────────────────────────────────────────────────────
+export function getLastName(fullName) {
+  if (!fullName) return ''
+  const parts = fullName.trim().split(' ')
+  return parts.length > 1 ? parts[parts.length - 1] : fullName
+}
+
+// ── Format score with MC/WD penalty ───────────────────────────────────────────
+// Shows "MC (+8)" or "WD (+12)" when effective differs from raw, plain "MC"/"WD" otherwise.
+export function fmtScoreWithPenalty(score, effectiveScore) {
+  if (!score) return '-'
+  const { isCut, isWD, totalScore } = score
+  const label = isCut ? 'MC' : isWD ? 'WD' : null
+  if (!label) return fmtScore(totalScore)
+  if (effectiveScore !== undefined && effectiveScore !== totalScore) {
+    return `${label} (${effectiveScore > 0 ? '+' : ''}${effectiveScore})`
+  }
+  return label
+}
+
+// ── Compute team score ────────────────────────────────────────────────────────
+// Shared logic for ranking entries on the leaderboard and MyTeams.
+export function computeTeamScore(golferIds, groups, scoreMap, countingCount, worstRoundScores = {}) {
+  if (!golferIds || golferIds.length === 0) return { score: 0, players: [] }
+  const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
+  const players = golferIds.map(id => {
+    const golfer = allGroupGolfers.find(g => g.id === id)
+    if (!golfer) return null
+    const espnScore = findScore(golfer.name, scoreMap)
+    const isCut = espnScore?.isCut || false
+    const isWD = espnScore?.isWD || false
+    const totalScore = espnScore?.totalScore ?? 0
+    const effectiveScore = mcEffectiveScore(espnScore ? { ...espnScore, isCut, isWD } : null, worstRoundScores)
+    return {
+      id,
+      name: golfer.name,
+      lastName: getLastName(golfer.name),
+      totalScore,
+      effectiveScore,
+      position: espnScore?.position || '-',
+      thru: espnScore?.thru || '-',
+      isCut,
+      isWD,
+    }
+  }).filter(Boolean).sort((a, b) => a.effectiveScore - b.effectiveScore)
+  const counting = players.slice(0, countingCount)
+  const score = counting.reduce((sum, p) => sum + p.effectiveScore, 0)
+  const playersWithEffective = players.map((p, i) => ({ ...p, penalized: i < countingCount && (p.isCut || p.isWD) }))
+  return { score, players: playersWithEffective }
+}
+
+// ── Payout calculator ─────────────────────────────────────────────────────────
+// Shared between Leaderboard and MyTeams. Takes settings, entry count,
+// and a ranked entries array (each entry needs a .rank number).
+export function computePayouts(settings, totalEntries, rankedEntries) {
+  const splits = settings.payoutSplits
+  const entryFee = parseFloat(settings.entryFee) || 0
+  const prizePool = entryFee * totalEntries
+  if (!splits || splits.length === 0 || prizePool === 0) return {}
+  const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
+  if (splitSum === 0) return {}
+  const looksLikeDollars = prizePool > 0 && Math.abs(splitSum - prizePool) < prizePool * 0.5 && splitSum > 200
+  const baseAmounts = {}
+  splits.forEach((val, i) => {
+    const v = parseFloat(val) || 0
+    baseAmounts[i + 1] = looksLikeDollars ? v : (v / splitSum) * prizePool
+  })
+  const rankGroups = {}
+  rankedEntries.forEach(e => {
+    const r = parseInt(e.rank)
+    if (!rankGroups[r]) rankGroups[r] = 0
+    rankGroups[r]++
+  })
+  const map = {}
+  Object.entries(rankGroups).forEach(([rank, tieCount]) => {
+    const r = parseInt(rank)
+    if (tieCount === 1) {
+      if (baseAmounts[r]) map[r] = Math.round(baseAmounts[r])
+    } else {
+      let combined = 0
+      for (let i = 0; i < tieCount; i++) combined += baseAmounts[r + i] || 0
+      if (combined > 0) map[r] = Math.round(combined / tieCount)
+    }
+  })
+  return map
+}
+
+// ── Avatar helpers ────────────────────────────────────────────────────────────
+// Consistent green palette for initials avatars across all views.
+export const AVATAR_COLORS = ['#1a5c38', '#2d6a4f', '#1b4332', '#40916c', '#52b788']
+
+export function getAvatarColor(name) {
+  return AVATAR_COLORS[(name?.charCodeAt(0) || 0) % AVATAR_COLORS.length]
+}
+
+export function getInitials(name) {
+  const parts = (name || '').trim().split(' ')
+  if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+  return (parts[0]?.[0] || '?').toUpperCase()
 }

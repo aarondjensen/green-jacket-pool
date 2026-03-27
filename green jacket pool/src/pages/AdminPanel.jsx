@@ -2,21 +2,15 @@ import { useState, useEffect } from 'react'
 import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch, deleteDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Save, CheckCircle, XCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, GripVertical, ChevronDown, ChevronUp } from 'lucide-react'
-
+import { getAvatarColor, getInitials, normalizeName, ordinal } from '../lib/golfUtils'
 
 // Initials avatar for players without headshots
 const InitialsAvatar = ({ name, size = 'sm' }) => {
-  const parts = (name || '').trim().split(' ')
-  const initials = parts.length >= 2
-    ? `${parts[0][0]}${parts[parts.length-1][0]}`
-    : (parts[0]?.[0] || '?')
-  const colors = ['#1a5c38','#2d6a4f','#1b4332','#40916c','#52b788']
-  const color = colors[(name?.charCodeAt(0) || 0) % colors.length]
   const sz = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-7 h-7 text-xs'
   return (
     <div className={`${sz} rounded-full flex items-center justify-center flex-shrink-0 font-bold text-white uppercase`}
-      style={{ backgroundColor: color }}>
-      {initials.toUpperCase()}
+      style={{ backgroundColor: getAvatarColor(name) }}>
+      {getInitials(name)}
     </div>
   )
 }
@@ -638,10 +632,7 @@ function ScoresTab() {
         return
       }
 
-      const normalizeName = (name) =>
-        (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
-          .replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss')
-          .replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
+      // normalizeName imported from golfUtils
 
       const formatTeeTime = (isoStr) => {
         try {
@@ -1553,12 +1544,6 @@ function PayoutBreakdown({ form, setForm, entries }) {
     newSplits[i] = parseFloat(val) || 0
     setSplits(newSplits)
     setForm(prev => ({ ...prev, payoutSplits: newSplits }))
-  }
-
-  const ordinal = (n) => {
-    const s = ['th','st','nd','rd']
-    const v = n % 100
-    return n + (s[(v-20)%10] || s[v] || s[0])
   }
 
   return (
