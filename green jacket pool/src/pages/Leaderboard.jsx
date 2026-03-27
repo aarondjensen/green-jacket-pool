@@ -470,14 +470,15 @@ export default function Leaderboard() {
                       ) : (
                         <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
-                            const hasTeeTime = !p.isCut && !p.isWD && p.thru && p.thru !== '-' && p.thru !== 'F' && !/^\d+$/.test(p.thru)
-                            // Only suppress score if player truly hasn't started (no score at all)
-                            const notStarted = hasTeeTime && p.totalScore === 0 && p.rd1 === undefined && p.rd2 === undefined
-                            const isInProgress = !p.isCut && !p.isWD && /^\d+$/.test(p.thru) && p.thru !== '0'
-                            const display = fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, notStarted, p.thru)
                             const isMC = p.isCut || p.isWD
-                            // Show tee time below score for players waiting on next round
-                            const thruLabel = isInProgress ? `Thru ${p.thru}` : p.thru === 'F' ? 'F' : hasTeeTime && !notStarted ? p.thru : null
+                            // Use same logic as MyTeams — always show score, thru only for hole numbers and F
+                            const display = isMC
+                              ? fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, false, p.thru)
+                              : fmtScore(p.totalScore)
+                            const thruLabel = isMC ? null
+                              : p.thru === 'F' ? 'F'
+                              : /^\d+$/.test(p.thru) && p.thru !== '0' ? `Thru ${p.thru}`
+                              : null
                             return (
                               <div key={p.id} className={`flex flex-col items-center text-center min-w-0 ${p.penalized ? 'opacity-70' : ''}`} style={{flex:'1 1 0', minWidth:0, maxWidth:`${Math.floor(100/counting.length)}%`}}>
                                 <span className="text-masters-dark/70 font-semibold leading-tight w-full text-center overflow-hidden" style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
@@ -485,7 +486,6 @@ export default function Leaderboard() {
                                 </span>
                                 <span className={`font-bold leading-none w-full text-center overflow-hidden ${
                                   isMC ? 'text-gray-400'
-                                  : notStarted ? 'text-masters-dark/40'
                                   : p.totalScore < 0 ? 'text-red-400/80'
                                   : p.totalScore > 0 ? 'text-gray-800'
                                   : 'text-masters-dark/50'
