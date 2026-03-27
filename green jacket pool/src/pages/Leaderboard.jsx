@@ -297,11 +297,12 @@ export default function Leaderboard() {
                         <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
                             const isMC = p.isCut || p.isWD
-                            const isInProgress = !isMC && /^\d+$/.test(p.thru) && p.thru !== '0'
-                            // Always show score — never replace with tee time
-                            const display = fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore)
-                            // Only show thru label for hole numbers and F, not tee times
-                            const thruLabel = isMC ? null : p.thru === 'F' ? 'F' : isInProgress ? `Thru ${p.thru}` : null
+                            // Exact same logic as MyTeams scoreStr/thruStr
+                            const display = isMC ? (p.isCut ? 'MC' : 'WD') : fmtScore(p.totalScore)
+                            const thruLabel = isMC ? null
+                              : p.thru === 'F' ? 'F'
+                              : /^\d+$/.test(p.thru) && p.thru !== '0' ? `Thru ${p.thru}`
+                              : null
                             return (
                               <div key={p.id} className={`flex flex-col items-center text-center min-w-0 ${p.penalized ? 'opacity-70' : ''}`} style={{flex:'1 1 0', minWidth:0, maxWidth:`${Math.floor(100/counting.length)}%`}}>
                                 <span className="text-masters-dark/70 font-semibold leading-tight w-full text-center overflow-hidden" style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
