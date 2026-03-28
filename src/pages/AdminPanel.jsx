@@ -714,8 +714,11 @@ function ScoresTab() {
           `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
         const docId = normalizeName(fullName).replace(/\s+/g, '_')
 
+        const roundsPlayed = linescores.filter(ls => ls?.displayValue && ls.displayValue !== '-').length
+        const hasStarted = isCut || isWD || roundsPlayed > 0
+
         const ref = doc(db, 'golferScores', docId)
-        batch.set(ref, {
+        const docData = {
           fullName, lastName,
           normalizedLastName: normalizeName(lastName),
           normalizedFullName: normalizeName(fullName),
@@ -723,7 +726,10 @@ function ScoresTab() {
           position, thru, isCut, isWD, headshot,
           espnId: player.athlete?.id || '',
           updatedAt: serverTimestamp(),
-        }, { merge: true })
+        }
+        if (hasStarted) docData.hasStarted = true
+        if (roundsPlayed > 0) docData.roundsPlayed = roundsPlayed
+        batch.set(ref, docData, { merge: true })
 
         updated++
         batchCount++
