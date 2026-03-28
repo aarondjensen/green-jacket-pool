@@ -478,6 +478,7 @@ export default function Leaderboard() {
                       ) : (
                         <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
+                            console.log('ROSTER PLAYER', p.lastName, { hasStarted: p.hasStarted, thru: p.thru, totalScore: p.totalScore, isCut: p.isCut, isWD: p.isWD })
                             const isMC = p.isCut || p.isWD
                             const isInProgress = !isMC && /^\d+$/.test(p.thru)
 
