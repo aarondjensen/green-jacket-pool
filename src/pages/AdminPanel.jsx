@@ -680,6 +680,28 @@ function ScoresTab() {
         return displayValue || '-'
       }
 
+      // Determine which rounds have actually started by checking active (non-MC/WD) players.
+      // ESPN pre-fills penalty scores for MC/WD players into rd3/rd4 before those rounds begin,
+      // so we can't trust MC player linescores to know if a round has started.
+      const rd3Started = competitors.some(p => {
+        const st = p.status?.displayValue || ''
+        const cut = p.status?.type?.name === 'STATUS_CUT' || st === 'CUT'
+        const wd = ['WD', 'DQ'].includes(st)
+        if (cut || wd) return false
+        const ls = p.linescores || []
+        const dv = ls[2]?.displayValue
+        return dv && dv !== '-'
+      })
+      const rd4Started = competitors.some(p => {
+        const st = p.status?.displayValue || ''
+        const cut = p.status?.type?.name === 'STATUS_CUT' || st === 'CUT'
+        const wd = ['WD', 'DQ'].includes(st)
+        if (cut || wd) return false
+        const ls = p.linescores || []
+        const dv = ls[3]?.displayValue
+        return dv && dv !== '-'
+      })
+
       // Write in batches of 500 (Firestore limit)
       let updated = 0
       const batchSize = 400
@@ -704,8 +726,12 @@ function ScoresTab() {
         }
         const rd1 = parseScore(linescores[0]?.displayValue)
         const rd2 = parseScore(linescores[1]?.displayValue)
-        const rd3 = parseScore(linescores[2]?.displayValue)
-        const rd4 = parseScore(linescores[3]?.displayValue)
+        // For MC/WD players, ESPN pre-fills penalty scores into rd3/rd4 even before those
+        // rounds start. Only write rd3/rd4 if active players are actually playing that round.
+        const rd3Raw = parseScore(linescores[2]?.displayValue)
+        const rd4Raw = parseScore(linescores[3]?.displayValue)
+        const rd3 = (isCut || isWD) ? (rd3Started ? rd3Raw : 0) : rd3Raw
+        const rd4 = (isCut || isWD) ? (rd4Started ? rd4Raw : 0) : rd4Raw
         const totalScore = rd1 + rd2 + rd3 + rd4
 
         const position = isCut ? 'CUT' : (player.status?.position?.displayValue || '-')
@@ -775,18 +801,13 @@ function ScoresTab() {
       const worstRd3 = roundScores.rd3.length ? Math.max(...roundScores.rd3) : null
       const worstRd4 = roundScores.rd4.length ? Math.max(...roundScores.rd4) : null
 
-      // Update sync metadata including worst round scores.
-      // Do NOT use merge:true here — we need nulls to overwrite stale values
-      // (e.g. worstRd4 must go back to null when R4 hasn't started yet)
+      // Update sync metadata including worst round scores
       await setDoc(doc(db, 'settings', 'syncMeta'), {
         lastSync: serverTimestamp(),
         playerCount: updated,
         eventId: espnEventId,
-        ...(worstRd1 !== null && { worstRd1 }),
-        ...(worstRd2 !== null && { worstRd2 }),
-        ...(worstRd3 !== null && { worstRd3 }),
-        ...(worstRd4 !== null && { worstRd4 }),
-      })
+        worstRd1, worstRd2, worstRd3, worstRd4,
+      }, { merge: true })
 
       // removed
     } catch (err) {
