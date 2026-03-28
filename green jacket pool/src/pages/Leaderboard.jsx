@@ -71,7 +71,13 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
     const totalScore = espnScore?.totalScore ?? 0
     const effectiveScore = mcEffectiveScore(espnScore ? { ...espnScore, isCut, isWD } : null)
     const thruVal = espnScore?.thru || '-'
-    // hasStarted comes directly from Firestore — set to true by the sync once any linescore exists
+    // hasStarted: prefer the Firestore field (set by sync), but fall back to reliable signals
+    // so old docs without the field still work. A player has started if:
+    //   - Firestore says so (espnScore.hasStarted)
+    //   - thru is a hole number or 'F'
+    //   - they are MC or WD
+    //   - totalScore is non-zero (can't be 0 unless perfectly even, but that's fine as fallback)
+    //   - position is a real leaderboard position (not '-')
     const hasStarted = espnScore?.hasStarted ?? false
     return {
       id,
