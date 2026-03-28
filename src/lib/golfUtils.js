@@ -82,14 +82,11 @@ export function computeWorstRoundScores(syncMeta, rawScores) {
 }
 
 // ── MC / WD effective score ───────────────────────────────────────────────────
-// For cut/WD golfers, add penalty strokes for each round they missed.
+// ESPN already bakes the MC penalty into rd3/rd4 linescores and totalScore,
+// so we just return totalScore directly — no additional penalty needed.
 export function mcEffectiveScore(espnScore, worstRoundScores) {
   if (!espnScore) return 0
-  if (!espnScore.isCut && !espnScore.isWD) return espnScore.totalScore ?? 0
-  let score = espnScore.totalScore ?? 0
-  if (worstRoundScores?.rd3 != null) score += worstRoundScores.rd3 + 1
-  if (worstRoundScores?.rd4 != null) score += worstRoundScores.rd4 + 1
-  return score
+  return espnScore.totalScore ?? 0
 }
 
 // ── Thru / tee-time display ───────────────────────────────────────────────────
@@ -137,16 +134,15 @@ export function fmtRoundCell(val, isActiveRound, thru, isMC) {
     if (v === 0) return 'E'
     return v > 0 ? `+${v}` : `${v}`
   }
-  // Completed rounds (not active): always show score, 0 = E
   if (!isActiveRound) return fmt(val)
   if (isMC) return val !== 0 ? fmt(val) : '—'
   if (val !== 0) return fmt(val)
-  // val is 0 on the active round — use thru to distinguish E from not-started
+  // val is 0 — use thru to decide
   if (!thru || thru === '-' || thru === '0' || thru === 0) return '—'
   const thruNum = parseInt(thru)
-  if (!isNaN(thruNum) && thruNum > 0) return 'E'  // in progress at even par
-  if (thru === 'F') return 'E'                      // finished at even par
-  // thru is a tee time string — player hasn't started this round yet, show tee time
+  if (!isNaN(thruNum) && thruNum > 0) return 'E'  // in progress at even
+  if (thru === 'F') return 'E'                      // finished at even
+  // thru is a tee time — player hasn't started, show it
   return thru.replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim() || '—'
 }
 

@@ -53,15 +53,10 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
   // Add penalty rounds for each round they missed (R3 and R4)
   const mcEffectiveScore = (s) => {
     if (!s) return 0
-    const { isCut, isWD } = s
-    if (!isCut && !isWD) return s.totalScore ?? 0
-
-    // Start from ESPN's authoritative total (R1+R2 for MC golfers)
-    let score = s.totalScore ?? 0
-    console.log('MC PENALTY', s.fullName || s.name, { totalScore: s.totalScore, worstRd3: worstRoundScores.rd3, worstRd4: worstRoundScores.rd4 })
-    if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) score += worstRoundScores.rd3 + 1
-    if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) score += worstRoundScores.rd4 + 1
-    return score
+    // ESPN's totalScore for MC/WD players already includes their penalty rounds
+    // (ESPN writes the penalty scores directly into linescores[2] and linescores[3])
+    // So we just use totalScore as-is for everyone — no extra penalty needed.
+    return s.totalScore ?? 0
   }
 
   const players = golferIds.map(id => {
@@ -480,13 +475,17 @@ export default function Leaderboard() {
                             const isInProgress = !isMC && /^\d+$/.test(p.thru)
 
                             // Score line: show for anyone who has started the tournament; hide only pre-R1
+                            // hasStarted from Firestore is preferred; fall back to thru/round data signals
+                            const started = p.hasStarted
+                              || /^\d+$/.test(p.thru) || p.thru === 'F'
+                              || p.rd2 !== 0 || p.rd3 !== 0 || p.rd4 !== 0
                             const scoreDisplay = isMC
-                              ? fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, false, p.thru)
-                              : p.hasStarted ? fmtScore(p.totalScore) : null
+                              ? fmtScore(p.totalScore)
+                              : started ? fmtScore(p.totalScore) : null
 
-                            // Sub-line: Thru X (in progress), F (finished), tee time (not yet started today), nothing otherwise
+                            // Sub-line: MC/WD label, Thru X (in progress), F (finished), tee time, nothing
                             const subLabel = isMC
-                              ? null
+                              ? (p.isCut ? 'MC' : 'WD')
                               : isInProgress
                                 ? `Thru ${p.thru}`
                                 : p.thru === 'F'
