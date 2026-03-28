@@ -2,15 +2,21 @@ import { useState, useEffect } from 'react'
 import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch, deleteDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Save, CheckCircle, XCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, GripVertical, ChevronDown, ChevronUp } from 'lucide-react'
-import { getAvatarColor, getInitials, normalizeName, ordinal } from '../lib/golfUtils'
+
 
 // Initials avatar for players without headshots
 const InitialsAvatar = ({ name, size = 'sm' }) => {
+  const parts = (name || '').trim().split(' ')
+  const initials = parts.length >= 2
+    ? `${parts[0][0]}${parts[parts.length-1][0]}`
+    : (parts[0]?.[0] || '?')
+  const colors = ['#1a5c38','#2d6a4f','#1b4332','#40916c','#52b788']
+  const color = colors[(name?.charCodeAt(0) || 0) % colors.length]
   const sz = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-7 h-7 text-xs'
   return (
     <div className={`${sz} rounded-full flex items-center justify-center flex-shrink-0 font-bold text-white uppercase`}
-      style={{ backgroundColor: getAvatarColor(name) }}>
-      {getInitials(name)}
+      style={{ backgroundColor: color }}>
+      {initials.toUpperCase()}
     </div>
   )
 }
@@ -20,6 +26,13 @@ const tabs = ['Groups', 'Setup', 'Payments', 'Rosters']
 
 // ─── GROUPS TAB ───────────────────────────────────────────────────────────────
 function GroupsTab() {
+  const [tournamentEventId, setTournamentEventId] = useState('')
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
+      if (snap.exists()) setTournamentEventId(snap.data().espnEventId || '')
+    })
+    return unsub
+  }, [])
   const [groups, setGroups] = useState([])
   const [loading, setLoading] = useState(true)
   const [saved, setSaved] = useState(false)
@@ -399,14 +412,18 @@ function GroupsTab() {
           Fetching from ESPN saves headshots permanently — groups can be built any time without re-fetching.
         </p>
 
-        {/* ESPN fetch — single input + button */}
+        {/* Field fetch — tournament dropdown connected to Setup tab */}
         <div className="flex gap-2 mb-3">
-          <input
-            type="text"
-            defaultValue="401811938"
+          <select
             id="groups-event-id"
-            className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 font-mono"
-            placeholder="ESPN Event ID (e.g. 401811938)" />
+            defaultValue={tournamentEventId || '401811940'}
+            className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50">
+            {PGA_EVENTS_2026.map(e => (
+              <option key={e.id} value={e.id}>
+                {e.name} {tournamentEventId === e.id ? '(Active)' : ''}
+              </option>
+            ))}
+          </select>
           <button
             onClick={() => {
               const id = document.getElementById('groups-event-id').value.trim()
@@ -415,7 +432,7 @@ function GroupsTab() {
             disabled={espnLoading}
             className="px-4 py-2 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-60 flex items-center gap-1.5 flex-shrink-0">
             <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
-            {espnLoading ? 'Loading…' : 'Fetch'}
+            {espnLoading ? 'Loading…' : 'Fetch Field'}
           </button>
         </div>
 
@@ -632,7 +649,10 @@ function ScoresTab() {
         return
       }
 
-      // normalizeName imported from golfUtils
+      const normalizeName = (name) =>
+        (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+          .replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss')
+          .replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
 
       const formatTeeTime = (isoStr) => {
         try {
@@ -694,13 +714,16 @@ function ScoresTab() {
           `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
         const docId = normalizeName(fullName).replace(/\s+/g, '_')
 
+        // hasStarted: true once any linescore exists — player has played at least one hole
+        const hasStarted = isCut || isWD || linescores.some(ls => ls?.displayValue && ls.displayValue !== '-')
+
         const ref = doc(db, 'golferScores', docId)
         batch.set(ref, {
           fullName, lastName,
           normalizedLastName: normalizeName(lastName),
           normalizedFullName: normalizeName(fullName),
           totalScore, rd1, rd2, rd3, rd4,
-          position, thru, isCut, isWD, headshot,
+          position, thru, isCut, isWD, hasStarted, headshot,
           espnId: player.athlete?.id || '',
           updatedAt: serverTimestamp(),
         }, { merge: true })
@@ -787,7 +810,7 @@ function ScoresTab() {
                   <p className={`text-sm font-semibold ${espnEventId === event.id ? 'text-masters-dark' : 'text-gray-600'}`}>
                     {event.name}
                   </p>
-                  <p className="text-xs text-gray-400">{event.dates}</p>
+                  <p className="text-xs text-gray-400">{event.dates} · <span className="font-mono">{event.id}</span></p>
                 </div>
               </div>
               {espnEventId === event.id && (
@@ -796,9 +819,7 @@ function ScoresTab() {
             </button>
           ))}
         </div>
-        <p className="text-xs text-gray-400 mt-3">ESPN ID: <span className="font-mono">{espnEventId}</span>
-          {settingsSaving && <span className="ml-2 text-masters-green">saving…</span>}
-        </p>
+        {settingsSaving && <p className="text-xs text-masters-green mt-2">saving…</p>}
       </div>
 
       {/* ── 2. Live scoring toggle ── */}
@@ -1544,6 +1565,12 @@ function PayoutBreakdown({ form, setForm, entries }) {
     newSplits[i] = parseFloat(val) || 0
     setSplits(newSplits)
     setForm(prev => ({ ...prev, payoutSplits: newSplits }))
+  }
+
+  const ordinal = (n) => {
+    const s = ['th','st','nd','rd']
+    const v = n % 100
+    return n + (s[(v-20)%10] || s[v] || s[0])
   }
 
   return (

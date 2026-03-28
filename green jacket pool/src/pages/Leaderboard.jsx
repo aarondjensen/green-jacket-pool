@@ -70,6 +70,9 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
     const isWD = espnScore?.isWD || false
     const totalScore = espnScore?.totalScore ?? 0
     const effectiveScore = mcEffectiveScore(espnScore ? { ...espnScore, isCut, isWD } : null)
+    const thruVal = espnScore?.thru || '-'
+    // hasStarted comes directly from Firestore — set to true by the sync once any linescore exists
+    const hasStarted = espnScore?.hasStarted ?? false
     return {
       id,
       name: golfer.name,
@@ -77,11 +80,8 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
       totalScore,
       effectiveScore,
       position: espnScore?.position || '-',
-      thru: espnScore?.thru || '-',
-      rd1: espnScore?.rd1 ?? 0,
-      rd2: espnScore?.rd2 ?? 0,
-      rd3: espnScore?.rd3 ?? 0,
-      rd4: espnScore?.rd4 ?? 0,
+      thru: thruVal,
+      hasStarted,
       isCut,
       isWD,
     }
@@ -473,16 +473,14 @@ export default function Leaderboard() {
                         <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
                             const isMC = p.isCut || p.isWD
-                            // Only hide score before round 1 has begun (all round scores are 0 and not in progress/finished)
-                            const neverStarted = !isMC && p.rd1 === 0 && p.rd2 === 0 && p.rd3 === 0 && p.rd4 === 0 && p.thru !== 'F' && !/^\d+$/.test(p.thru)
+                            const isInProgress = !isMC && /^\d+$/.test(p.thru)
 
-                            // Score line — MC/WD show status, pre-R1 show nothing, everyone else shows score
+                            // Score line: show for anyone who has started the tournament; hide only pre-R1
                             const scoreDisplay = isMC
                               ? fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, false, p.thru)
-                              : neverStarted ? null : fmtScore(p.totalScore)
+                              : p.hasStarted ? fmtScore(p.totalScore) : null
 
-                            // Sub-line — Thru X if in progress, F if finished, tee time string otherwise
-                            const isInProgress = !isMC && /^\d+$/.test(p.thru)
+                            // Sub-line: Thru X (in progress), F (finished), tee time (not yet started today), nothing otherwise
                             const subLabel = isMC
                               ? null
                               : isInProgress
