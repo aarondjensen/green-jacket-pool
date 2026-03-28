@@ -483,21 +483,14 @@ export default function Leaderboard() {
 
                             // Show score if started: hasStarted from Firestore, or thru is a digit/F, or any round score is non-zero
                             const started = p.hasStarted || /^\d+$/.test(p.thru) || p.thru === 'F' || p.rd2 !== 0 || p.rd3 !== 0 || p.rd4 !== 0
-                            const scoreDisplay = isMC
-                              ? fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, false, p.thru)
-                              : started ? fmtScore(p.totalScore) : null
+                            const scoreDisplay = started || isMC ? fmtScore(p.totalScore) : null
 
-                            // Sub-line: Thru X (in progress), F (finished), tee time (not yet started today), nothing otherwise
-                            const subLabel = isMC
-                              ? null
-                              : isInProgress
-                                ? `Thru ${p.thru}`
-                                : p.thru === 'F'
-                                  ? 'F'
-                                  : p.thru && p.thru !== '-'
-                                    ? p.thru
-                                    : null
-
+const subLabel = isMC
+  ? (p.isCut ? 'MC' : 'WD')
+  : isInProgress ? `Thru ${p.thru}`
+  : p.thru === 'F' ? 'F'
+  : p.thru && p.thru !== '-' ? p.thru
+  : null
                             return (
                               <div key={p.id} className={`flex flex-col items-center text-center min-w-0 ${p.penalized ? 'opacity-70' : ''}`} style={{flex:'1 1 0', minWidth:0, maxWidth:`${Math.floor(100/counting.length)}%`}}>
                                 <span className="text-masters-dark/70 font-semibold leading-tight w-full text-center overflow-hidden" style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
