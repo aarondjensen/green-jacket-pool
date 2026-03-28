@@ -704,7 +704,10 @@ export default function MyTeams() {
                       : scoreColor(scoreVal)
                     const thruStr = g.isCut || g.isWD
                       ? (g.effectiveScore > 0 ? `+${g.effectiveScore}` : `${g.effectiveScore}`)
-                      : g.thru === 'F' ? 'F' : /^\d+$/.test(g.thru) && g.thru !== '0' ? `Thru ${g.thru}` : ''
+                      : g.thru === 'F' ? 'F'
+                      : /^\d+$/.test(g.thru) ? `Thru ${g.thru}`
+                      : g.thru && g.thru !== '-' ? g.thru
+                      : ''
                     return (
                     <div key={g.id} className={`flex flex-col items-center gap-0.5 ${isActive && i >= countingCount ? 'opacity-35' : ''}`}>
                       {g.headshot

@@ -241,14 +241,9 @@ export default function Players() {
   const enriched = useMemo(() => rawScores.map(s => {
     if (s.isCut || s.isWD) return s
     const sum = (s.rd1||0) + (s.rd2||0) + (s.rd3||0) + (s.rd4||0)
-    // Only infer a round score if the player has actually started that round.
-    // A tee time string in thru means they haven't teed off yet — don't infer.
-    const thruIsActive = s.thru && s.thru !== '-' && s.thru !== 'F'
-      ? (/^\d+$/.test(s.thru) || s.thru === 'F') // digit = in progress, F = done
-      : s.thru === 'F'
     if (sum !== (s.totalScore||0)) {
       if (s.rd3 === 0 && s.rd4 === 0) {
-        // Only infer rd3 if player is actively in or done with R3
+        // Only infer rd3 if player is actively playing or finished R3 (not just waiting with a tee time)
         const inRd3 = /^\d+$/.test(s.thru) || s.thru === 'F'
         const inferred = (s.totalScore||0) - (s.rd1||0) - (s.rd2||0)
         if (inferred !== 0 && inRd3) return { ...s, rd3: inferred }
