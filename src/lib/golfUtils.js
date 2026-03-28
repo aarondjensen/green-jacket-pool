@@ -137,15 +137,16 @@ export function fmtRoundCell(val, isActiveRound, thru, isMC) {
     if (v === 0) return 'E'
     return v > 0 ? `+${v}` : `${v}`
   }
+  // Completed rounds (not active): always show score, 0 = E
   if (!isActiveRound) return fmt(val)
   if (isMC) return val !== 0 ? fmt(val) : '—'
   if (val !== 0) return fmt(val)
-  // val is 0 — use thru to decide
+  // val is 0 on the active round — use thru to distinguish E from not-started
   if (!thru || thru === '-' || thru === '0' || thru === 0) return '—'
   const thruNum = parseInt(thru)
-  if (!isNaN(thruNum) && thruNum > 0) return 'E'  // in progress at even
-  if (thru === 'F') return 'E'                      // finished at even
-  // thru is a tee time — player hasn't started, show it
+  if (!isNaN(thruNum) && thruNum > 0) return 'E'  // in progress at even par
+  if (thru === 'F') return 'E'                      // finished at even par
+  // thru is a tee time string — player hasn't started this round yet, show tee time
   return thru.replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim() || '—'
 }
 
