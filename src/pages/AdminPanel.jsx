@@ -634,20 +634,27 @@ function ScoresTab() {
   const handleFixMcRd4 = async () => {
     setSyncing(true)
     try {
-      // Zero out rd4 and fix totalScore for all MC/WD players where rd4 > 0
+      // Fix ALL MC/WD players unconditionally — zero rd4, recalculate totalScore from rd1+rd2+rd3
       const snap = await getDocs(collection(db, 'golferScores'))
-      const batch = writeBatch(db)
+      let batch = writeBatch(db)
       let count = 0
-      snap.forEach(d => {
+      let batchCount = 0
+      for (const d of snap.docs) {
         const data = d.data()
-        if ((data.isCut || data.isWD) && data.rd4 !== 0) {
+        if (data.isCut || data.isWD) {
           const correctedTotal = (data.rd1||0) + (data.rd2||0) + (data.rd3||0)
           batch.update(d.ref, { rd4: 0, totalScore: correctedTotal })
           count++
+          batchCount++
+          if (batchCount >= 400) {
+            await batch.commit()
+            batch = writeBatch(db)
+            batchCount = 0
+          }
         }
-      })
-      if (count > 0) await batch.commit()
-      alert(`Fixed ${count} MC/WD player(s) — rd4 zeroed out.`)
+      }
+      if (batchCount > 0) await batch.commit()
+      alert(`Fixed ${count} MC/WD player(s) — rd4 zeroed, totalScore recalculated.`)
     } catch (err) {
       alert('Fix failed: ' + err.message)
     }
