@@ -631,6 +631,29 @@ function ScoresTab() {
     saveScoringSettings(espnEventId, next)
   }
 
+  const handleFixMcRd4 = async () => {
+    setSyncing(true)
+    try {
+      // Zero out rd4 and fix totalScore for all MC/WD players where rd4 > 0
+      const snap = await getDocs(collection(db, 'golferScores'))
+      const batch = writeBatch(db)
+      let count = 0
+      snap.forEach(d => {
+        const data = d.data()
+        if ((data.isCut || data.isWD) && data.rd4 !== 0) {
+          const correctedTotal = (data.rd1||0) + (data.rd2||0) + (data.rd3||0)
+          batch.update(d.ref, { rd4: 0, totalScore: correctedTotal })
+          count++
+        }
+      })
+      if (count > 0) await batch.commit()
+      alert(`Fixed ${count} MC/WD player(s) — rd4 zeroed out.`)
+    } catch (err) {
+      alert('Fix failed: ' + err.message)
+    }
+    setSyncing(false)
+  }
+
   const handleSync = async () => {
     setSyncing(true)
     // removed
@@ -878,11 +901,17 @@ function ScoresTab() {
           <Clock size={12} />
           <span>{syncMeta?.lastSync ? `Last synced: ${syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || '—'}` : 'Never synced'}</span>
         </div>
-        <button onClick={handleSync} disabled={syncing}
-          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-masters-green text-white disabled:opacity-50">
-          <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
-          {syncing ? 'Syncing…' : 'Sync Now'}
-        </button>
+        <div className="flex gap-2">
+          <button onClick={handleFixMcRd4} disabled={syncing}
+            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-orange-500 text-white disabled:opacity-50">
+            Fix MC Rd4
+          </button>
+          <button onClick={handleSync} disabled={syncing}
+            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-masters-green text-white disabled:opacity-50">
+            <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
+            {syncing ? 'Syncing…' : 'Sync Now'}
+          </button>
+        </div>
       </div>
 
     </div>
