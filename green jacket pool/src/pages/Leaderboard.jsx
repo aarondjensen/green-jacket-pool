@@ -473,30 +473,25 @@ export default function Leaderboard() {
                         <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
                             const isMC = p.isCut || p.isWD
-                            // Has ever started = MC/WD, finished, in progress, OR has any round score on record
-                            const hasEverStarted = isMC
-                              || p.thru === 'F'
-                              || /^\d+$/.test(p.thru)
-                              || p.rd1 !== 0 || p.rd2 !== 0 || p.rd3 !== 0 || p.rd4 !== 0
-                            const isInProgress = !isMC && /^\d+$/.test(p.thru)
-                            // Between rounds: played before but thru is '-' or a future tee time
-                            const betweenRounds = hasEverStarted && !isMC && p.thru !== 'F' && !isInProgress
+                            // Only hide score before round 1 has begun (all round scores are 0 and not in progress/finished)
+                            const neverStarted = !isMC && p.rd1 === 0 && p.rd2 === 0 && p.rd3 === 0 && p.rd4 === 0 && p.thru !== 'F' && !/^\d+$/.test(p.thru)
 
-                            // Score line: always show if started
+                            // Score line — MC/WD show status, pre-R1 show nothing, everyone else shows score
                             const scoreDisplay = isMC
                               ? fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, false, p.thru)
-                              : hasEverStarted
-                                ? fmtScore(p.totalScore)
-                                : null
+                              : neverStarted ? null : fmtScore(p.totalScore)
 
-                            // Sub-line: Thru X (in progress), F (finished), tee time if between rounds, else nothing
-                            const subLabel = isInProgress
-                              ? `Thru ${p.thru}`
-                              : p.thru === 'F'
-                                ? 'F'
-                                : betweenRounds && p.thru && p.thru !== '-'
-                                  ? p.thru
-                                  : null
+                            // Sub-line — Thru X if in progress, F if finished, tee time string otherwise
+                            const isInProgress = !isMC && /^\d+$/.test(p.thru)
+                            const subLabel = isMC
+                              ? null
+                              : isInProgress
+                                ? `Thru ${p.thru}`
+                                : p.thru === 'F'
+                                  ? 'F'
+                                  : p.thru && p.thru !== '-'
+                                    ? p.thru
+                                    : null
 
                             return (
                               <div key={p.id} className={`flex flex-col items-center text-center min-w-0 ${p.penalized ? 'opacity-70' : ''}`} style={{flex:'1 1 0', minWidth:0, maxWidth:`${Math.floor(100/counting.length)}%`}}>
@@ -514,7 +509,7 @@ export default function Leaderboard() {
                                   </span>
                                 )}
                                 {subLabel && (
-                                  <span className={`leading-none w-full text-center ${betweenRounds && !isInProgress ? 'text-masters-dark/40' : 'text-masters-dark/30'}`} style={{fontSize:'9px', display:'block', whiteSpace:'nowrap'}}>
+                                  <span className="text-masters-dark/30 leading-none w-full text-center" style={{fontSize:'9px', display:'block', whiteSpace:'nowrap'}}>
                                     {subLabel}
                                   </span>
                                 )}
