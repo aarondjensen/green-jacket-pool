@@ -78,7 +78,7 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
     //   - they are MC or WD
     //   - totalScore is non-zero (can't be 0 unless perfectly even, but that's fine as fallback)
     //   - position is a real leaderboard position (not '-')
-    const hasStarted = espnScore?.hasStarted ?? false
+    const hasStarted = !!(espnScore?.hasStarted || (espnScore?.roundsPlayed ?? 0) > 0)
     return {
       id,
       name: golfer.name,
@@ -478,7 +478,6 @@ export default function Leaderboard() {
                       ) : (
                         <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
-                            console.log('ROSTER PLAYER', p.lastName, { hasStarted: p.hasStarted, thru: p.thru, totalScore: p.totalScore, isCut: p.isCut, isWD: p.isWD })
                             const isMC = p.isCut || p.isWD
                             const isInProgress = !isMC && /^\d+$/.test(p.thru)
 
