@@ -421,6 +421,7 @@ export default function Players() {
                     <span className={`text-xs text-center ${isWorstR4 ? '' : roundColor(s.rd4 !== 0 ? s.rd4 : null, false)}`}>
                       {isWorstR4
                         ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd4)}</span>
+                        : isMC ? '—'
                         : fmtRoundCell(s.rd4, activeRound === 4, s.thru, isMC)}
                     </span>
                   )}
