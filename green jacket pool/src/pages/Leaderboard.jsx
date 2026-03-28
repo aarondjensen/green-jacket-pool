@@ -44,6 +44,7 @@ const findScore = (golferName, scoreMap) => {
 
 // Compute a team's score from golfer picks + raw ESPN scores
 const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRoundScores = {}) => {
+  console.log('computeTeamScore called', golferIds?.length, 'golfers', Object.keys(scoreMap).length, 'scores')
   if (!golferIds || golferIds.length === 0) return { score: 0, players: [] }
 
   const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
@@ -71,15 +72,9 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
     const totalScore = espnScore?.totalScore ?? 0
     const effectiveScore = mcEffectiveScore(espnScore ? { ...espnScore, isCut, isWD } : null)
     const thruVal = espnScore?.thru || '-'
-    // hasStarted: prefer the Firestore field (set by sync), but fall back to reliable signals
-    // so old docs without the field still work. A player has started if:
-    //   - Firestore says so (espnScore.hasStarted)
-    //   - thru is a hole number or 'F'
-    //   - they are MC or WD
-    //   - totalScore is non-zero (can't be 0 unless perfectly even, but that's fine as fallback)
-    //   - position is a real leaderboard position (not '-')
+    // hasStarted is written by the sync (AdminPanel) once a player completes their first hole.
+    // roundsPlayed is also written by the sync as a count of completed linescores — fallback for old docs.
     const hasStarted = !!(espnScore?.hasStarted || (espnScore?.roundsPlayed ?? 0) > 0)
-    console.log('PLAYER DATA', golfer.name, JSON.stringify({ hasStarted: espnScore?.hasStarted, roundsPlayed: espnScore?.roundsPlayed, thru: espnScore?.thru, totalScore: espnScore?.totalScore, isCut: espnScore?.isCut }))
     return {
       id,
       name: golfer.name,
@@ -233,6 +228,7 @@ export default function Leaderboard() {
 
   // Compute full ranked leaderboard
   const rankedEntries = useMemo(() => {
+    console.log('RANKED ENTRIES MEMO', { entriesLen: entries.length, groupsLen: groups.length, scoreMapLen: Object.keys(scoreMap).length })
     const computed = entries.map(entry => {
       const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, countingCount, worstRoundScores)
       return { ...entry, score, players }
