@@ -276,10 +276,13 @@ export default function Players() {
     return matched
   }, [user, entries, rawScores])
 
-  const hasRd3 = enriched.some(s => s.rd3 !== 0 || s.rd4 !== 0)
-  const hasRd4 = enriched.some(s => s.rd4 !== 0)
+  // Only check active (non-MC/WD) players to determine which rounds have started.
+  // MC/WD players may have ESPN pre-filled penalty scores in rd3/rd4 before those rounds begin.
+  const activeOnly = enriched.filter(s => !s.isCut && !s.isWD)
+  const hasRd3 = activeOnly.some(s => s.rd3 !== 0 || s.rd4 !== 0)
+  const hasRd4 = activeOnly.some(s => s.rd4 !== 0)
   // Active round = highest round with any scores (used for column header highlight + thru-aware display)
-  const activeRound = hasRd4 ? 4 : hasRd3 ? 3 : enriched.some(s => s.rd2 !== 0) ? 2 : 1
+  const activeRound = hasRd4 ? 4 : hasRd3 ? 3 : activeOnly.some(s => s.rd2 !== 0) ? 2 : 1
 
   const worstScores = useMemo(() => {
     const fromMeta = {
