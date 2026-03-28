@@ -78,6 +78,10 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
       effectiveScore,
       position: espnScore?.position || '-',
       thru: espnScore?.thru || '-',
+      rd1: espnScore?.rd1 ?? 0,
+      rd2: espnScore?.rd2 ?? 0,
+      rd3: espnScore?.rd3 ?? 0,
+      rd4: espnScore?.rd4 ?? 0,
       isCut,
       isWD,
     }
@@ -469,25 +473,28 @@ export default function Leaderboard() {
                         <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
                             const isMC = p.isCut || p.isWD
-                            // Player has started the tournament if MC/WD, finished (F), or thru is a hole number
-                            const hasEverStarted = isMC || p.thru === 'F' || /^\d+$/.test(p.thru)
-                            // Player is waiting to tee off today but has already played prior rounds
-                            const waitingToday = hasEverStarted && !isMC && p.thru !== 'F' && !/^\d+$/.test(p.thru)
+                            // Has ever started = MC/WD, finished, in progress, OR has any round score on record
+                            const hasEverStarted = isMC
+                              || p.thru === 'F'
+                              || /^\d+$/.test(p.thru)
+                              || p.rd1 !== 0 || p.rd2 !== 0 || p.rd3 !== 0 || p.rd4 !== 0
                             const isInProgress = !isMC && /^\d+$/.test(p.thru)
+                            // Between rounds: played before but thru is '-' or a future tee time
+                            const betweenRounds = hasEverStarted && !isMC && p.thru !== 'F' && !isInProgress
 
-                            // Score display: MC/WD show status, started players show score, others show nothing
+                            // Score line: always show if started
                             const scoreDisplay = isMC
                               ? fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, false, p.thru)
                               : hasEverStarted
                                 ? fmtScore(p.totalScore)
                                 : null
 
-                            // Sub-line: in-progress → "Thru X", finished → "F", waiting today → tee time, else nothing
+                            // Sub-line: Thru X (in progress), F (finished), tee time if between rounds, else nothing
                             const subLabel = isInProgress
                               ? `Thru ${p.thru}`
                               : p.thru === 'F'
                                 ? 'F'
-                                : waitingToday && p.thru && p.thru !== '-'
+                                : betweenRounds && p.thru && p.thru !== '-'
                                   ? p.thru
                                   : null
 
@@ -507,7 +514,7 @@ export default function Leaderboard() {
                                   </span>
                                 )}
                                 {subLabel && (
-                                  <span className={`leading-none w-full text-center ${waitingToday && !isInProgress ? 'text-masters-dark/40' : 'text-masters-dark/30'}`} style={{fontSize:'9px', display:'block', whiteSpace:'nowrap'}}>
+                                  <span className={`leading-none w-full text-center ${betweenRounds && !isInProgress ? 'text-masters-dark/40' : 'text-masters-dark/30'}`} style={{fontSize:'9px', display:'block', whiteSpace:'nowrap'}}>
                                     {subLabel}
                                   </span>
                                 )}
