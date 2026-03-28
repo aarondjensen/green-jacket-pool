@@ -79,6 +79,7 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
     //   - totalScore is non-zero (can't be 0 unless perfectly even, but that's fine as fallback)
     //   - position is a real leaderboard position (not '-')
     const hasStarted = !!(espnScore?.hasStarted || (espnScore?.roundsPlayed ?? 0) > 0)
+    console.log('PLAYER DATA', golfer.name, JSON.stringify({ hasStarted: espnScore?.hasStarted, roundsPlayed: espnScore?.roundsPlayed, thru: espnScore?.thru, totalScore: espnScore?.totalScore, isCut: espnScore?.isCut }))
     return {
       id,
       name: golfer.name,
