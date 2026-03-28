@@ -248,8 +248,10 @@ export default function Players() {
         const inferred = (s.totalScore||0) - (s.rd1||0) - (s.rd2||0)
         if (inferred !== 0 && inRd3) return { ...s, rd3: inferred }
       } else if (s.rd4 === 0) {
+        // Only infer rd4 if player is actively playing or finished R4
+        const inRd4 = /^\d+$/.test(s.thru) || s.thru === 'F'
         const inferred = (s.totalScore||0) - (s.rd1||0) - (s.rd2||0) - (s.rd3||0)
-        if (inferred !== 0) return { ...s, rd4: inferred }
+        if (inferred !== 0 && inRd4) return { ...s, rd4: inferred }
       }
     }
     return s
