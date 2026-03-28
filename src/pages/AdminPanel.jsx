@@ -775,13 +775,18 @@ function ScoresTab() {
       const worstRd3 = roundScores.rd3.length ? Math.max(...roundScores.rd3) : null
       const worstRd4 = roundScores.rd4.length ? Math.max(...roundScores.rd4) : null
 
-      // Update sync metadata including worst round scores
+      // Update sync metadata including worst round scores.
+      // Do NOT use merge:true here — we need nulls to overwrite stale values
+      // (e.g. worstRd4 must go back to null when R4 hasn't started yet)
       await setDoc(doc(db, 'settings', 'syncMeta'), {
         lastSync: serverTimestamp(),
         playerCount: updated,
         eventId: espnEventId,
-        worstRd1, worstRd2, worstRd3, worstRd4,
-      }, { merge: true })
+        ...(worstRd1 !== null && { worstRd1 }),
+        ...(worstRd2 !== null && { worstRd2 }),
+        ...(worstRd3 !== null && { worstRd3 }),
+        ...(worstRd4 !== null && { worstRd4 }),
+      })
 
       // removed
     } catch (err) {
