@@ -58,6 +58,7 @@ const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRound
 
     // Start from ESPN's authoritative total (R1+R2 for MC golfers)
     let score = s.totalScore ?? 0
+    console.log('MC PENALTY', s.fullName || s.name, { totalScore: s.totalScore, worstRd3: worstRoundScores.rd3, worstRd4: worstRoundScores.rd4 })
     if (worstRoundScores.rd3 !== null && worstRoundScores.rd3 !== undefined) score += worstRoundScores.rd3 + 1
     if (worstRoundScores.rd4 !== null && worstRoundScores.rd4 !== undefined) score += worstRoundScores.rd4 + 1
     return score
