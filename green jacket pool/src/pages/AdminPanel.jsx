@@ -714,8 +714,12 @@ function ScoresTab() {
           `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
         const docId = normalizeName(fullName).replace(/\s+/g, '_')
 
+        // roundsPlayed: count of rounds ESPN has sent a linescore for (even if score is 0/E).
+        // This is reliable even for even-par rounds unlike rd1/rd2 which can't distinguish 0 from not-played.
+        const roundsPlayed = linescores.filter(ls => ls?.displayValue && ls.displayValue !== '-').length
+
         // hasStarted: true once any linescore exists — never written as false so it can't regress between rounds
-        const hasStarted = isCut || isWD || linescores.some(ls => ls?.displayValue && ls.displayValue !== '-')
+        const hasStarted = isCut || isWD || roundsPlayed > 0
 
         const ref = doc(db, 'golferScores', docId)
         const docData = {
@@ -727,8 +731,9 @@ function ScoresTab() {
           espnId: player.athlete?.id || '',
           updatedAt: serverTimestamp(),
         }
-        // Only ever write hasStarted: true — never overwrite it back to false between rounds
+        // Only ever write hasStarted/roundsPlayed as increasing values — never overwrite back to false/lower
         if (hasStarted) docData.hasStarted = true
+        if (roundsPlayed > 0) docData.roundsPlayed = roundsPlayed
         batch.set(ref, docData, { merge: true })
 
         updated++
