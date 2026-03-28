@@ -468,11 +468,12 @@ export default function Leaderboard() {
                       ) : (
                         <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
-                            const notStarted = !p.isCut && !p.isWD && p.thru && p.thru !== '-' && p.thru !== 'F' && !/^\d+$/.test(p.thru)
-                            const isInProgress = !p.isCut && !p.isWD && /^\d+$/.test(p.thru) && p.thru !== '0'
-                            const display = fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, notStarted, p.thru)
-                            const isMC = p.isCut || p.isWD
-                            const thruLabel = isInProgress ? `Thru ${p.thru}` : p.thru === 'F' ? 'F' : null
+                           const isMC = p.isCut || p.isWD
+const isInProgress = !isMC && /^\d+$/.test(p.thru)
+const scoreDisplay = isMC
+  ? fmtGolferScore(p.isCut, p.isWD, p.totalScore, p.effectiveScore, false, p.thru)
+  : p.hasStarted ? fmtScore(p.totalScore) : null
+const subLabel = isMC ? null : isInProgress ? `Thru ${p.thru}` : p.thru === 'F' ? 'F' : p.thru && p.thru !== '-' ? p.thru : null
                             return (
                               <div key={p.id} className={`flex flex-col items-center text-center min-w-0 ${p.penalized ? 'opacity-70' : ''}`} style={{flex:'1 1 0', minWidth:0, maxWidth:`${Math.floor(100/counting.length)}%`}}>
                                 <span className="text-masters-dark/70 font-semibold leading-tight w-full text-center overflow-hidden" style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
