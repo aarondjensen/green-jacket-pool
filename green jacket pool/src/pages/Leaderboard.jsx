@@ -44,7 +44,6 @@ const findScore = (golferName, scoreMap) => {
 
 // Compute a team's score from golfer picks + raw ESPN scores
 const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRoundScores = {}) => {
-  console.log('computeTeamScore called', golferIds?.length, 'golfers', Object.keys(scoreMap).length, 'scores')
   if (!golferIds || golferIds.length === 0) return { score: 0, players: [] }
 
   const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
@@ -228,7 +227,6 @@ export default function Leaderboard() {
 
   // Compute full ranked leaderboard
   const rankedEntries = useMemo(() => {
-    console.log('RANKED ENTRIES MEMO', { entriesLen: entries.length, groupsLen: groups.length, scoreMapLen: Object.keys(scoreMap).length })
     const computed = entries.map(entry => {
       const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, countingCount, worstRoundScores)
       return { ...entry, score, players }
