@@ -714,19 +714,22 @@ function ScoresTab() {
           `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
         const docId = normalizeName(fullName).replace(/\s+/g, '_')
 
-        // hasStarted: true once any linescore exists — player has played at least one hole
+        // hasStarted: true once any linescore exists — never written as false so it can't regress between rounds
         const hasStarted = isCut || isWD || linescores.some(ls => ls?.displayValue && ls.displayValue !== '-')
 
         const ref = doc(db, 'golferScores', docId)
-        batch.set(ref, {
+        const docData = {
           fullName, lastName,
           normalizedLastName: normalizeName(lastName),
           normalizedFullName: normalizeName(fullName),
           totalScore, rd1, rd2, rd3, rd4,
-          position, thru, isCut, isWD, hasStarted, headshot,
+          position, thru, isCut, isWD, headshot,
           espnId: player.athlete?.id || '',
           updatedAt: serverTimestamp(),
-        }, { merge: true })
+        }
+        // Only ever write hasStarted: true — never overwrite it back to false between rounds
+        if (hasStarted) docData.hasStarted = true
+        batch.set(ref, docData, { merge: true })
 
         updated++
         batchCount++
