@@ -189,9 +189,11 @@ export default function Leaderboard() {
           </div>
 
           {favEntries.length > 0 && (
-            <div className="flex items-center justify-center gap-2 px-3 py-1.5 bg-masters-dark border-b border-masters-board-border">
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-masters-dark border-b border-masters-board-border">
+              <div className="flex-1 h-px bg-masters-gold/30" />
               <Star size={11} className="text-masters-gold fill-masters-gold" />
-              <span className="text-xs font-bold text-masters-gold tracking-widest uppercase">Favorites</span>
+              <span className="text-xs font-bold text-masters-gold tracking-[0.2em] uppercase">Favorites</span>
+              <div className="flex-1 h-px bg-masters-gold/30" />
             </div>
           )}
 
@@ -219,9 +221,9 @@ export default function Leaderboard() {
 
                 {/* Money line separator */}
                 {isMoneyLine && (
-                  <div className="flex items-center gap-2 px-3 py-1 bg-masters-dark/5 border-y-2 border-masters-dark/20">
+                  <div className="flex items-center gap-2 px-3 py-1 bg-masters-green/10 border-y-2 border-masters-dark/20">
                     <div className="flex-1 h-px bg-masters-dark/20" />
-                    <span className="text-xs font-bold text-masters-dark/40 tracking-widest uppercase">Money Line</span>
+                    <span className="text-xs font-bold text-masters-dark/50 tracking-widest uppercase">Money Line</span>
                     <div className="flex-1 h-px bg-masters-dark/20" />
                   </div>
                 )}
