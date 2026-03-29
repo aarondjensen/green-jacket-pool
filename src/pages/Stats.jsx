@@ -99,6 +99,7 @@ export default function Stats() {
 
   const isActive = settingsLoaded && !!settings.isActive
   const countingCount = settings.countingPlayers || 6
+  const mcPenaltyRule = settings.mcPenaltyRule || 'worstPlusOne'
   const totalEntries = entries.length
 
   const scoreMap = useMemo(() => buildScoreMap(rawScores), [rawScores])
@@ -115,7 +116,7 @@ export default function Stats() {
 
   const worstRoundScores = useMemo(() => computeWorstRoundScores(syncMeta, rawScores), [syncMeta, rawScores])
 
-  const mcEffectiveScore = useCallback((s) => mcEffGolf(s, worstRoundScores), [worstRoundScores])
+  const mcEffectiveScore = useCallback((s) => mcEffGolf(s, worstRoundScores, mcPenaltyRule), [worstRoundScores, mcPenaltyRule])
 
   const pickCounts = useMemo(() => {
     const c = {}
@@ -140,7 +141,7 @@ export default function Stats() {
         const g = allGolfers.find(x => x.id === id)
         if (!g) return { score: 0, effectiveScore: 0, isCut: false, isWD: false }
         const s = lookup(g.name, sm)
-        const effectiveScore = s ? mcEffectiveScore(s) : 0
+        const effectiveScore = s ? mcEffGolf(s, worstRoundScores, mcPenaltyRule) : 0
         return { score: s?.totalScore ?? 0, effectiveScore, isCut: s?.isCut || false, isWD: s?.isWD || false }
       }).sort((a,b) => a.effectiveScore - b.effectiveScore)
       return { ...e, score: players.slice(0, countingCount).reduce((sum, p) => sum + p.effectiveScore, 0) }
@@ -221,7 +222,7 @@ export default function Stats() {
     }).filter(g => g.golfer) : []
 
     return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, mostBalancedGroup, leastBalancedGroup, sm }
-  }, [scoreMap, allGolfers, pickCounts, totalEntries, groups, entries, countingCount, mcEffectiveScore, isActive])
+  }, [scoreMap, allGolfers, pickCounts, totalEntries, groups, entries, countingCount, mcPenaltyRule, worstRoundScores, isActive])
 
   const { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, mostBalancedGroup, leastBalancedGroup, sm } = derived
 

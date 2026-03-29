@@ -2,112 +2,11 @@ import { useState, useEffect, useMemo } from 'react'
 import { db, doc, collection, onSnapshot, setDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Search, Star, Clock, Users } from 'lucide-react'
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-const fmtScore = (score) => {
-  const n = Number(score)
-  if (isNaN(n) || n === 0) return 'E'
-  return n > 0 ? `+${n}` : `${n}`
-}
-const scoreColor = (score) => {
-  const n = Number(score)
-  if (isNaN(n) || n === 0) return 'text-gray-700'
-  return n < 0 ? 'text-red-700' : 'text-gray-800'
-}
-
-// Normalize name for fuzzy matching — strips accents, punctuation, lowercase
-const normalizeName = (name) =>
-  (name || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9\s]/gi, '')
-    .toLowerCase()
-    .trim()
-
-// Match a golfer name from groups to a score from ESPN
-// Tries: exact normalized full name, exact normalized last name, partial match
-const findScore = (golferName, scoreMap) => {
-  const norm = normalizeName(golferName)
-  // Try full name match first
-  if (scoreMap[norm]) return scoreMap[norm]
-  // Try last name only
-  const lastName = norm.split(' ').slice(-1)[0]
-  if (scoreMap[lastName]) return scoreMap[lastName]
-  // Try partial — golfer name contained in ESPN name or vice versa
-  for (const [key, val] of Object.entries(scoreMap)) {
-    if (key.includes(norm) || norm.includes(key)) return val
-    // Last name substring match
-    if (key.includes(lastName) && lastName.length > 3) return val
-  }
-  return null
-}
-
-// Compute a team's score from golfer picks + raw ESPN scores
-const computeTeamScore = (golferIds, groups, scoreMap, countingCount, worstRoundScores = {}) => {
-  console.log('computeTeamScore called', golferIds?.length, 'golfers', Object.keys(scoreMap).length, 'scores')
-  if (!golferIds || golferIds.length === 0) return { score: 0, players: [] }
-
-  const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
-
-  // For MC/WD golfers: their totalScore = R1+R2 (ESPN's authoritative value)
-  // Add penalty rounds for each round they missed (R3 and R4)
-  const mcEffectiveScore = (s) => {
-    if (!s) return 0
-    // ESPN's totalScore for MC/WD players already includes their penalty rounds
-    // (ESPN writes the penalty scores directly into linescores[2] and linescores[3])
-    // So we just use totalScore as-is for everyone — no extra penalty needed.
-    return s.totalScore ?? 0
-  }
-
-  const players = golferIds.map(id => {
-    const golfer = allGroupGolfers.find(g => g.id === id)
-    if (!golfer) return null
-    const espnScore = findScore(golfer.name, scoreMap)
-    const isCut = espnScore?.isCut || false
-    const isWD = espnScore?.isWD || false
-    const totalScore = espnScore?.totalScore ?? 0
-    const effectiveScore = mcEffectiveScore(espnScore ? { ...espnScore, isCut, isWD } : null)
-    const thruVal = espnScore?.thru || '-'
-    // hasStarted is written by the sync (AdminPanel) once a player completes their first hole.
-    // roundsPlayed is also written by the sync as a count of completed linescores — fallback for old docs.
-    const hasStarted = !!(espnScore?.hasStarted || (espnScore?.roundsPlayed ?? 0) > 0)
-    return {
-      id,
-      name: golfer.name,
-      lastName: golfer.name.split(' ').slice(-1)[0],
-      totalScore,
-      effectiveScore,
-      position: espnScore?.position || '-',
-      thru: thruVal,
-      hasStarted,
-      isCut,
-      isWD,
-    }
-  }).filter(Boolean)
-    .sort((a, b) => a.effectiveScore - b.effectiveScore)
-
-  const counting = players.slice(0, countingCount)
-  const score = counting.reduce((sum, p) => sum + p.effectiveScore, 0)
-
-  const playersWithEffective = players.map((p, i) => ({
-    ...p,
-    penalized: i < countingCount && (p.isCut || p.isWD),
-  }))
-
-  return { score, players: playersWithEffective }
-}
-
-// Format a golfer's score display — MC/WD/DQ shows status + effective score in parens
-const fmtGolferScore = (isCut, isWD, totalScore, effectiveScore, notStarted, thru) => {
-  if (isCut) return effectiveScore !== undefined && effectiveScore !== totalScore
-    ? `MC (${effectiveScore > 0 ? '+' : ''}${effectiveScore})`
-    : 'MC'
-  if (isWD) return effectiveScore !== undefined && effectiveScore !== totalScore
-    ? `WD (${effectiveScore > 0 ? '+' : ''}${effectiveScore})`
-    : 'WD'
-  if (notStarted) return thru
-  return fmtScore(totalScore)
-}
+import {
+  normalizeName, buildScoreMap, buildEspnIdMap, findScore,
+  computeWorstRoundScores, computeTeamScore,
+  fmtScore, scoreColor, fmtGolferScore, ordinal
+} from '../lib/golfUtils'
 
 // Small green jacket icon for past winners
 const GreenJacket = () => (
@@ -165,68 +64,21 @@ export default function Leaderboard() {
     return unsub
   }, [user])
 
-  // Build normalized score lookup map from ESPN data
-  const scoreMap = useMemo(() => {
-    const map = {}
-    rawScores.forEach(s => {
-      if (s.normalizedFullName) map[s.normalizedFullName] = s
-      if (s.normalizedLastName) map[s.normalizedLastName] = s
-      // Also index by first+last initial combos for edge cases
-      if (s.fullName) {
-        const parts = normalizeName(s.fullName).split(' ')
-        if (parts.length >= 2) {
-          // "si woo kim" → also index as "sw kim"
-          const initials = parts.slice(0, -1).map(p => p[0]).join('')
-          const lastName = parts[parts.length - 1]
-          map[`${initials} ${lastName}`] = s
-          map[`${initials}${lastName}`] = s
-        }
-      }
-    })
-    return map
-  }, [rawScores])
+  // Build normalized score lookup maps from ESPN data
+  const scoreMap = useMemo(() => buildScoreMap(rawScores), [rawScores])
+  const espnIdMap = useMemo(() => buildEspnIdMap(rawScores), [rawScores])
 
-  // Per-round worst scores — prefer syncMeta (written by Cloud Function),
-  // but fall back to computing live from rawScores for rounds not yet in syncMeta.
-  // rawScores has rd1/rd2/rd3/rd4 per golfer written by the sync.
-  // For active (non-WD, non-cut) players, rd3>0 means they played/are playing R3.
-  const worstRoundScores = useMemo(() => {
-    const fromMeta = {
-      rd1: syncMeta?.worstRd1 ?? null,
-      rd2: syncMeta?.worstRd2 ?? null,
-      rd3: syncMeta?.worstRd3 ?? null,
-      rd4: syncMeta?.worstRd4 ?? null,
-    }
-
-    // Live fallback: find worst rdN among non-cut, non-WD golfers who have a score for that round
-    // A golfer has played rdN if their rdN value is non-zero OR if they have a later round score
-    const active = rawScores.filter(s => !s.isWD && !s.isCut)
-
-    const liveWorst = (rdKey, laterRdKey) => {
-      // Include golfer if they have a non-zero score for this round,
-      // OR if they have any score in a later round (meaning this round is complete at 0/even)
-      const played = active.filter(s =>
-        s[rdKey] !== 0 ||
-        (laterRdKey && s[laterRdKey] !== undefined && s[laterRdKey] !== 0)
-      )
-      if (played.length === 0) return null
-      return Math.max(...played.map(s => s[rdKey]))
-    }
-
-    const rd3 = fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4')
-    const rd4 = fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null)
-    return { rd1: fromMeta.rd1, rd2: fromMeta.rd2, rd3, rd4 }
-  }, [syncMeta, rawScores])
+  const worstRoundScores = useMemo(() => computeWorstRoundScores(syncMeta, rawScores), [syncMeta, rawScores])
 
   const countingCount = settings.countingPlayers || 6
+  const mcPenaltyRule = settings.mcPenaltyRule || 'worstPlusOne'
   // Drive prizeCount from the actual number of payout splits configured in admin
   const prizeCount = settings.payoutSplits?.length || Math.max(1, Math.ceil(entries.length * ((settings.topPercentPaid || 10) / 100)))
 
   // Compute full ranked leaderboard
   const rankedEntries = useMemo(() => {
-    console.log('RANKED ENTRIES MEMO', { entriesLen: entries.length, groupsLen: groups.length, scoreMapLen: Object.keys(scoreMap).length })
     const computed = entries.map(entry => {
-      const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, countingCount, worstRoundScores)
+      const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, espnIdMap, countingCount, worstRoundScores, mcPenaltyRule)
       return { ...entry, score, players }
     }).sort((a, b) => a.score - b.score)
 
@@ -236,7 +88,7 @@ export default function Leaderboard() {
       if (i > 0 && e.score !== computed[i - 1].score) rank = i + 1
       return { ...e, rank }
     })
-  }, [entries, groups, scoreMap, countingCount, worstRoundScores])
+  }, [entries, groups, scoreMap, espnIdMap, countingCount, worstRoundScores, mcPenaltyRule])
 
   // Payout amounts per rank — handles ties by splitting equally
   const payoutByRank = useMemo(() => {
@@ -472,10 +324,8 @@ export default function Leaderboard() {
                         <div className="flex w-full" style={{gap:'2px'}}>
                           {counting.map((p, i) => {
                             const isMC = p.isCut || p.isWD
-                            const isInProgress = !isMC && /^\d+$/.test(p.thru)
 
                             // Score line: show for anyone who has started the tournament; hide only pre-R1
-                            // hasStarted from Firestore is preferred; fall back to thru/round data signals
                             const started = p.hasStarted
                               || /^\d+$/.test(p.thru) || p.thru === 'F'
                               || p.rd2 !== 0 || p.rd3 !== 0 || p.rd4 !== 0
@@ -486,7 +336,7 @@ export default function Leaderboard() {
                             // Sub-line: MC/WD label, Thru X (in progress), F (finished), tee time, nothing
                             const subLabel = isMC
                               ? (p.isCut ? 'MC' : 'WD')
-                              : isInProgress
+                              : /^\d+$/.test(p.thru)
                                 ? `Thru ${p.thru}`
                                 : p.thru === 'F'
                                   ? 'F'

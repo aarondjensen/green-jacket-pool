@@ -21,6 +21,7 @@ export function normalizeName(name) {
 // ── Score map builder ─────────────────────────────────────────────────────────
 // Builds a keyed lookup object from an array of golferScore records.
 // Keys: normalizedFullName, normalizedLastName, initials+lastName combos.
+// Also indexes by espnId for reliable ID-based lookups.
 export function buildScoreMap(rawScores) {
   const map = {}
   rawScores.forEach(s => {
@@ -40,6 +41,16 @@ export function buildScoreMap(rawScores) {
   return map
 }
 
+// ── espnId-keyed map builder ────────────────────────────────────────────────
+// Builds a separate lookup by espnId string for fast ID-first lookups.
+export function buildEspnIdMap(rawScores) {
+  const map = {}
+  rawScores.forEach(s => {
+    if (s.espnId) map[String(s.espnId)] = s
+  })
+  return map
+}
+
 // ── Fuzzy name-to-score lookup ────────────────────────────────────────────────
 // Tries: exact normalized full name → last name → partial match → last name substring.
 export function findScore(golferName, scoreMap) {
@@ -52,6 +63,17 @@ export function findScore(golferName, scoreMap) {
     if (key.includes(lastName) && lastName.length > 3) return val
   }
   return null
+}
+
+// ── ID-first score lookup ────────────────────────────────────────────────────
+// Tries espnId first (authoritative), falls back to name matching.
+// espnId is the suffix of golfer.id (format: "groupId_espnId").
+export function findScoreByIdOrName(golferName, espnId, scoreMap, espnIdMap) {
+  if (espnId) {
+    const byId = espnIdMap[String(espnId)]
+    if (byId) return byId
+  }
+  return findScore(golferName, scoreMap)
 }
 
 // ── Worst round scores (live fallback) ───────────────────────────────────────
@@ -81,29 +103,163 @@ export function computeWorstRoundScores(syncMeta, rawScores) {
   }
 }
 
-// ── MC / WD effective score ───────────────────────────────────────────────────
-// ESPN already bakes the MC penalty into rd3/rd4 linescores and totalScore,
-// so we just return totalScore directly — no additional penalty needed.
-export function mcEffectiveScore(espnScore, worstRoundScores) {
+// ── MC / WD / DQ effective score ─────────────────────────────────────────────
+// Applies the admin-configured penalty rule to MC/WD/DQ golfers.
+//
+// Key rules:
+//   - MC: always completed R1+R2. Penalty replaces R3 and R4.
+//   - WD/DQ: can happen in any round. If a player starts a round but doesn't
+//     finish it (e.g., withdraws on hole 12 of R3), their partial round score
+//     is THROWN OUT and replaced with the penalty. Only fully completed rounds
+//     count toward their actual score.
+//
+// completedRounds (written by the sync from ESPN data):
+//   - MC → 2 (cut is always after R2)
+//   - WD/DQ between rounds (finished R2, withdrew before R3) → 2
+//   - WD/DQ mid-round (started R3, withdrew on hole 12) → 2 (partial R3 thrown out)
+//   - WD before starting any round → 0
+//
+// mcPenaltyRule options (from settings.mcPenaltyRule):
+//   'worstPlusOne' (default) — worst active score of the day + 1 per missed round
+//   'worstScore'             — worst active score of the day per missed round
+//   'fixed5'                 — +5 per missed round
+//   'fixed10'                — +10 per missed round
+//   'zero'                   — treat MC/WD as even par (effectiveScore = 0)
+export function mcEffectiveScore(espnScore, worstRoundScores, mcPenaltyRule) {
   if (!espnScore) return 0
-  return espnScore.totalScore ?? 0
+  if (!espnScore.isCut && !espnScore.isWD) return espnScore.totalScore ?? 0
+
+  const rule = mcPenaltyRule || 'worstPlusOne'
+
+  // 'zero' rule: MC/WD players treated as even par
+  if (rule === 'zero') return 0
+
+  // ── Determine how many rounds were FULLY COMPLETED ──
+  // Primary: completedRounds written by the sync (uses ESPN thru/status to
+  // distinguish "finished round then withdrew" from "withdrew mid-round").
+  // Fallback: MC = 2. WD/DQ without completedRounds = assume roundsPlayed - 1
+  // (conservative — treats their last linescored round as partial).
+  let completed
+  if (espnScore.completedRounds !== undefined && espnScore.completedRounds !== null) {
+    completed = espnScore.completedRounds
+  } else if (espnScore.isCut) {
+    completed = 2
+  } else {
+    // WD/DQ fallback when completedRounds hasn't been written yet.
+    // Conservative: assume last round was partial unless roundsPlayed is 0.
+    const rp = espnScore.roundsPlayed ?? 0
+    completed = Math.max(0, rp - 1)
+  }
+
+  // ── Base score: sum of only fully completed rounds ──
+  const rdScores = [espnScore.rd1 ?? 0, espnScore.rd2 ?? 0, espnScore.rd3 ?? 0, espnScore.rd4 ?? 0]
+  let base = 0
+  for (let i = 0; i < Math.min(completed, 4); i++) {
+    base += rdScores[i]
+  }
+
+  // ── Penalty per missed/incomplete round ──
+  const penaltyForRound = (rdKey) => {
+    const worst = worstRoundScores[rdKey]
+    switch (rule) {
+      case 'worstPlusOne': return worst !== null ? worst + 1 : 0
+      case 'worstScore':   return worst !== null ? worst : 0
+      case 'fixed5':       return 5
+      case 'fixed10':      return 10
+      default:             return worst !== null ? worst + 1 : 0
+    }
+  }
+
+  // Add penalty for every round from completed+1 through 4,
+  // but only if that round has actually started in the tournament
+  // (worstRoundScores[rdKey] !== null means active players have scores for it).
+  const roundKeys = ['rd1', 'rd2', 'rd3', 'rd4']
+  let score = base
+  for (let i = completed; i < 4; i++) {
+    if (worstRoundScores[roundKeys[i]] !== null) {
+      score += penaltyForRound(roundKeys[i])
+    }
+  }
+
+  return score
+}
+
+// ── Compute a team's total score ──────────────────────────────────────────────
+// Shared by Leaderboard, MyTeams, Stats — single source of truth.
+// golferIds: array of "groupId_espnId" strings
+// groups: array of group objects with .golfers[]
+// scoreMap: name-keyed score map from buildScoreMap
+// espnIdMap: espnId-keyed map from buildEspnIdMap
+// countingCount: number of best scores to count
+// worstRoundScores: { rd1, rd2, rd3, rd4 } from computeWorstRoundScores
+// mcPenaltyRule: string from settings.mcPenaltyRule
+export function computeTeamScore(golferIds, groups, scoreMap, espnIdMap, countingCount, worstRoundScores, mcPenaltyRule) {
+  if (!golferIds || golferIds.length === 0) return { score: 0, players: [] }
+
+  const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
+
+  const players = golferIds.map(id => {
+    const golfer = allGroupGolfers.find(g => g.id === id)
+    if (!golfer) return null
+    const espnId = id.split('_').slice(1).join('_') || null
+    const espnScore = findScoreByIdOrName(golfer.name, espnId, scoreMap, espnIdMap)
+    const isCut = espnScore?.isCut || false
+    const isWD = espnScore?.isWD || false
+    const totalScore = espnScore?.totalScore ?? 0
+    const effectiveScore = mcEffectiveScore(espnScore, worstRoundScores, mcPenaltyRule)
+    const thruVal = espnScore?.thru || '-'
+    const hasStarted = !!(espnScore?.hasStarted || (espnScore?.roundsPlayed ?? 0) > 0)
+    return {
+      id,
+      name: golfer.name,
+      headshot: golfer.headshot || '',
+      lastName: golfer.name.split(' ').slice(-1)[0],
+      totalScore,
+      effectiveScore,
+      position: espnScore?.position || '-',
+      thru: thruVal,
+      hasStarted,
+      isCut,
+      isWD,
+      rd1: espnScore?.rd1 ?? 0,
+      rd2: espnScore?.rd2 ?? 0,
+      rd3: espnScore?.rd3 ?? 0,
+      rd4: espnScore?.rd4 ?? 0,
+    }
+  }).filter(Boolean)
+    .sort((a, b) => a.effectiveScore - b.effectiveScore)
+
+  const counting = players.slice(0, countingCount)
+  const score = counting.reduce((sum, p) => sum + p.effectiveScore, 0)
+
+  const playersWithEffective = players.map((p, i) => ({
+    ...p,
+    penalized: i < countingCount && (p.isCut || p.isWD),
+  }))
+
+  return { score, players: playersWithEffective }
+}
+
+// ── Common formatting helpers ────────────────────────────────────────────────
+export function fmtScore(score) {
+  const n = Number(score)
+  if (isNaN(n) || n === 0) return 'E'
+  return n > 0 ? `+${n}` : `${n}`
+}
+
+export function scoreColor(score) {
+  const n = Number(score)
+  if (isNaN(n) || n === 0) return 'text-gray-700'
+  return n < 0 ? 'text-red-700' : 'text-gray-800'
+}
+
+export function ordinal(n) {
+  const s = ['th', 'st', 'nd', 'rd']
+  const v = n % 100
+  return n + (s[(v - 20) % 10] || s[v] || s[0])
 }
 
 // ── Thru / tee-time display ───────────────────────────────────────────────────
-// Returns a human-readable string for a golfer's current round status.
-//
-// thru field values from Firestore (set by Cloud Function / Admin sync):
-//   "F"         → finished the round
-//   "6"         → in progress, thru hole 6
-//   "10:05 AM"  → hasn't teed off, tee time
-//   "CUT"       → missed cut
-//   "-"         → unknown / not started
-//
-// Returns one of:
-//   "F"         → finished
-//   "T6"        → thru 6 holes
-//   "10:05 AM"  → tee time (not started)
-//   ""          → nothing useful to show
 export function fmtThru(thru, isCut, isWD) {
   if (isCut) return 'MC'
   if (isWD) return 'WD'
@@ -111,23 +267,19 @@ export function fmtThru(thru, isCut, isWD) {
   if (thru === 'F') return 'F'
   const n = parseInt(thru)
   if (!isNaN(n) && n > 0) return `Thru ${n}`
-  // Looks like a tee time — strip any seconds component
   const cleaned = thru.replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim()
   return cleaned
 }
 
 // ── Is a golfer "not started" this round? ─────────────────────────────────────
-// Returns true when thru contains a tee time (not a hole number, not F/CUT).
 export function isNotStarted(thru) {
   if (!thru || thru === '-' || thru === 'F' || thru === 'CUT') return false
   const n = parseInt(thru)
-  if (!isNaN(n)) return false  // it's a hole number or 0
-  return true  // it's a tee time string
+  if (!isNaN(n)) return false
+  return true
 }
 
 // ── Round cell display (active round aware) ───────────────────────────────────
-// For the currently active round, uses thru to distinguish "E" from "not started".
-// For completed rounds, treats 0 as E always.
 export function fmtRoundCell(val, isActiveRound, thru, isMC) {
   const fmt = (v) => {
     if (v === null || v === undefined) return '—'
@@ -137,12 +289,10 @@ export function fmtRoundCell(val, isActiveRound, thru, isMC) {
   if (!isActiveRound) return fmt(val)
   if (isMC) return val !== 0 ? fmt(val) : '—'
   if (val !== 0) return fmt(val)
-  // val is 0 — use thru to decide
   if (!thru || thru === '-' || thru === '0' || thru === 0) return '—'
   const thruNum = parseInt(thru)
-  if (!isNaN(thruNum) && thruNum > 0) return 'E'  // in progress at even
-  if (thru === 'F') return 'E'                      // finished at even
-  // thru is a tee time — player hasn't started, show it
+  if (!isNaN(thruNum) && thruNum > 0) return 'E'
+  if (thru === 'F') return 'E'
   return thru.replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim() || '—'
 }
 

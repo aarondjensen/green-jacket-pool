@@ -774,6 +774,28 @@ function ScoresTab() {
         // This is reliable even for even-par rounds unlike rd1/rd2 which can't distinguish 0 from not-played.
         const roundsPlayed = linescores.filter(ls => ls?.displayValue && ls.displayValue !== '-').length
 
+        // completedRounds: for MC/WD/DQ, how many rounds did they FULLY complete?
+        // MC = always 2 (cut is after R2).
+        // WD/DQ mid-round = roundsPlayed - 1 (partial round doesn't count per pool rules).
+        // WD/DQ between rounds = roundsPlayed (they finished their last round before withdrawing).
+        // For active players this isn't used, but we store it anyway for consistency.
+        let completedRounds = roundsPlayed
+        if (isWD && roundsPlayed > 0) {
+          // Check if player finished their last round or WD'd mid-round.
+          // ESPN status.thru = hole number if mid-round, or 0/null if between rounds.
+          // STATUS_FINISHED / 'F' displayValue = they completed a round.
+          const statusType = player.status?.type?.name || ''
+          const rawThru = player.status?.thru
+          const wasFinished = statusType === 'STATUS_FINISHED' ||
+            statusType === 'STATUS_PLAY_COMPLETE' ||
+            statusType === 'STATUS_FINAL' ||
+            rawThru === 18 || rawThru === 0 || rawThru === null
+          // If they're showing as active with a thru < 18, they WD'd mid-round
+          if (!wasFinished && rawThru && rawThru > 0 && rawThru < 18) {
+            completedRounds = roundsPlayed - 1
+          }
+        }
+
         // hasStarted: true once any linescore exists — never written as false so it can't regress between rounds
         const hasStarted = isCut || isWD || roundsPlayed > 0
 
@@ -790,6 +812,8 @@ function ScoresTab() {
         // Only ever write hasStarted/roundsPlayed as increasing values — never overwrite back to false/lower
         if (hasStarted) docData.hasStarted = true
         if (roundsPlayed > 0) docData.roundsPlayed = roundsPlayed
+        // completedRounds can decrease if ESPN corrects data, so always write it for MC/WD/DQ
+        if (isCut || isWD) docData.completedRounds = completedRounds
         batch.set(ref, docData, { merge: true })
 
         updated++
