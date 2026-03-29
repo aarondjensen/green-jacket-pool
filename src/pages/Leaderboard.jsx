@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { db, doc, collection, onSnapshot, setDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
-import { Search, Star, Clock, Users } from 'lucide-react'
+import { Search, Star, Clock, Users, ChevronDown } from 'lucide-react'
 import {
   normalizeName, buildScoreMap, buildEspnIdMap, findScore,
   computeWorstRoundScores, computeTeamScore,
@@ -12,6 +12,16 @@ import {
 const GreenJacket = () => (
   <img src="/favicon-96x96.png" alt="Past Winner" className="w-4 h-4 flex-shrink-0" />
 )
+
+// "Updated X min ago" helper
+const timeAgo = (timestamp) => {
+  if (!timestamp?.toDate) return null
+  const diff = Math.floor((Date.now() - timestamp.toDate().getTime()) / 1000)
+  if (diff < 60) return 'Just now'
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
+  return timestamp.toDate().toLocaleDateString()
+}
 
 // ─── Main Leaderboard ─────────────────────────────────────────────────────────
 export default function Leaderboard() {
@@ -167,6 +177,14 @@ export default function Leaderboard() {
           <p className="text-xs mt-1">Leaderboard will appear once entrants pick their teams</p>
         </div>
       ) : (
+        <>
+        {/* Last updated */}
+        {syncMeta?.lastSync && (
+          <div className="flex items-center justify-end gap-1 mb-1.5 px-1">
+            <Clock size={10} className="text-white/30" />
+            <span className="text-white/30" style={{fontSize:'10px'}}>Updated {timeAgo(syncMeta.lastSync)}</span>
+          </div>
+        )}
         <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
           {/* Column headers — Pos | $ | Team | Total */}
           <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest">
@@ -202,7 +220,9 @@ export default function Leaderboard() {
             const rankNum = parseInt(entry.rank)
             const inPrize = rankNum <= prizeCount
             const isFirstNonFav = idx === favEntries.length && favEntries.length > 0
-            const isEven = idx % 2 === 0
+            // Stripe based on position within each section, not global index
+            const sectionIdx = inFavSection ? idx : idx - favEntries.length
+            const isEven = sectionIdx % 2 === 0
 
             // Money line: first entry out of the money, only in main leaderboard section
             const prevEntry = sorted[idx - 1]
@@ -279,8 +299,8 @@ export default function Leaderboard() {
                     {/* Team cell */}
                     <div className="col-span-6 pl-1 flex items-center gap-1.5 min-w-0">
                       <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
-                        className={`p-0.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
-                        <Star size={13} className={isFav ? 'fill-masters-green' : ''} />
+                        className={`p-2 -m-1.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
+                        <Star size={14} className={isFav ? 'fill-masters-green' : ''} />
                       </button>
                       <div className="flex flex-col min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0">
@@ -301,11 +321,12 @@ export default function Leaderboard() {
                       </div>
                     </div>
 
-                    {/* Total cell */}
-                    <div className="col-span-3 flex items-center justify-center flex-shrink-0">
+                    {/* Total cell + expand chevron */}
+                    <div className="col-span-3 flex items-center justify-center flex-shrink-0 gap-0.5">
                       <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
                         {fmtScore(entry.score)}
                       </span>
+                      <ChevronDown size={12} className={`text-masters-dark/20 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} />
                     </div>
                   </div>
 
@@ -321,15 +342,17 @@ export default function Leaderboard() {
                           {counting.map((p, i) => {
                             const isMC = p.isCut || p.isWD
 
-                            // Score line: show for anyone who has started the tournament; hide only pre-R1
+                            // Score line: show for anyone who has started the tournament
+                            // hasStarted from Firestore is preferred; fall back to round data signals
                             const started = p.hasStarted
-                              || /^\d+$/.test(p.thru) || p.thru === 'F'
-                              || p.rd2 !== 0 || p.rd3 !== 0 || p.rd4 !== 0
+                              || /^\d+$/.test(p.thru)
+                              || p.rd1 !== 0 || p.rd2 !== 0 || p.rd3 !== 0 || p.rd4 !== 0
                             const scoreDisplay = isMC
                               ? fmtScore(p.totalScore)
                               : started ? fmtScore(p.totalScore) : null
 
                             // Sub-line: MC/WD label, Thru X (in progress), F (finished), tee time, nothing
+                            // Strip AM/PM from tee times for compact display
                             const subLabel = isMC
                               ? (p.isCut ? 'MC' : 'WD')
                               : /^\d+$/.test(p.thru)
@@ -337,7 +360,7 @@ export default function Leaderboard() {
                                 : p.thru === 'F'
                                   ? 'F'
                                   : p.thru && p.thru !== '-'
-                                    ? p.thru
+                                    ? p.thru.replace(/\s*(AM|PM)/i, '').trim()
                                     : null
 
                             return (
@@ -373,6 +396,7 @@ export default function Leaderboard() {
             )
           })}
         </div>
+        </>
       )}
 
 
