@@ -141,11 +141,12 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
 
 function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, golferScores, isLocked, countingCount, profile }) {
   const defaultName = () => {
-    if (entry?.entryName) return entry.entryName
+    if (entry?.entryName) return entry.entryName.slice(0, 20)
     const first = profile?.firstName?.[0] || ''
     const last = profile?.lastName || ''
     const base = first && last ? `${first}. ${last}` : `My Team`
-    return entryNumber === 2 ? `${base} 2` : base
+    const name = entryNumber === 2 ? `${base} 2` : base
+    return name.slice(0, 20)
   }
   const [name, setName] = useState(defaultName)
   const [picks, setPicks] = useState(() => {
@@ -258,10 +259,11 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
             onChange={e => setName(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && name.trim()) setNamingStep(false) }}
             autoFocus
-            maxLength={40}
+            maxLength={20}
             placeholder="e.g. A. Jensen"
-            className="w-full text-xl font-bold text-masters-dark text-center border-b-2 border-gray-200 focus:border-masters-green focus:outline-none py-2 mb-6 transition-colors"
+            className="w-full text-xl font-bold text-masters-dark text-center border-b-2 border-gray-200 focus:border-masters-green focus:outline-none py-2 mb-1 transition-colors"
           />
+          <p className={`text-xs text-right mb-5 ${name.length >= 18 ? 'text-orange-400' : 'text-gray-300'}`}>{name.length}/20</p>
           <button
             onClick={() => {
               if (name.trim()) {

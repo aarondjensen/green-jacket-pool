@@ -78,12 +78,12 @@ function NameCollectionModal({ onSubmit }) {
             <div>
               <label className={labelClass}>First</label>
               <input type="text" value={form.firstName} onChange={e => setForm(p => ({ ...p, firstName: e.target.value }))}
-                className={inputClass} placeholder="First" autoFocus required />
+                className={inputClass} placeholder="First" autoFocus required maxLength={15} />
             </div>
             <div>
               <label className={labelClass}>Last</label>
               <input type="text" value={form.lastName} onChange={e => setForm(p => ({ ...p, lastName: e.target.value }))}
-                className={inputClass} placeholder="Last" required />
+                className={inputClass} placeholder="Last" required maxLength={15} />
             </div>
           </div>
           <button type="submit" disabled={saving}
@@ -306,12 +306,12 @@ export const RegisterPage = () => {
                 <div>
                   <label className={labelClass}>First Name</label>
                   <input type="text" value={form.firstName} onChange={handleChange('firstName')}
-                    className={inputClass} placeholder="First" required />
+                    className={inputClass} placeholder="First" required maxLength={15} />
                 </div>
                 <div>
                   <label className={labelClass}>Last Name</label>
                   <input type="text" value={form.lastName} onChange={handleChange('lastName')}
-                    className={inputClass} placeholder="Last" required />
+                    className={inputClass} placeholder="Last" required maxLength={15} />
                 </div>
               </div>
               <div>
