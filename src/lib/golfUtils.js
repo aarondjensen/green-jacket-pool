@@ -265,9 +265,10 @@ export function fmtThru(thru, isCut, isWD) {
   if (isWD) return 'WD'
   if (!thru || thru === '-' || thru === 'CUT') return ''
   if (thru === 'F') return 'F'
-  const n = parseInt(thru)
-  if (!isNaN(n) && n > 0) return `Thru ${n}`
-  const cleaned = thru.replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim()
+  // Strict check: only pure digit strings are hole numbers (not "1:30 PM")
+  if (/^\d+$/.test(thru) && parseInt(thru) > 0) return `Thru ${thru}`
+  // Tee time — strip seconds only if present: "10:05:00 AM" → "10:05 AM"
+  const cleaned = thru.replace(/(\d{1,2}:\d{2}):\d{2}(\s*(AM|PM))/i, '$1$2').trim()
   return cleaned
 }
 
@@ -286,8 +287,8 @@ export function fmtRoundCell(val, isActiveRound, thru, isMC, roundTeeTime) {
     if (v === 0) return 'E'
     return v > 0 ? `+${v}` : `${v}`
   }
-  // Helper to clean tee time strings: "10:05:00 AM" → "10:05 AM"
-  const cleanTeeTime = (t) => (t || '').replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim() || '—'
+  // Helper to clean tee time strings: "10:05:00 AM" → "10:05 AM" (strip seconds only)
+  const cleanTeeTime = (t) => (t || '').replace(/(\d{1,2}:\d{2}):\d{2}(\s*(AM|PM))/i, '$1$2').trim() || '—'
 
   if (!isActiveRound) return fmt(val)
   if (isMC) return val !== 0 ? fmt(val) : '—'
