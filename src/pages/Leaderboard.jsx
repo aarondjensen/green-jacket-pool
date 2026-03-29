@@ -347,7 +347,7 @@ export default function Leaderboard() {
                                   <span className={`font-bold leading-none w-full text-center overflow-hidden ${
                                     isMC ? 'text-gray-400'
                                     : p.totalScore < 0 ? 'text-red-400/80'
-                                    : p.totalScore > 0 ? 'text-gray-800'
+                                    : p.totalScore > 0 ? 'text-gray-800/60'
                                     : 'text-masters-dark/50'
                                   }`} style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
                                     {scoreDisplay}
