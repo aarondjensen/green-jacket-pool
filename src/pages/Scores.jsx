@@ -329,7 +329,7 @@ export default function Scores() {
   const myTeamCount = myTeamScoreIds.size
   // Responsive column widths: chevron, avatar, player name (flex), round cols, total
   const roundCount = 2 + (hasRd3 ? 1 : 0) + (hasRd4 ? 1 : 0)
-  const cols = `0.8rem 1.6rem 1fr${' 3rem'.repeat(roundCount)} 2.8rem`
+  const cols = `0.7rem 1.5rem 1fr${' 2.5rem'.repeat(roundCount)} 2.6rem`
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -338,18 +338,16 @@ export default function Scores() {
           <h2 className="font-display text-2xl text-white">Scores</h2>
           <p className="text-white/40 text-xs mt-0.5">{rawScores.length} players · {activeCount} active · {cutCount} cut</p>
         </div>
-        <div className="flex gap-2">
-          {user && myTeamCount > 0 && (
-            <button onClick={() => setFilter(f => f === 'myteam' ? 'all' : 'myteam')}
-              className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors ${
-                filter === 'myteam'
-                  ? 'bg-masters-green text-white border-masters-green'
-                  : 'bg-white/10 text-white/50 border-white/20 hover:border-white/40'
-              }`}>
-              My Players
-            </button>
-          )}
-        </div>
+        {user && myTeamCount > 0 && (
+          <button onClick={() => setFilter(f => f === 'myteam' ? 'all' : 'myteam')}
+            className={`text-xs font-bold px-4 py-2 rounded-full transition-all ${
+              filter === 'myteam'
+                ? 'bg-masters-green text-white shadow-md'
+                : 'bg-white/10 text-white/40 border border-white/20'
+            }`}>
+            {filter === 'myteam' ? `★ My Players (${myTeamCount})` : `My Players (${myTeamCount})`}
+          </button>
+        )}
       </div>
 
       <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
