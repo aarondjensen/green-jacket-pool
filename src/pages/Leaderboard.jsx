@@ -189,9 +189,9 @@ export default function Leaderboard() {
           </div>
 
           {favEntries.length > 0 && (
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-masters-gold/10 border-b border-masters-board-border">
-              <Star size={11} className="text-masters-green fill-masters-green" />
-              <span className="text-xs font-bold text-masters-green tracking-widest">Favorites</span>
+            <div className="flex items-center justify-center gap-2 px-3 py-1.5 bg-masters-dark border-b border-masters-board-border">
+              <Star size={11} className="text-masters-gold fill-masters-gold" />
+              <span className="text-xs font-bold text-masters-gold tracking-widest uppercase">Favorites</span>
             </div>
           )}
 
@@ -210,19 +210,19 @@ export default function Leaderboard() {
             return (
               <div key={entry.id}>
                 {isFirstNonFav && (
-                  <div className="flex items-center gap-2 px-3 py-1.5 bg-masters-dark/10 border-y border-masters-board-border">
-                    <div className="flex-1 h-px bg-masters-board-border" />
-                    <span className="text-xs font-bold text-masters-dark/40 tracking-widest">All Teams</span>
-                    <div className="flex-1 h-px bg-masters-board-border" />
+                  <div className="flex items-center gap-2 px-3 py-1.5 bg-masters-dark border-y border-masters-board-border">
+                    <div className="flex-1 h-px bg-masters-gold/30" />
+                    <span className="text-xs font-bold text-masters-gold tracking-[0.2em] uppercase">Leaderboard</span>
+                    <div className="flex-1 h-px bg-masters-gold/30" />
                   </div>
                 )}
 
                 {/* Money line separator */}
                 {isMoneyLine && (
-                  <div className="flex items-center gap-2 px-3 py-1 bg-masters-dark/5 border-y-2 border-masters-green/30">
-                    <div className="flex-1 h-px bg-masters-green/20" />
-                    <span className="text-xs font-bold text-masters-green/50 tracking-widest uppercase">Money Line</span>
-                    <div className="flex-1 h-px bg-masters-green/20" />
+                  <div className="flex items-center gap-2 px-3 py-1 bg-masters-dark/5 border-y-2 border-masters-dark/20">
+                    <div className="flex-1 h-px bg-masters-dark/20" />
+                    <span className="text-xs font-bold text-masters-dark/40 tracking-widest uppercase">Money Line</span>
+                    <div className="flex-1 h-px bg-masters-dark/20" />
                   </div>
                 )}
 
@@ -240,8 +240,7 @@ export default function Leaderboard() {
                     onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
                     className={`grid grid-cols-12 gap-0 px-3 py-3 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border relative
                       ${isExpanded ? '' : 'last:border-0'}
-                      ${isEven ? 'bg-white/60' : 'bg-masters-board'}
-                      ${isFav ? 'bg-masters-gold/15 border-l-2 border-l-masters-green' : ''}`}
+                      ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}
                   >
                     {/* Pos cell — jacket watermark and rank number both anchored to same center point */}
                     <div className="col-span-1 flex-shrink-0 relative">
@@ -309,7 +308,7 @@ export default function Leaderboard() {
 
                   {/* Inline expanded picks row */}
                   {isExpanded && (
-                    <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'} ${isFav ? 'bg-masters-gold/15' : ''}`}>
+                    <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}>
                       {(!settingsLoaded || !settings?.isActive) ? (
                         <p className="text-xs text-masters-dark/30 italic text-center py-1">Picks hidden until tournament starts</p>
                       ) : counting.length === 0 ? (
