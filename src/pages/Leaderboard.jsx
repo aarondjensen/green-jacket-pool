@@ -210,7 +210,7 @@ export default function Leaderboard() {
             const isMoneyLine = !inFavSection && !isFirstNonFav && prevEntry && prevRankNum <= prizeCount && rankNum > prizeCount
 
             return (
-              <div key={entry.id}>
+              <div key={inFavSection ? `fav_${entry.id}` : entry.id}>
                 {isFirstNonFav && (
                   <div className="flex items-center gap-2 px-3 py-1.5 bg-masters-dark border-y border-masters-board-border">
                     <div className="flex-1 h-px bg-masters-gold/30" />
@@ -229,7 +229,8 @@ export default function Leaderboard() {
                 )}
 
                 {(() => {
-                  const isExpanded = expandedEntryId === entry.id
+                  const expandId = inFavSection ? `fav_${entry.id}` : entry.id
+                  const isExpanded = expandedEntryId === expandId
                   const allPlayers = (entry.players || []).slice(0, countingCount)
                   // Sort: best score (lowest) to worst score (highest)
                   const counting = [...allPlayers].sort((a, b) => a.effectiveScore - b.effectiveScore)
@@ -239,7 +240,7 @@ export default function Leaderboard() {
                   return (
                   <>
                   <div
-                    onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
+                    onClick={() => setExpandedEntryId(isExpanded ? null : expandId)}
                     className={`grid grid-cols-12 gap-0 px-3 py-3 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border relative
                       ${isExpanded ? '' : 'last:border-0'}
                       ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}
