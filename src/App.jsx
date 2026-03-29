@@ -7,7 +7,7 @@ import MyTeams from './pages/MyTeams'
 import AdminPanel from './pages/AdminPanel'
 import Stats from './pages/Stats'
 import History from './pages/History'
-import Players from './pages/Players'
+import Scores from './pages/Scores'
 import { Trophy, Users, BarChart2, Shield, LogOut, Clock, MoreHorizontal, X, ListOrdered } from 'lucide-react'
 import { db, doc, onSnapshot } from './lib/firebase'
 
@@ -32,7 +32,7 @@ function Layout({ children }) {
     { to: '/my-teams',    label: 'My Teams',    icon: Users },
     { to: '/stats',       label: 'Stats',       icon: BarChart2 },
     { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
-    { to: '/players',     label: 'Scores',      icon: ListOrdered },
+    { to: '/scores',      label: 'Scores',      icon: ListOrdered },
   ]
 
   return (
@@ -155,7 +155,7 @@ function AppRoutes() {
       <Route path="/my-teams" element={<ProtectedRoute><Layout><MyTeams /></Layout></ProtectedRoute>} />
       <Route path="/stats" element={<ProtectedRoute><Layout><Stats /></Layout></ProtectedRoute>} />
       <Route path="/history" element={<ProtectedRoute><Layout><History /></Layout></ProtectedRoute>} />
-      <Route path="/players" element={<ProtectedRoute><Layout><Players /></Layout></ProtectedRoute>} />
+      <Route path="/scores" element={<ProtectedRoute><Layout><Scores /></Layout></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute><Layout><AdminPanel /></Layout></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

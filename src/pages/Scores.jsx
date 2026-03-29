@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { db, collection, onSnapshot, doc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Search, ChevronDown } from 'lucide-react'
-import { fmtRoundCell, isNotStarted } from '../lib/golfUtils'
+import { fmtRoundCell } from '../lib/golfUtils'
 
 const fmtRound = (val) => {
   if (val === null || val === undefined) return '—'
@@ -12,11 +12,6 @@ const fmtRound = (val) => {
 
 const fmtTotal = (s) => {
   if (!s) return '—'
-  // If player hasn't started (thru is a tee time string), show the tee time
-  if (isNotStarted(s.thru)) {
-    // Clean tee time: strip seconds from "10:05:00 AM" → "10:05 AM"
-    return (s.thru || '').replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim() || '—'
-  }
   const n = Number(s.totalScore)
   if (isNaN(n)) return '—'
   if (n === 0) return 'E'
@@ -33,7 +28,6 @@ const roundColor = (val, isWorst) => {
 
 const totalColor = (s) => {
   if (!s || s.isCut || s.isWD) return 'text-gray-400 font-semibold'
-  if (isNotStarted(s.thru)) return 'text-gray-400 font-medium'
   const n = Number(s.totalScore)
   if (n < 0) return 'text-red-500 font-bold'
   if (n > 0) return 'text-gray-800 font-bold'
@@ -210,7 +204,7 @@ function Scorecard({ espnId, eventId }) {
   )
 }
 
-export default function Players() {
+export default function Scores() {
   const { user } = useAuth()
   const [rawScores, setRawScores] = useState([])
   const [syncMeta, setSyncMeta] = useState(null)
@@ -417,13 +411,13 @@ export default function Players() {
                       : <div className="w-6 h-6 rounded-full bg-gray-100" />}
                   </div>
                   <span className={`text-sm text-gray-800 font-medium truncate pr-1`}>{lastName(s.fullName)}</span>
-                  <span className={`text-xs text-center ${roundColor(s.rd1, false)}`}>{fmtRoundCell(s.rd1, activeRound === 1, s.thru, isMC)}</span>
-                  <span className={`text-xs text-center ${roundColor(s.rd2, false)}`}>{fmtRoundCell(s.rd2, activeRound === 2, s.thru, isMC)}</span>
+                  <span className={`text-xs text-center ${roundColor(s.rd1, false)}`}>{fmtRoundCell(s.rd1, activeRound === 1, s.thru, isMC, s.teeTime1)}</span>
+                  <span className={`text-xs text-center ${roundColor(s.rd2, false)}`}>{fmtRoundCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2)}</span>
                   {hasRd3 && (
                     <span className={`text-xs text-center ${isWorstR3 ? '' : roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false)}`}>
                       {isWorstR3
                         ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd3)}</span>
-                        : fmtRoundCell(s.rd3, activeRound === 3, s.thru, isMC)}
+                        : fmtRoundCell(s.rd3, activeRound === 3, s.thru, isMC, s.teeTime3)}
                     </span>
                   )}
                   {hasRd4 && (
@@ -431,7 +425,7 @@ export default function Players() {
                       {isWorstR4
                         ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd4)}</span>
                         : isMC ? '—'
-                        : fmtRoundCell(s.rd4, activeRound === 4, s.thru, isMC)}
+                        : fmtRoundCell(s.rd4, activeRound === 4, s.thru, isMC, s.teeTime4)}
                     </span>
                   )}
                   <span className={`text-sm text-right ${totalColor(s)}`}>
