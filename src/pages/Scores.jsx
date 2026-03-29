@@ -327,125 +327,123 @@ export default function Scores() {
   const activeCount = rawScores.filter(s => !s.isCut && !s.isWD).length
   const cutCount = rawScores.filter(s => s.isCut || s.isWD).length
   const myTeamCount = myTeamScoreIds.size
-  const cols = `1.2rem 2rem 1fr 2.2rem 2.2rem${hasRd3 ? ' 2.2rem' : ''}${hasRd4 ? ' 2.2rem' : ''} 2.8rem`
+  // Responsive column widths: chevron, avatar, player name (flex), round cols, total
+  const roundCount = 2 + (hasRd3 ? 1 : 0) + (hasRd4 ? 1 : 0)
+  const cols = `0.8rem 1.6rem 1fr${' 3rem'.repeat(roundCount)} 2.8rem`
 
   return (
     <div className="max-w-2xl mx-auto">
       <div className="mb-4 flex items-center justify-between">
         <div>
-          <h2 className="font-display text-2xl text-white">Field</h2>
+          <h2 className="font-display text-2xl text-white">Scores</h2>
           <p className="text-white/40 text-xs mt-0.5">{rawScores.length} players · {activeCount} active · {cutCount} cut</p>
         </div>
-        <button onClick={() => setShowSearch(s => !s)}
-          className="p-2 rounded-xl bg-white/10 text-white/60 hover:text-white transition-colors">
-          <Search size={16} />
-        </button>
-      </div>
-
-      {showSearch && (
-        <div className="relative mb-3">
-          <Search size={14} className="absolute left-3 top-3 text-gray-400" />
-          <input value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Search players..." autoFocus
-            className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
+        <div className="flex gap-2">
+          {user && myTeamCount > 0 && (
+            <button onClick={() => setFilter(f => f === 'myteam' ? 'all' : 'myteam')}
+              className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors ${
+                filter === 'myteam'
+                  ? 'bg-masters-green text-white border-masters-green'
+                  : 'bg-white/10 text-white/50 border-white/20 hover:border-white/40'
+              }`}>
+              My Players
+            </button>
+          )}
         </div>
-      )}
-
-      <div className="flex gap-2 mb-3 flex-wrap">
-        {[
-          { key: 'all', label: `All (${rawScores.length})` },
-          ...(user && myTeamCount > 0 ? [{ key: 'myteam', label: `My Players (${myTeamCount})` }] : []),
-        ].map(({ key, label }) => (
-          <button key={key} onClick={() => setFilter(key)}
-            className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors ${
-              filter === key
-                ? 'bg-masters-green text-white border-masters-green'
-                : 'bg-white text-gray-500 border-gray-200 hover:border-masters-green/50'
-            }`}>
-            {label}
-          </button>
-        ))}
       </div>
 
-      <div className="bg-white rounded-2xl border border-masters-light overflow-hidden shadow-sm">
+      <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
         {/* Column headers */}
-        <div className="grid border-b border-gray-100 px-3 py-2 bg-gray-50/80" style={{gridTemplateColumns: cols}}>
+        <div className="grid bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest" style={{gridTemplateColumns: cols}}>
           <span />
           <span />
-          <span className="text-xs font-bold text-gray-400">PLAYER</span>
-          <span className="text-xs font-bold text-gray-400 text-center">R1</span>
-          <span className="text-xs font-bold text-gray-400 text-center">R2</span>
-          {hasRd3 && <span className={`text-xs font-bold text-center ${worstScores.rd3 !== null ? 'text-orange-400' : 'text-gray-400'}`}>R3</span>}
-          {hasRd4 && <span className={`text-xs font-bold text-center ${worstScores.rd4 !== null ? 'text-orange-400' : 'text-gray-400'}`}>R4</span>}
-          <span className="text-xs font-bold text-gray-400 text-right">TOT</span>
+          <span className="flex items-center gap-1.5 min-w-0">
+            {!showSearch && <span>PLAYER</span>}
+            <button onClick={() => { setShowSearch(s => !s); if (showSearch) setSearch('') }}
+              className={`flex items-center transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/40 hover:text-white/80'}`}>
+              <Search size={12} />
+            </button>
+            {showSearch && (
+              <input value={search} onChange={e => setSearch(e.target.value)} autoFocus
+                placeholder="Search..."
+                className="flex-1 min-w-0 bg-transparent border-b border-white/30 text-white placeholder-white/30 focus:outline-none focus:border-masters-gold/70 text-xs py-0.5" />
+            )}
+          </span>
+          <span className="text-center">R1</span>
+          <span className="text-center">R2</span>
+          {hasRd3 && <span className={`text-center ${worstScores.rd3 !== null ? 'text-orange-400' : ''}`}>R3</span>}
+          {hasRd4 && <span className={`text-center ${worstScores.rd4 !== null ? 'text-orange-400' : ''}`}>R4</span>}
+          <span className="text-right">TOT</span>
         </div>
 
-        <div className="divide-y divide-gray-50">
-          {sorted.length === 0 ? (
-            <p className="text-center text-gray-400 py-10 text-sm">No players yet</p>
-          ) : sorted.map((s, i) => {
-            const isMC = s.isCut || s.isWD
-            const prevIsMC = i > 0 && (sorted[i-1].isCut || sorted[i-1].isWD)
-            const showCutLine = isMC && !prevIsMC
-            const isWorstR3 = hasRd3 && worstScores.rd3 !== null && s.rd3 === worstScores.rd3 && !isMC
-            const isWorstR4 = hasRd4 && worstScores.rd4 !== null && s.rd4 === worstScores.rd4 && !isMC
-            const isExpanded = expandedId === s.id
+        {sorted.length === 0 ? (
+          <p className="text-center text-gray-400 py-10 text-sm bg-white/60">No players yet</p>
+        ) : sorted.map((s, i) => {
+          const isMC = s.isCut || s.isWD
+          const prevIsMC = i > 0 && (sorted[i-1].isCut || sorted[i-1].isWD)
+          const showCutLine = isMC && !prevIsMC
+          const isWorstR3 = hasRd3 && worstScores.rd3 !== null && s.rd3 === worstScores.rd3 && !isMC
+          const isWorstR4 = hasRd4 && worstScores.rd4 !== null && s.rd4 === worstScores.rd4 && !isMC
+          const isExpanded = expandedId === s.id
+          const isEven = i % 2 === 0
 
-            return (
-              <div key={s.id}>
-                {showCutLine && (
-                  <div className="flex items-center gap-2 px-3 py-1.5 bg-red-50 border-y border-red-100">
-                    <div className="h-px flex-1 bg-red-200" />
-                    <span className="text-xs font-semibold text-red-400 tracking-wider">MISSED CUT</span>
-                    <div className="h-px flex-1 bg-red-200" />
-                  </div>
-                )}
-                <button
-                  onClick={() => setExpandedId(isExpanded ? null : s.id)}
-                  className={`w-full grid items-center px-3 py-2 transition-colors text-left ${isExpanded ? 'bg-masters-green/5' : 'hover:bg-gray-50/50'} ${isMC ? 'opacity-50' : ''}`}
-                  style={{gridTemplateColumns: cols}}>
-                  <ChevronDown size={12} className={`text-gray-300 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-                  <div className="flex-shrink-0">
-                    {s.headshot
-                      ? <img src={s.headshot} alt={s.fullName} className="w-6 h-6 rounded-full object-cover" onError={e => e.target.style.display='none'} />
-                      : <div className="w-6 h-6 rounded-full bg-gray-100" />}
-                  </div>
-                  <span className={`text-sm text-gray-800 font-medium truncate pr-1`}>{lastName(s.fullName)}</span>
-                  <span className={`text-xs text-center ${roundColor(s.rd1, false)}`}>{fmtRoundCell(s.rd1, activeRound === 1, s.thru, isMC, s.teeTime1)}</span>
-                  <span className={`text-xs text-center ${roundColor(s.rd2, false)}`}>{fmtRoundCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2)}</span>
-                  {hasRd3 && (
-                    <span className={`text-xs text-center ${isWorstR3 ? '' : roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false)}`}>
-                      {isWorstR3
-                        ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd3)}</span>
-                        : fmtRoundCell(s.rd3, activeRound === 3, s.thru, isMC, s.teeTime3)}
-                    </span>
-                  )}
-                  {hasRd4 && (
-                    <span className={`text-xs text-center ${isWorstR4 ? '' : roundColor(s.rd4 !== 0 ? s.rd4 : null, false)}`}>
-                      {isWorstR4
-                        ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd4)}</span>
-                        : isMC ? '—'
-                        : fmtRoundCell(s.rd4, activeRound === 4, s.thru, isMC, s.teeTime4)}
-                    </span>
-                  )}
-                  <span className={`text-sm text-right ${totalColor(s)}`}>
-                    {isMC ? (s.isWD ? 'WD' : 'MC') : fmtTotal(s)}
+          return (
+            <div key={s.id}>
+              {showCutLine && (
+                <div className="flex items-center gap-2 px-3 py-1 bg-masters-green/10 border-y-2 border-masters-dark/20">
+                  <div className="flex-1 h-px bg-masters-dark/20" />
+                  <span className="text-xs font-bold text-masters-dark/50 tracking-widest uppercase">Missed Cut</span>
+                  <div className="flex-1 h-px bg-masters-dark/20" />
+                </div>
+              )}
+              <button
+                onClick={() => setExpandedId(isExpanded ? null : s.id)}
+                className={`w-full grid items-center px-3 py-2.5 transition-colors text-left border-b border-masters-board-border
+                  ${isEven ? 'bg-white/60' : 'bg-masters-board'}
+                  ${isExpanded ? 'bg-masters-green/5' : 'hover:bg-masters-gold/10'}
+                  ${isMC ? 'opacity-50' : ''}`}
+                style={{gridTemplateColumns: cols}}>
+                <ChevronDown size={12} className={`text-masters-dark/20 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                <div className="flex-shrink-0">
+                  {s.headshot
+                    ? <img src={s.headshot} alt={s.fullName} className="w-6 h-6 rounded-full object-cover" onError={e => e.target.style.display='none'} />
+                    : <div className="w-6 h-6 rounded-full bg-gray-100" />}
+                </div>
+                <span className="text-sm text-masters-dark font-medium truncate pr-1">{lastName(s.fullName)}</span>
+                <span className={`text-xs text-center whitespace-nowrap ${roundColor(s.rd1, false)}`}>{fmtRoundCell(s.rd1, activeRound === 1, s.thru, isMC, s.teeTime1)}</span>
+                <span className={`text-xs text-center whitespace-nowrap ${roundColor(s.rd2, false)}`}>{fmtRoundCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2)}</span>
+                {hasRd3 && (
+                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR3 ? '' : roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false)}`}>
+                    {isWorstR3
+                      ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd3)}</span>
+                      : fmtRoundCell(s.rd3, activeRound === 3, s.thru, isMC, s.teeTime3)}
                   </span>
-
-                </button>
-
-                {isExpanded && s.espnId && (
-                  <Scorecard espnId={s.espnId} eventId={eventId} />
                 )}
-                {isExpanded && !s.espnId && (
-                  <div className="px-4 py-3 text-xs text-gray-400 text-center border-t border-gray-100 bg-gray-50/50">
-                    Scorecard not available
-                  </div>
+                {hasRd4 && (
+                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR4 ? '' : roundColor(s.rd4 !== 0 ? s.rd4 : null, false)}`}>
+                    {isWorstR4
+                      ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd4)}</span>
+                      : isMC ? '—'
+                      : fmtRoundCell(s.rd4, activeRound === 4, s.thru, isMC, s.teeTime4)}
+                  </span>
                 )}
-              </div>
-            )
-          })}
-        </div>
+                <span className={`text-sm text-right ${totalColor(s)}`}>
+                  {isMC ? (s.isWD ? 'WD' : 'MC') : fmtTotal(s)}
+                </span>
+
+              </button>
+
+              {isExpanded && s.espnId && (
+                <Scorecard espnId={s.espnId} eventId={eventId} />
+              )}
+              {isExpanded && !s.espnId && (
+                <div className="px-4 py-3 text-xs text-gray-400 text-center border-b border-masters-board-border bg-masters-board">
+                  Scorecard not available
+                </div>
+              )}
+            </div>
+          )
+        })}
       </div>
 
       {sorted.length > 0 && (
