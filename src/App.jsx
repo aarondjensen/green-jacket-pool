@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { LoginPage, RegisterPage, VerifyPage } from './pages/AuthPages'
@@ -28,6 +28,43 @@ function Layout({ children }) {
   const navigate = useNavigate()
   const [showMore, setShowMore] = useState(false)
 
+  // ── Pull-to-refresh ──────────────────────────────────────────────────────
+  const [pullY, setPullY] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
+  const touchRef = useRef(null)
+  const pullThreshold = 80
+
+  const handleTouchStart = (e) => {
+    // Only activate when scrolled to top
+    if (window.scrollY <= 0) {
+      touchRef.current = e.touches[0].clientY
+    } else {
+      touchRef.current = null
+    }
+  }
+
+  const handleTouchMove = (e) => {
+    if (touchRef.current === null || refreshing) return
+    const diff = e.touches[0].clientY - touchRef.current
+    if (diff > 0 && window.scrollY <= 0) {
+      // Dampen the pull — move at 40% of finger distance
+      setPullY(Math.min(diff * 0.4, pullThreshold * 1.5))
+    }
+  }
+
+  const handleTouchEnd = () => {
+    if (touchRef.current === null) return
+    if (pullY >= pullThreshold && !refreshing) {
+      setRefreshing(true)
+      setPullY(pullThreshold * 0.6)
+      // Short delay then reload to pick up any fresh data
+      setTimeout(() => window.location.reload(), 400)
+    } else {
+      setPullY(0)
+    }
+    touchRef.current = null
+  }
+
   const navItems = [
     { to: '/my-teams',    label: 'My Teams',    icon: Users },
     { to: '/stats',       label: 'Stats',       icon: BarChart2 },
@@ -36,7 +73,20 @@ function Layout({ children }) {
   ]
 
   return (
-    <div className="min-h-screen augusta-bg" style={{paddingBottom: "calc(5rem + env(safe-area-inset-bottom))", paddingTop: "env(safe-area-inset-top)"}}>
+    <div className="min-h-screen augusta-bg" style={{paddingBottom: "calc(5rem + env(safe-area-inset-bottom))", paddingTop: "env(safe-area-inset-top)"}}
+      onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
+
+      {/* Pull-to-refresh indicator */}
+      <div className="overflow-hidden transition-all duration-200 ease-out flex items-end justify-center"
+        style={{ height: pullY > 0 ? `${pullY}px` : '0px' }}>
+        <div className={`mb-2 transition-all duration-200 ${pullY >= pullThreshold ? 'scale-110' : ''}`}>
+          <div className={`w-6 h-6 border-2 border-masters-gold rounded-full
+            ${refreshing ? 'border-t-transparent animate-spin' : ''}`}
+            style={{ opacity: Math.min(pullY / pullThreshold, 1),
+              transform: `rotate(${pullY * 3}deg)` }} />
+        </div>
+      </div>
+
       {/* Header */}
       <div className="sticky top-0 z-40 bg-masters-dark/90 backdrop-blur-md border-b border-white/10 shadow-xl">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-center" style={{paddingLeft: 'max(1rem, env(safe-area-inset-left))', paddingRight: 'max(1rem, env(safe-area-inset-right))'}}>
