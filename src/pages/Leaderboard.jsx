@@ -300,7 +300,7 @@ export default function Leaderboard() {
                     <div className="col-span-6 pl-1 flex items-center gap-1.5 min-w-0">
                       <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
                         className={`p-2 -m-1.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
-                        <Star size={14} className={isFav ? 'fill-masters-green' : ''} />
+                        <Star size={14} className={isFav ? 'fill-masters-gold' : ''} />
                       </button>
                       <div className="flex flex-col min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0">
