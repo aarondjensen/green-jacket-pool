@@ -147,8 +147,7 @@ export default function Leaderboard() {
   })
 
   const favEntries = filtered.filter(e => favorites.has(e.id))
-  const otherEntries = filtered.filter(e => !favorites.has(e.id))
-  const sorted = [...favEntries, ...otherEntries]
+  const sorted = [...favEntries, ...filtered]
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
@@ -199,15 +198,16 @@ export default function Leaderboard() {
 
           {sorted.map((entry, idx) => {
             const isFav = favorites.has(entry.id)
+            const inFavSection = idx < favEntries.length
             const rankNum = parseInt(entry.rank)
             const inPrize = rankNum <= prizeCount
             const isFirstNonFav = idx === favEntries.length && favEntries.length > 0
             const isEven = idx % 2 === 0
 
-            // Money line: first entry that is out of the money (only in All Teams section, not Favorites)
+            // Money line: first entry out of the money, only in main leaderboard section
             const prevEntry = sorted[idx - 1]
             const prevRankNum = prevEntry ? parseInt(prevEntry.rank) : null
-            const isMoneyLine = !isFav && prevEntry && prevRankNum <= prizeCount && rankNum > prizeCount
+            const isMoneyLine = !inFavSection && !isFirstNonFav && prevEntry && prevRankNum <= prizeCount && rankNum > prizeCount
 
             return (
               <div key={entry.id}>
