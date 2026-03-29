@@ -36,14 +36,14 @@ function lookup(name, map) {
   return findScoreGolf(name, map)
 }
 
-const Avatar = ({ headshot, name, size = 'sm' }) => {
+const Avatar = ({ headshot, name, size = 'sm', className: extraClass = '' }) => {
   const sz = size === 'sm' ? 'w-7 h-7' : 'w-9 h-9'
   const parts = (name||'').split(' ')
   const initials = parts.length >= 2 ? `${parts[0][0]}${parts[parts.length-1][0]}` : (parts[0]?.[0]||'?')
   const colors = ['#1a5c38','#2d6a4f','#1b4332','#40916c']
   const color = colors[(name?.charCodeAt(0)||0) % colors.length]
-  if (headshot) return <img src={headshot} alt={name} className={`${sz} rounded-full object-cover flex-shrink-0`} onError={e => e.target.style.display='none'} />
-  return <div className={`${sz} rounded-full flex items-center justify-center flex-shrink-0 text-white font-bold text-xs`} style={{backgroundColor: color}}>{initials.toUpperCase()}</div>
+  if (headshot) return <img src={headshot} alt={name} className={`${sz} rounded-full object-cover flex-shrink-0 ${extraClass}`} onError={e => e.target.style.display='none'} />
+  return <div className={`${sz} rounded-full flex items-center justify-center flex-shrink-0 text-white font-bold text-xs ${extraClass}`} style={{backgroundColor: color}}>{initials.toUpperCase()}</div>
 }
 
 const SectionCard = ({ title, icon: Icon, children, sub, right }) => (
@@ -350,7 +350,7 @@ export default function Stats() {
                             <span className="text-gray-300 font-bold" style={{fontSize:'9px'}}>WD</span>
                           </div>
                         ) : (
-                          <Avatar headshot={gData?.headshot || g.headshot} name={g.name} size="lg" />
+                          <Avatar headshot={gData?.headshot || g.headshot} name={g.name} size="lg" className="border-2 border-masters-green/30" />
                         )}
                         <span className="font-semibold leading-tight truncate w-full mt-0.5 text-gray-300" style={{fontSize:'10px'}}>
                           {g.isRemovedWD ? 'WD' : g.name.split(' ').pop()}

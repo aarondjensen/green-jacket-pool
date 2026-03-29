@@ -287,8 +287,14 @@ export function fmtRoundCell(val, isActiveRound, thru, isMC, roundTeeTime) {
     if (v === 0) return 'E'
     return v > 0 ? `+${v}` : `${v}`
   }
-  // Helper to clean tee time strings: "10:05:00 AM" → "10:05 AM" (strip seconds only)
-  const cleanTeeTime = (t) => (t || '').replace(/(\d{1,2}:\d{2}):\d{2}(\s*(AM|PM))/i, '$1$2').trim() || '—'
+  // Helper to compact tee time strings for narrow columns:
+  // "12:55:00 PM" → "12:55", "1:30 PM" → "1:30"
+  const cleanTeeTime = (t) => {
+    if (!t) return '—'
+    let s = t.replace(/(\d{1,2}:\d{2}):\d{2}(\s*(AM|PM))?/i, '$1').trim()
+    s = s.replace(/\s*(AM|PM)/i, '').trim()
+    return s || '—'
+  }
 
   if (!isActiveRound) return fmt(val)
   if (isMC) return val !== 0 ? fmt(val) : '—'
