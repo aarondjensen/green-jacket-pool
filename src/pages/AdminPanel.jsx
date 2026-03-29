@@ -799,6 +799,19 @@ function ScoresTab() {
         // hasStarted: true once any linescore exists — never written as false so it can't regress between rounds
         const hasStarted = isCut || isWD || roundsPlayed > 0
 
+        // Capture tee time for the player's upcoming round.
+        // When status is STATUS_SCHEDULED, displayValue is the tee time (ISO or formatted).
+        // The round they're scheduled for = roundsPlayed + 1 (next round after completed).
+        const playerStatusType = player.status?.type?.name || ''
+        let teeTimeField = null
+        if (playerStatusType === 'STATUS_SCHEDULED' && statusDisplay) {
+          const nextRound = roundsPlayed + 1
+          const teeTime = /T\d{2}:\d{2}/.test(statusDisplay) ? formatTeeTime(statusDisplay) : statusDisplay
+          if (nextRound >= 1 && nextRound <= 4 && teeTime) {
+            teeTimeField = { key: `teeTime${nextRound}`, value: teeTime }
+          }
+        }
+
         const ref = doc(db, 'golferScores', docId)
         const docData = {
           fullName, lastName,
@@ -814,6 +827,8 @@ function ScoresTab() {
         if (roundsPlayed > 0) docData.roundsPlayed = roundsPlayed
         // completedRounds can decrease if ESPN corrects data, so always write it for MC/WD/DQ
         if (isCut || isWD) docData.completedRounds = completedRounds
+        // Persist tee time for the upcoming round
+        if (teeTimeField) docData[teeTimeField.key] = teeTimeField.value
         batch.set(ref, docData, { merge: true })
 
         updated++
