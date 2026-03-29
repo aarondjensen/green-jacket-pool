@@ -343,8 +343,10 @@ export default function Stats() {
                     const s = lookup(g.name, sm)
                     const gData = golferData.find(x => x.id === g.id)
                     const shared = g.isShared
+                    // Leader row: all fully visible. My row: shared = visible, not shared = dimmed
+                    const highlight = isLeaderRow || shared
                     return (
-                      <div key={g.id} className={`flex flex-col items-center text-center transition-opacity ${isLeaderRow || shared ? 'opacity-100' : 'opacity-25'}`}>
+                      <div key={g.id} className={`flex flex-col items-center text-center transition-opacity ${highlight ? 'opacity-100' : 'opacity-25'}`}>
                         {g.isRemovedWD ? (
                           <div className="w-9 h-9 rounded-full bg-gray-100 border-2 border-dashed border-gray-300 flex items-center justify-center flex-shrink-0">
                             <span className="text-gray-300 font-bold" style={{fontSize:'9px'}}>WD</span>
@@ -352,7 +354,7 @@ export default function Stats() {
                         ) : (
                           <Avatar headshot={gData?.headshot || g.headshot} name={g.name} size="lg" className="border-2 border-masters-green/30" />
                         )}
-                        <span className="font-semibold leading-tight truncate w-full mt-0.5 text-gray-300" style={{fontSize:'10px'}}>
+                        <span className={`font-semibold leading-tight truncate w-full mt-0.5 ${highlight ? 'text-masters-dark/70' : 'text-gray-300'}`} style={{fontSize:'10px'}}>
                           {g.isRemovedWD ? 'WD' : g.name.split(' ').pop()}
                         </span>
                         {!g.isRemovedWD && s && (

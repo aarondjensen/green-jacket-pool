@@ -229,14 +229,8 @@ export default function Leaderboard() {
                 {(() => {
                   const isExpanded = expandedEntryId === entry.id
                   const allPlayers = (entry.players || []).slice(0, countingCount)
-                  // Sort: started/finished first, not-yet-started last
-                  const counting = [...allPlayers].sort((a, b) => {
-                    const aStarted = a.isCut || a.isWD || a.thru === 'F' || /^\d+$/.test(a.thru)
-                    const bStarted = b.isCut || b.isWD || b.thru === 'F' || /^\d+$/.test(b.thru)
-                    if (aStarted && !bStarted) return -1
-                    if (!aStarted && bStarted) return 1
-                    return a.effectiveScore - b.effectiveScore
-                  })
+                  // Sort: best score (lowest) to worst score (highest)
+                  const counting = [...allPlayers].sort((a, b) => a.effectiveScore - b.effectiveScore)
                   const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
                   const rankLabel = tieCount > 1 ? `T${rankNum}` : `${rankNum}`
                   const isFirst = rankNum === 1
