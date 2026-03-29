@@ -280,20 +280,31 @@ export function isNotStarted(thru) {
 }
 
 // ── Round cell display (active round aware) ───────────────────────────────────
-export function fmtRoundCell(val, isActiveRound, thru, isMC) {
+export function fmtRoundCell(val, isActiveRound, thru, isMC, roundTeeTime) {
   const fmt = (v) => {
     if (v === null || v === undefined) return '—'
     if (v === 0) return 'E'
     return v > 0 ? `+${v}` : `${v}`
   }
+  // Helper to clean tee time strings: "10:05:00 AM" → "10:05 AM"
+  const cleanTeeTime = (t) => (t || '').replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim() || '—'
+
   if (!isActiveRound) return fmt(val)
   if (isMC) return val !== 0 ? fmt(val) : '—'
   if (val !== 0) return fmt(val)
-  if (!thru || thru === '-' || thru === '0' || thru === 0) return '—'
-  const thruNum = parseInt(thru)
-  if (!isNaN(thruNum) && thruNum > 0) return 'E'
-  if (thru === 'F') return 'E'
-  return thru.replace(/:(\d{2})(\s*(AM|PM))/i, '$2').trim() || '—'
+  // val is 0 for the active round — distinguish between:
+  //   "in progress at even par" → thru is purely a number like "6" → show E
+  //   "hasn't started this round" → thru is a tee time like "1:30 PM", or 'F', or dash
+  if (!thru || thru === '-' || thru === '0' || thru === 0) {
+    return roundTeeTime ? cleanTeeTime(roundTeeTime) : '—'
+  }
+  // Strict check: thru is a hole number ONLY if it's purely digits (e.g. "6", "14")
+  // This avoids matching tee times like "1:30 PM" which parseInt would parse as 1
+  if (/^\d+$/.test(thru) && parseInt(thru) > 0) return 'E'  // mid-round at even
+  // thru === 'F' means they finished the PREVIOUS round but haven't started this one
+  if (thru === 'F') return roundTeeTime ? cleanTeeTime(roundTeeTime) : '—'
+  // Anything else is a tee time string — display it
+  return cleanTeeTime(thru)
 }
 
 // ── Format golfer score for leaderboard expanded row ─────────────────────────
