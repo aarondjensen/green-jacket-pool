@@ -288,11 +288,11 @@ export default function Leaderboard() {
                     {/* Payout cell */}
                     <div className="col-span-2 flex items-center justify-center flex-shrink-0">
                       {inPrize && payoutByRank[rankNum] ? (
-                        <span className="font-bold text-masters-green text-xs">
+                        <span className="font-bold text-masters-green text-sm">
                           ${payoutByRank[rankNum].toLocaleString()}
                         </span>
                       ) : (
-                        <span className="text-masters-dark/15 text-xs">—</span>
+                        <span className="text-masters-dark/15 text-sm">—</span>
                       )}
                     </div>
 
@@ -315,7 +315,7 @@ export default function Leaderboard() {
                           const last = prof?.lastName
                           const label = first && last ? `${first}. ${last}` : last || prof?.firstName || null
                           return label ? (
-                            <p className="text-masters-dark/40 font-medium truncate leading-tight" style={{fontSize:'10px'}}>{label}</p>
+                            <p className="text-xs text-masters-dark/40 font-medium truncate leading-tight">{label}</p>
                           ) : null
                         })()}
                       </div>
@@ -323,7 +323,7 @@ export default function Leaderboard() {
 
                     {/* Total cell + expand chevron */}
                     <div className="col-span-3 flex items-center justify-center flex-shrink-0 gap-0.5">
-                      <span className={`text-lg font-bold font-display ${scoreColor(entry.score)}`}>
+                      <span className={`text-base font-bold font-display ${scoreColor(entry.score)}`}>
                         {fmtScore(entry.score)}
                       </span>
                       <ChevronDown size={12} className={`text-masters-dark/20 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} />
@@ -365,20 +365,20 @@ export default function Leaderboard() {
 
                             return (
                               <div key={p.id} className={`flex flex-col items-center text-center min-w-0 ${p.penalized ? 'opacity-70' : ''}`} style={{flex:'1 1 0', minWidth:0, maxWidth:`${Math.floor(100/counting.length)}%`}}>
-                                <span className="text-masters-dark/70 font-semibold leading-tight w-full text-center overflow-hidden" style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
+                                <span className="text-xs text-masters-dark/70 font-semibold leading-tight w-full text-center overflow-hidden whitespace-nowrap text-ellipsis">
                                   {p.lastName}
                                 </span>
                                 {scoreDisplay !== null && (
-                                  <span className={`font-bold leading-none w-full text-center overflow-hidden ${
+                                  <span className={`text-xs font-bold leading-none w-full text-center overflow-hidden whitespace-nowrap text-ellipsis ${
                                     p.totalScore < 0 ? 'text-red-400/80'
                                     : p.totalScore > 0 ? 'text-gray-800/60'
                                     : 'text-masters-dark/50'
-                                  }`} style={{fontSize:'10px', display:'block', whiteSpace:'nowrap', textOverflow:'ellipsis'}}>
+                                  }`}>
                                     {scoreDisplay}
                                   </span>
                                 )}
                                 {subLabel && (
-                                  <span className="text-masters-dark/30 leading-none w-full text-center" style={{fontSize:'9px', display:'block', whiteSpace:'nowrap'}}>
+                                  <span className="text-masters-dark/30 leading-none w-full text-center whitespace-nowrap" style={{fontSize:'10px'}}>
                                     {subLabel}
                                   </span>
                                 )}
