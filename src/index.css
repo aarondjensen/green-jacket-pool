@@ -17,7 +17,7 @@
 
 .augusta-bg {
   background: linear-gradient(160deg, #0d2e1c 0%, #1a5c38 50%, #0d2e1c 100%);
-  background-attachment: fixed;
+  min-height: 100vh;
 }
 
 .scoreboard {
