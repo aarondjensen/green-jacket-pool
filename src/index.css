@@ -8,7 +8,9 @@
   * { box-sizing: border-box; }
   html { -webkit-tap-highlight-color: transparent; }
   body {
-    background-color: #1a3a24;
+    background: linear-gradient(160deg, #0d2e1c 0%, #1a5c38 50%, #0d2e1c 100%) no-repeat fixed;
+    background-color: #14412a;
+    min-height: 100vh;
     font-family: 'Urbanist', system-ui, sans-serif;
     font-weight: 300;
     overscroll-behavior: none;
@@ -16,7 +18,7 @@
 }
 
 .augusta-bg {
-  background: linear-gradient(160deg, #0d2e1c 0%, #1a5c38 50%, #0d2e1c 100%);
+  /* gradient lives on body — this just ensures min-height for short pages */
   min-height: 100vh;
 }
 
