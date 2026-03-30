@@ -62,7 +62,7 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
   }
 
   return (
-    <div id={`group-${group.id}`} className={`rounded-2xl shadow-sm overflow-hidden border-2 transition-all duration-300 ${groupComplete ? 'border-masters-green bg-green-100' : 'border-gray-200 bg-white'}`} style={{scrollMarginTop: '200px'}}>
+    <div id={`group-${group.id}`} className={`rounded-2xl shadow-sm overflow-hidden border-2 transition-all duration-300 ${groupComplete ? 'border-masters-green bg-green-100' : 'border-gray-200 scoreboard'}`} style={{scrollMarginTop: '200px'}}>
       {/* Header — tappable to toggle collapse. 3-col grid keeps group name always centered */}
       <button onClick={() => setCollapsed(c => !c)} className={`w-full grid px-3 py-2.5 transition-colors ${groupComplete ? 'bg-masters-green/20' : 'bg-gray-50'}`} style={{gridTemplateColumns: '1fr auto 1fr'}}>
         {/* Left: selected golfer name(s) */}
@@ -253,7 +253,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
           <h2 className="font-display text-2xl text-white mb-1">Name Your Team</h2>
           <p className="text-white/40 text-sm">You can change this later</p>
         </div>
-        <div className="bg-white rounded-2xl p-6 shadow-lg">
+        <div className="scoreboard rounded-2xl p-6 shadow-lg">
           <input
             value={name}
             onChange={e => setName(e.target.value)}
@@ -353,7 +353,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
       )}
 
       {groups.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-2xl border border-masters-light">
+        <div className="text-center py-12 scoreboard rounded-2xl">
           <p className="text-gray-400 font-medium">Groups not set up yet</p>
           <p className="text-xs text-gray-400 mt-1">The admin needs to create groups before you can pick</p>
         </div>
@@ -595,7 +595,7 @@ export default function MyTeams() {
             const payout = rankNum ? payoutByRank[rankNum] : null
             const isIncomplete = (entry.golferIds || []).length < totalRequired
             return (
-              <div key={num} className={`bg-white rounded-2xl shadow-sm px-3 pt-3 pb-2.5 border-2 ${isIncomplete && !isLocked ? 'border-red-400' : 'border-masters-light'}`}>
+              <div key={num} className={`scoreboard rounded-2xl shadow-sm px-3 pt-3 pb-2.5 border-2 ${isIncomplete && !isLocked ? 'border-red-400' : 'border-masters-light'}`}>
                 {/* Incomplete roster warning */}
                 {isIncomplete && !isLocked && (
                   <div className="flex items-center gap-2 bg-red-500 rounded-xl px-3 py-2.5 mb-3">
