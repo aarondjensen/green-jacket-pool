@@ -47,7 +47,7 @@ const Avatar = ({ headshot, name, size = 'sm', className: extraClass = '' }) => 
 }
 
 const SectionCard = ({ title, icon: Icon, children, sub, right }) => (
-  <div className="bg-white/95 rounded-2xl overflow-hidden border border-masters-board-border shadow-sm mb-4">
+  <div className="scoreboard rounded-2xl overflow-hidden shadow-sm mb-4">
     <div className="flex items-center gap-2 px-4 py-3 bg-masters-dark border-b border-masters-board-border">
       {Icon && <Icon size={14} className="text-masters-gold flex-shrink-0" />}
       <p className="text-xs font-bold text-white tracking-widest uppercase flex-1">{title}</p>
