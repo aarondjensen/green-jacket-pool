@@ -340,12 +340,11 @@ export default function Scores() {
         </div>
         {user && myTeamCount > 0 && (
           <button onClick={() => setFilter(f => f === 'myteam' ? 'all' : 'myteam')}
-            className={`text-xs font-bold px-4 py-2 rounded-full transition-all ${
-              filter === 'myteam'
-                ? 'bg-masters-green text-white shadow-md'
-                : 'bg-white/10 text-white/40 border border-white/20'
-            }`}>
-            {filter === 'myteam' ? `★ My Players (${myTeamCount})` : `My Players (${myTeamCount})`}
+            className="flex items-center gap-2 text-xs font-semibold text-white/60 transition-colors">
+            <span>My Players</span>
+            <div className={`w-9 h-5 rounded-full flex items-center transition-colors px-0.5 ${filter === 'myteam' ? 'bg-masters-green justify-end' : 'bg-white/20 justify-start'}`}>
+              <div className={`w-4 h-4 rounded-full shadow transition-colors ${filter === 'myteam' ? 'bg-white' : 'bg-white/50'}`} />
+            </div>
           </button>
         )}
       </div>
