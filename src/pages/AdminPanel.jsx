@@ -181,7 +181,10 @@ function GroupsTab() {
         for (let i = 0; i < items.length; i += batchSize) {
           const batch = items.slice(i, i + batchSize)
           const results = await Promise.allSettled(
-            batch.map(item => fetch(item.$ref).then(r => r.ok ? r.json() : null))
+            batch.map(item => {
+              const url = (item.$ref || '').replace('http://', 'https://')
+              return fetch(url).then(r => r.ok ? r.json() : null)
+            })
           )
           results.forEach(r => {
             if (r.status === 'fulfilled' && r.value) {
