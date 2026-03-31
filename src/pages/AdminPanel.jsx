@@ -1903,27 +1903,40 @@ function ResetTournamentCard() {
   const [done, setDone] = useState(false)
 
   const handleReset = async () => {
-    if (!confirm('Reset for new tournament?\n\nThis will:\n• Clear all golfer scores\n• Reset sync metadata\n• Reset tournament settings (isActive, isLocked, liveScoring)\n\nEntries, profiles, and history are preserved.')) return
+    if (!confirm('Reset for new tournament?\n\nThis will:\n• Clear all golfer scores\n• Clear all entries & picks\n• Clear group data\n• Reset sync metadata\n• Reset tournament settings\n\nProfiles, history, and payout settings are preserved.')) return
+    if (!confirm('Are you sure? This cannot be undone.')) return
     setResetting(true)
     try {
       // Clear golferScores collection
       const scoresSnap = await getDocs(collection(db, 'golferScores'))
-      const batch = writeBatch(db)
-      scoresSnap.forEach(d => batch.delete(d.ref))
-      await batch.commit()
+      let batch = writeBatch(db)
+      let count = 0
+      scoresSnap.forEach(d => { batch.delete(d.ref); count++; })
+      if (count > 0) await batch.commit()
 
-      // Clear players collection (will be re-fetched for new tournament)
+      // Clear players collection
       const playersSnap = await getDocs(collection(db, 'players'))
-      const batch2 = writeBatch(db)
-      playersSnap.forEach(d => batch2.delete(d.ref))
-      await batch2.commit()
+      batch = writeBatch(db)
+      count = 0
+      playersSnap.forEach(d => { batch.delete(d.ref); count++; })
+      if (count > 0) await batch.commit()
+
+      // Clear all entries (team picks)
+      const entriesSnap = await getDocs(collection(db, 'entries'))
+      batch = writeBatch(db)
+      count = 0
+      entriesSnap.forEach(d => { batch.delete(d.ref); count++; })
+      if (count > 0) await batch.commit()
+
+      // Clear group data
+      await setDoc(doc(db, 'settings', 'groups'), { groups: [] })
 
       // Reset syncMeta
       await setDoc(doc(db, 'settings', 'syncMeta'), {
         lastSync: null, playerCount: 0, eventId: '', source: '',
       })
 
-      // Reset tournament settings — preserve entryFee, payoutSplits, countingPlayers
+      // Reset tournament settings — preserve entryFee, payoutSplits, countingPlayers, mcPenaltyRule
       await setDoc(doc(db, 'settings', 'tournament'), {
         isActive: false,
         isLocked: false,
@@ -1942,7 +1955,7 @@ function ResetTournamentCard() {
   return (
     <div className="bg-red-50 border border-red-200 rounded-2xl p-4">
       <p className="text-sm font-semibold text-red-700 mb-1">Reset for New Tournament</p>
-      <p className="text-xs text-red-500 mb-3">Clears scores, resets sync. Keeps entries, profiles, history, and payout settings.</p>
+      <p className="text-xs text-red-500 mb-3">Clears scores, entries, picks, and groups. Keeps profiles, history, and payout settings.</p>
       <button onClick={handleReset} disabled={resetting}
         className="w-full py-2.5 rounded-xl font-semibold text-sm border border-red-300 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
         {done ? <><CheckCircle size={15} className="text-green-500" /> Reset complete</> : resetting ? 'Resetting...' : '🔄 Reset for New Tournament'}
