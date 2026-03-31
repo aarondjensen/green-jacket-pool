@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react'
-import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch, deleteDoc } from '../lib/firebase'
+import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
-import { Save, CheckCircle, XCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, GripVertical, ChevronDown, ChevronUp } from 'lucide-react'
-
+import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
 
 // Initials avatar for players without headshots
 const InitialsAvatar = ({ name, size = 'sm' }) => {
@@ -731,18 +730,13 @@ function ScoresTab() {
 
   const handleSync = async () => {
     setSyncing(true)
-    // removed
     try {
-      // Call ESPN directly from the browser — no Cloud Function needed
       const url = `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${espnEventId}&_=${Date.now()}`
-      const resp = await fetch(url, {
-        headers: { 'Accept': 'application/json' }
-      })
+      const resp = await fetch(url, { headers: { 'Accept': 'application/json' } })
       if (!resp.ok) throw new Error(`ESPN returned ${resp.status}`)
       const json = await resp.json()
       const competitors = json?.events?.[0]?.competitions?.[0]?.competitors || []
       if (competitors.length === 0) {
-        // removed
         setSyncing(false)
         return
       }
@@ -945,17 +939,12 @@ function ScoresTab() {
         eventId: espnEventId,
         worstRd1, worstRd2, worstRd3, worstRd4,
       }, { merge: true })
-
-      // removed
     } catch (err) {
-      // removed
+      alert('Sync failed: ' + err.message)
     }
     setSyncing(false)
   }
 
-
-
-  const selectedEvent = PGA_EVENTS_2026.find(e => e.id === espnEventId)
   const fmtScore = (s) => { const n = Number(s); if (!n) return 'E'; return n > 0 ? `+${n}` : `${n}` }
   const filtered = rawScores.filter(s => {
     const q = search.toLowerCase()
@@ -1365,118 +1354,6 @@ function EditRosterModal({ entry, groups, onClose }) {
   )
 }
 
-// ─── BULK REPLACE MODAL ───────────────────────────────────────────────────────
-function BulkReplaceModal({ entries, groups, onClose }) {
-  const allGolfers = groups.flatMap(g => g.golfers || [])
-  const [fromId, setFromId] = useState('')
-  const [toId, setToId] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [done, setDone] = useState(false)
-
-  // Golfers that actually appear in at least one entry
-  const pickedGolferIds = new Set(entries.flatMap(e => e.golferIds || []))
-  const pickedGolfers = allGolfers.filter(g => pickedGolferIds.has(g.id))
-
-  const fromGolfer = allGolfers.find(g => g.id === fromId)
-  const fromGroup = groups.find(g => g.golfers?.some(gl => gl.id === fromId))
-  // Replacement must be from the same group
-  const replacementOptions = fromGroup ? (fromGroup.golfers || []).filter(g => g.id !== fromId) : []
-
-  const affectedEntries = fromId ? entries.filter(e => (e.golferIds || []).includes(fromId)) : []
-
-  const handleReplace = async () => {
-    if (!fromId || !toId || !affectedEntries.length) return
-    if (!confirm(`Replace ${fromGolfer?.name} with ${allGolfers.find(g => g.id === toId)?.name} in ${affectedEntries.length} roster(s)?`)) return
-    setSaving(true)
-    const batch = writeBatch(db)
-    affectedEntries.forEach(entry => {
-      const newIds = (entry.golferIds || []).map(id => id === fromId ? toId : id)
-      batch.set(doc(db, 'entries', entry.id), { golferIds: newIds, updatedAt: serverTimestamp() }, { merge: true })
-    })
-    await batch.commit()
-    setSaving(false)
-    setDone(true)
-    setTimeout(() => { setDone(false); onClose() }, 1200)
-  }
-
-  return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 px-0 sm:px-6">
-      <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-sm">
-        <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-gray-100">
-          <div>
-            <h3 className="font-bold text-masters-dark text-base">Bulk Replace</h3>
-            <p className="text-xs text-gray-400 mt-0.5">Swap a golfer across all rosters</p>
-          </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1"><X size={18} /></button>
-        </div>
-        <div className="px-5 py-4 space-y-4">
-          {/* Step 1: Pick golfer to replace */}
-          <div>
-            <label className="text-xs font-bold text-masters-dark/50 uppercase tracking-wider block mb-1.5">Remove this golfer</label>
-            <select
-              value={fromId}
-              onChange={e => { setFromId(e.target.value); setToId('') }}
-              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green bg-white"
-            >
-              <option value="">— Select golfer to remove —</option>
-              {groups.map(group => (
-                <optgroup key={group.id} label={group.name}>
-                  {(group.golfers || []).filter(g => pickedGolferIds.has(g.id)).map(g => (
-                    <option key={g.id} value={g.id}>{g.name}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-            {fromId && (
-              <p className="text-xs text-gray-400 mt-1.5">
-                {affectedEntries.length === 0
-                  ? 'No rosters have this golfer'
-                  : <span className="text-orange-500 font-semibold">{affectedEntries.length} roster{affectedEntries.length !== 1 ? 's' : ''} affected: {affectedEntries.map(e => e.entryName).join(', ')}</span>
-                }
-              </p>
-            )}
-          </div>
-
-          {/* Step 2: Pick replacement (same group only) */}
-          {fromId && replacementOptions.length > 0 && (
-            <div>
-              <label className="text-xs font-bold text-masters-dark/50 uppercase tracking-wider block mb-1.5">
-                Replace with <span className="text-masters-green normal-case font-semibold">(same group: {fromGroup?.name})</span>
-              </label>
-              <select
-                value={toId}
-                onChange={e => setToId(e.target.value)}
-                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green bg-white"
-              >
-                <option value="">— Select replacement —</option>
-                {replacementOptions.map(g => (
-                  <option key={g.id} value={g.id}>{g.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {fromId && replacementOptions.length === 0 && (
-            <p className="text-xs text-red-400 font-medium">No other golfers in this group to swap to.</p>
-          )}
-        </div>
-
-        <div className="flex gap-2 px-5 pb-5">
-          <button onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 font-medium hover:bg-gray-50">
-            Cancel
-          </button>
-          <button
-            onClick={handleReplace}
-            disabled={!fromId || !toId || !affectedEntries.length || saving || done}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors ${done ? 'bg-green-500 text-white' : 'bg-red-500 text-white disabled:opacity-40'}`}>
-            {done ? '✓ Done' : saving ? 'Replacing…' : `Replace in ${affectedEntries.length} Roster${affectedEntries.length !== 1 ? 's' : ''}`}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 // ─── ROSTERS TAB ──────────────────────────────────────────────────────────────
 function RostersTab({ entries, profiles }) {
@@ -1488,7 +1365,6 @@ function RostersTab({ entries, profiles }) {
   const [withdrawnFilter, setWithdrawnFilter] = useState(false)
   const [editingProfile, setEditingProfile] = useState(null)
   const [editingRoster, setEditingRoster] = useState(null)
-  const [showBulkReplace, setShowBulkReplace] = useState(false)
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'settings', 'groups'), snap => {
@@ -1555,13 +1431,6 @@ function RostersTab({ entries, profiles }) {
           onClose={() => setEditingRoster(null)}
         />
       )}
-      {showBulkReplace && (
-        <BulkReplaceModal
-          entries={entries}
-          groups={groups}
-          onClose={() => setShowBulkReplace(false)}
-        />
-      )}
 
       {/* Toolbar */}
       <div className="flex gap-2 mb-3">
@@ -1582,13 +1451,21 @@ function RostersTab({ entries, profiles }) {
         )}
       </div>
 
-      {/* Bulk Replace button */}
-      <button
-        onClick={() => setShowBulkReplace(true)}
-        className="w-full mb-3 flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed border-orange-300 text-orange-500 text-sm font-semibold hover:bg-orange-50 transition-colors">
-        <RefreshCw size={14} />
-        Bulk Replace Golfer
-      </button>
+      {/* Notify users with incomplete rosters */}
+      {incompleteCount > 0 && (
+        <button
+          onClick={() => {
+            const incompleteEntries = entries.filter(e => totalRequired > 0 && (e.golferIds || []).length < totalRequired)
+            const emails = [...new Set(incompleteEntries.map(e => profileMap[e.userId]?.email).filter(Boolean))]
+            if (emails.length === 0) { alert('No email addresses found for incomplete rosters'); return }
+            const subject = encodeURIComponent('Green Jacket Pool — Complete Your Roster')
+            const body = encodeURIComponent('Hey!\n\nYour roster for The Green Jacket Pool is incomplete. Head to thegreenjacketpool.com to finish your picks before the tournament starts.\n\nThanks!')
+            window.open(`mailto:?bcc=${emails.join(',')}&subject=${subject}&body=${body}`)
+          }}
+          className="w-full mb-3 flex items-center justify-center gap-2 py-2.5 rounded-xl border border-orange-300 bg-orange-50 text-orange-600 text-sm font-semibold hover:bg-orange-100 transition-colors">
+          ✉ Email {incompleteCount} Incomplete Roster{incompleteCount !== 1 ? 's' : ''}
+        </button>
+      )}
 
       <div className="space-y-2">
         {filtered.map(entry => {
@@ -1972,6 +1849,18 @@ function ResetTournamentCard() {
 
       // Clear group data
       await setDoc(doc(db, 'settings', 'groups'), { groups: [] })
+
+      // Reset hasPaid on all profiles
+      const profilesSnap = await getDocs(collection(db, 'profiles'))
+      batch = writeBatch(db)
+      count = 0
+      profilesSnap.forEach(d => {
+        if (d.data().hasPaid) {
+          batch.update(d.ref, { hasPaid: false, paymentMethod: '', paymentDate: null })
+          count++
+        }
+      })
+      if (count > 0) await batch.commit()
 
       // Reset syncMeta
       await setDoc(doc(db, 'settings', 'syncMeta'), {
