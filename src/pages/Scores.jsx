@@ -317,6 +317,22 @@ export default function Scores() {
       const q = search.toLowerCase()
       players = players.filter(s => s.fullName?.toLowerCase().includes(q))
     }
+    // If no one has a score yet, sort by R1 tee time
+    const anyScores = players.some(s => s.rd1 !== 0 || s.rd2 !== 0 || s.isCut || s.isWD)
+    if (!anyScores) {
+      const parseTeeTime = (t) => {
+        if (!t) return 9999
+        const m = String(t).match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i)
+        if (!m) return 9999
+        let h = parseInt(m[1])
+        const min = parseInt(m[2])
+        const ampm = (m[3] || '').toUpperCase()
+        if (ampm === 'PM' && h < 12) h += 12
+        if (ampm === 'AM' && h === 12) h = 0
+        return h * 60 + min
+      }
+      return players.sort((a, b) => parseTeeTime(a.teeTime1) - parseTeeTime(b.teeTime1))
+    }
     return players.sort((a, b) => {
       const aCut = a.isCut || a.isWD
       const bCut = b.isCut || b.isWD
