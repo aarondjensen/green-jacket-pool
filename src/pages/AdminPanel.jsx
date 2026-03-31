@@ -135,7 +135,7 @@ function GroupsTab() {
     setEspnLoading(false)
   }
 
-  const parseAndLoadPasted = () => {
+  const parseAndLoadPasted = async () => {
     if (!pasteText.trim()) return
     const lines = pasteText
       .split(/[\n,\t]/)
@@ -149,15 +149,81 @@ function GroupsTab() {
       .filter(l => l.length > 3 && l.includes(' '))
       .filter(l => !/^(player|name|pos|rank|score|course|par|purse|field)/i.test(l))
     const unique = [...new Set(lines)]
-    // Merge with existing cached players to pick up headshots
-    const merged = unique.map((name, i) => {
+
+    // Start with names only — show them immediately
+    const initial = unique.map((name, i) => {
       const cached = espnField.find(p => p.name.toLowerCase() === name.toLowerCase())
       return cached || { name, espnId: `manual_${i}`, headshot: '' }
     })
-    setEspnField(merged)
+    setEspnField(initial)
     setPasteText('')
     setShowPaste(false)
     setEspnError('')
+
+    // Now fetch headshots from ESPN's PGA athlete database in the background
+    try {
+      setEspnLoading(true)
+      // Fetch multiple pages of PGA athletes to get good coverage
+      const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+      const athleteMap = {} // name → { espnId, headshot }
+
+      for (let page = 1; page <= 4; page++) {
+        const resp = await fetch(
+          `https://sports.core.api.espn.com/v2/sports/golf/leagues/pga/seasons/2026/athletes?limit=500&page=${page}&_=${Date.now()}`
+        )
+        if (!resp.ok) break
+        const data = await resp.json()
+        const items = data?.items || []
+        if (items.length === 0) break
+
+        // Each item is a $ref link — fetch in batches
+        const batchSize = 50
+        for (let i = 0; i < items.length; i += batchSize) {
+          const batch = items.slice(i, i + batchSize)
+          const results = await Promise.allSettled(
+            batch.map(item => fetch(item.$ref).then(r => r.ok ? r.json() : null))
+          )
+          results.forEach(r => {
+            if (r.status === 'fulfilled' && r.value) {
+              const a = r.value
+              const name = a.displayName || a.fullName || ''
+              if (name) {
+                athleteMap[normalize(name)] = {
+                  espnId: String(a.id || ''),
+                  headshot: a.headshot?.href ||
+                    `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${a.id}.png&w=96&h=70&cb=1`,
+                }
+              }
+            }
+          })
+        }
+      }
+
+      // Match pasted names to ESPN athletes
+      const matched = initial.map(p => {
+        const key = normalize(p.name)
+        const match = athleteMap[key]
+        if (match) return { ...p, espnId: match.espnId, headshot: match.headshot }
+        // Try last name match for common cases
+        const lastName = key.split(' ').pop()
+        for (const [aName, aData] of Object.entries(athleteMap)) {
+          if (aName.split(' ').pop() === lastName && lastName.length > 3) {
+            return { ...p, espnId: aData.espnId, headshot: aData.headshot }
+          }
+        }
+        return p
+      })
+
+      const matchCount = matched.filter(p => p.headshot).length
+      setEspnField(matched)
+      // Save matched players to Firestore for future use
+      await savePlayersToDb(matched.filter(p => p.espnId && !p.espnId.startsWith('manual_')))
+      setEspnError(matchCount > 0 ? '' : 'Could not match headshots — try Fetch Field when ESPN posts the tournament')
+    } catch (err) {
+      console.warn('Headshot fetch failed:', err)
+      // Names still loaded, just without headshots
+    }
+    setEspnLoading(false)
   }
 
   const persist = async (updatedGroups) => {
