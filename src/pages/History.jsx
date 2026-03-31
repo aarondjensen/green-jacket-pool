@@ -275,7 +275,7 @@ export default function History() {
       )}
 
       {/* All-time Green Jacket roll */}
-      {greenJackets.length > 0 && (
+      {!loading && greenJackets.length > 0 && (
         <div className="mt-6 bg-masters-dark/40 rounded-2xl border border-white/10 p-4">
           <p className="text-xs font-bold text-masters-gold/70 tracking-widest mb-3">GREEN JACKET WINNERS</p>
           <div className="space-y-1.5">
