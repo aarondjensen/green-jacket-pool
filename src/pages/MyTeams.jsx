@@ -291,8 +291,8 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
     <div className="relative">
       {/* Saved toast */}
       {showSavedToast && (
-        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-masters-dark/90 text-masters-gold px-4 py-2 rounded-full shadow-lg text-xs font-bold tracking-wider flex items-center gap-1.5"
-          style={{ animation: 'fadeInOut 1.5s ease-in-out' }}>
+        <div className="fixed top-24 z-50 bg-masters-gold text-masters-dark px-5 py-2 rounded-full shadow-lg text-xs font-bold tracking-wider flex items-center gap-1.5"
+          style={{ animation: 'fadeInOut 1.5s ease-in-out', left: '50%', transform: 'translateX(-50%)' }}>
           <CheckCircle size={13} /> Saved
         </div>
       )}
@@ -312,7 +312,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
             <button onClick={handleSave} disabled={!complete || saving}
               className={`py-1.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-1 w-full
                 ${complete ? 'bg-masters-gold text-masters-dark hover:bg-masters-gold/80' : 'bg-white/10 text-white/30 cursor-not-allowed'}`}>
-              {saving ? 'Saving…' : <><Save size={13} /> Confirm & Save</>}
+              {saving ? 'Saving…' : <><CheckCircle size={13} /> Finished</>}
             </button>
           ) : <div />}
           <div className="flex justify-end">
