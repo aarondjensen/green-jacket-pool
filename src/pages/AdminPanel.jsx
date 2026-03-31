@@ -367,8 +367,8 @@ function GroupsTab() {
                     )}
                   </div>
 
-                  {/* Add from ESPN field — shows when + is tapped in edit mode, or always when expanded */}
-                  {(showGroupSearch === group.id || (isExpanded && espnField.length > 0 && editingGroupGolfers !== group.id)) && espnField.length > 0 ? (
+                  {/* Add from ESPN field — shows in edit mode (always), when + is tapped, or when expanded */}
+                  {(showGroupSearch === group.id || editingGroupGolfers === group.id || (isExpanded && espnField.length > 0 && editingGroupGolfers !== group.id)) && espnField.length > 0 ? (
                     <div>
                       <p className="text-xs font-semibold text-gray-500 mb-1.5">Add from field ({unassigned.length} available)</p>
                       <div className="relative mb-2">
