@@ -279,10 +279,12 @@ export default function Scores() {
   // Only check active (non-MC/WD) players to determine which rounds have started.
   // MC/WD players may have ESPN pre-filled penalty scores in rd3/rd4 before those rounds begin.
   const activeOnly = enriched.filter(s => !s.isCut && !s.isWD)
-  const hasRd3 = activeOnly.some(s => s.rd3 !== 0 || s.rd4 !== 0)
-  const hasRd4 = activeOnly.some(s => s.rd4 !== 0)
-  // Active round = highest round with any scores (used for column header highlight + thru-aware display)
-  const activeRound = hasRd4 ? 4 : hasRd3 ? 3 : activeOnly.some(s => s.rd2 !== 0) ? 2 : 1
+  const hasRd3 = true  // Always show all 4 rounds
+  const hasRd4 = true
+  const rd2Started = activeOnly.some(s => s.rd2 !== 0)
+  const rd3Started = activeOnly.some(s => s.rd3 !== 0 || s.rd4 !== 0)
+  const rd4Started = activeOnly.some(s => s.rd4 !== 0)
+  const activeRound = rd4Started ? 4 : rd3Started ? 3 : rd2Started ? 2 : 1
 
   const worstScores = useMemo(() => {
     const fromMeta = {
@@ -328,7 +330,7 @@ export default function Scores() {
   const cutCount = rawScores.filter(s => s.isCut || s.isWD).length
   const myTeamCount = myTeamScoreIds.size
   // Responsive column widths: chevron, avatar, player name (flex), round cols, total
-  const roundCount = 2 + (hasRd3 ? 1 : 0) + (hasRd4 ? 1 : 0)
+  const roundCount = 4
   const cols = `0.7rem 1.5rem 1fr${' 2.5rem'.repeat(roundCount)} 2.6rem`
 
   return (
@@ -342,7 +344,7 @@ export default function Scores() {
           <button onClick={() => setFilter(f => f === 'myteam' ? 'all' : 'myteam')}
             className="flex items-center gap-2 text-xs font-semibold text-white/60 transition-colors">
             <span>My Players</span>
-            <div className={`w-9 h-5 rounded-full flex items-center transition-colors px-0.5 ${filter === 'myteam' ? 'bg-masters-green justify-end' : 'bg-white/20 justify-start'}`}>
+            <div className={`w-9 h-5 rounded-full flex items-center transition-colors px-0.5 ${filter === 'myteam' ? 'bg-masters-gold justify-end' : 'bg-white/20 justify-start'}`}>
               <div className={`w-4 h-4 rounded-full shadow transition-colors ${filter === 'myteam' ? 'bg-white' : 'bg-white/50'}`} />
             </div>
           </button>
@@ -374,7 +376,7 @@ export default function Scores() {
         </div>
 
         {sorted.length === 0 ? (
-          <p className="text-center text-gray-400 py-10 text-sm bg-white/60">No players yet</p>
+          <p className="text-center text-gray-400 py-10 text-sm">No players yet</p>
         ) : sorted.map((s, i) => {
           const isMC = s.isCut || s.isWD
           const prevIsMC = i > 0 && (sorted[i-1].isCut || sorted[i-1].isWD)
@@ -396,7 +398,7 @@ export default function Scores() {
               <button
                 onClick={() => setExpandedId(isExpanded ? null : s.id)}
                 className={`w-full grid items-center px-3 py-2.5 transition-colors text-left border-b border-masters-board-border
-                  ${isEven ? 'bg-white/60' : 'bg-masters-board'}
+                  ${isEven ? 'bg-[#f5f2e9]' : ''}
                   ${isExpanded ? 'bg-masters-green/5' : 'hover:bg-masters-gold/10'}
                   ${isMC ? 'opacity-50' : ''}`}
                 style={{gridTemplateColumns: cols}}>
@@ -408,20 +410,20 @@ export default function Scores() {
                 </div>
                 <span className="text-sm text-masters-dark font-medium truncate pr-1">{lastName(s.fullName)}</span>
                 <span className={`text-xs text-center whitespace-nowrap ${roundColor(s.rd1, false)}`}>{fmtRoundCell(s.rd1, activeRound === 1, s.thru, isMC, s.teeTime1)}</span>
-                <span className={`text-xs text-center whitespace-nowrap ${roundColor(s.rd2, false)}`}>{fmtRoundCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2)}</span>
+                <span className={`text-xs text-center whitespace-nowrap ${rd2Started ? roundColor(s.rd2, false) : ''}`}>{rd2Started || activeRound === 2 ? fmtRoundCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2) : '—'}</span>
                 {hasRd3 && (
-                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR3 ? '' : roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false)}`}>
+                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR3 ? '' : rd3Started ? roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false) : ''}`}>
                     {isWorstR3
                       ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd3)}</span>
-                      : fmtRoundCell(s.rd3, activeRound === 3, s.thru, isMC, s.teeTime3)}
+                      : rd3Started || activeRound === 3 ? fmtRoundCell(s.rd3, activeRound === 3, s.thru, isMC, s.teeTime3) : '—'}
                   </span>
                 )}
                 {hasRd4 && (
-                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR4 ? '' : roundColor(s.rd4 !== 0 ? s.rd4 : null, false)}`}>
+                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR4 ? '' : rd4Started ? roundColor(s.rd4 !== 0 ? s.rd4 : null, false) : ''}`}>
                     {isWorstR4
                       ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd4)}</span>
                       : isMC ? '—'
-                      : fmtRoundCell(s.rd4, activeRound === 4, s.thru, isMC, s.teeTime4)}
+                      : rd4Started || activeRound === 4 ? fmtRoundCell(s.rd4, activeRound === 4, s.thru, isMC, s.teeTime4) : '—'}
                   </span>
                 )}
                 <span className={`text-sm text-right ${totalColor(s)}`}>
