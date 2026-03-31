@@ -142,13 +142,14 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked, forceE
 }
 
 function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, golferScores, isLocked, countingCount, profile }) {
-  const defaultName = () => {
-    if (entry?.entryName) return entry.entryName.slice(0, 20)
+  const playerLabel = (() => {
     const first = profile?.firstName?.[0] || ''
     const last = profile?.lastName || ''
-    const base = first && last ? `${first}. ${last}` : `My Team`
-    const name = entryNumber === 2 ? `${base} 2` : base
-    return name.slice(0, 20)
+    return first && last ? `${first}. ${last}` : profile?.firstName || ''
+  })()
+  const defaultName = () => {
+    if (entry?.entryName) return entry.entryName.slice(0, 20)
+    return '' // Start empty to encourage custom names
   }
   const [name, setName] = useState(defaultName)
   const [picks, setPicks] = useState(() => {
@@ -255,32 +256,36 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
 
   // ── Team name prompt screen (new entries only) ────────────────────────────
   if (namingStep) {
+    const firstName = profile?.firstName || 'Your'
+    const placeholder = `${firstName}'s Picks`
     return (
       <div className="max-w-sm mx-auto pt-12 px-4">
         <div className="text-center mb-8">
           <h2 className="font-display text-2xl text-white mb-1">Name Your Team</h2>
-          <p className="text-white/40 text-sm">You can change this later</p>
+          <p className="text-white/40 text-sm">Get creative — you can change this later</p>
         </div>
         <div className="scoreboard rounded-2xl p-6 shadow-lg">
           <input
             value={name}
             onChange={e => setName(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && name.trim()) setNamingStep(false) }}
+            onKeyDown={e => { if (e.key === 'Enter') { if (!name.trim()) setName(placeholder); setNamingStep(false) } }}
             autoFocus
             maxLength={20}
-            placeholder="e.g. A. Jensen"
-            className="w-full text-xl font-bold text-masters-dark text-center border-b-2 border-gray-200 focus:border-masters-green focus:outline-none py-2 mb-1 transition-colors"
+            placeholder={placeholder}
+            className="w-full text-xl font-bold text-masters-dark text-center border-b-2 border-gray-200 focus:border-masters-green focus:outline-none py-2 mb-1 transition-colors placeholder-gray-300"
           />
-          <p className={`text-xs text-right mb-5 ${name.length >= 18 ? 'text-orange-400' : 'text-gray-300'}`}>{name.length}/20</p>
+          <p className={`text-xs text-right mb-4 ${name.length >= 18 ? 'text-orange-400' : 'text-gray-300'}`}>{name.length}/20</p>
+          {playerLabel && (
+            <p className="text-center text-xs text-gray-400 mb-4">{playerLabel}{entryNumber === 2 ? ' · Entry 2' : ''}</p>
+          )}
           <button
             onClick={() => {
-              if (name.trim()) {
-                setNamingStep(false)
-                autoSave(picks, name.trim())
-              }
+              const finalName = name.trim() || placeholder
+              setName(finalName)
+              setNamingStep(false)
+              autoSave(picks, finalName)
             }}
-            disabled={!name.trim()}
-            className="w-full py-3 rounded-xl bg-masters-green text-white font-bold text-sm disabled:opacity-40 transition-colors hover:bg-masters-dark">
+            className="w-full py-3 rounded-xl bg-masters-green text-white font-bold text-sm transition-colors hover:bg-masters-dark">
             Continue to Picks →
           </button>
           <button onClick={onCancel} className="w-full mt-2 py-2 text-sm text-gray-400 hover:text-gray-600 transition-colors">
