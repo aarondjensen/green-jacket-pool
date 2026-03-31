@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
-import { Plus, Edit3, Save, Trash2, Lock, X, Check, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
+import { Plus, Edit3, Save, Trash2, Lock, X, Check, CheckCircle, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
 import {
   normalizeName, buildScoreMap, buildEspnIdMap, findScoreByIdOrName,
   computeWorstRoundScores, mcEffectiveScore as mcEffGolf,
@@ -177,6 +177,8 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
     setTimeout(() => setToast(''), 2500)
   }
 
+  const [showSavedToast, setShowSavedToast] = useState(false)
+
   const autoSave = async (newPicks, newName) => {
     const currentName = newName !== undefined ? newName : name
     const allPicks = groups.flatMap(g => {
@@ -192,6 +194,8 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
         updatedAt: serverTimestamp(),
         createdAt: entry?.createdAt || serverTimestamp(),
       }, { merge: true })
+      setShowSavedToast(true)
+      setTimeout(() => setShowSavedToast(false), 1500)
     } catch (e) { console.error('Auto-save failed', e) }
   }
 
@@ -285,6 +289,13 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
 
   return (
     <div className="relative">
+      {/* Saved toast */}
+      {showSavedToast && (
+        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-masters-dark/90 text-masters-gold px-4 py-2 rounded-full shadow-lg text-xs font-bold tracking-wider flex items-center gap-1.5"
+          style={{ animation: 'fadeInOut 1.5s ease-in-out' }}>
+          <CheckCircle size={13} /> Saved
+        </div>
+      )}
       {/* Sticky team header */}
       <div id="team-sticky-header" className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
         {/* Row 1: name | CENTERED save | counter */}
