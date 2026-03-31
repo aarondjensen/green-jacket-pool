@@ -121,7 +121,8 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
                       </div>
                     )}
                   </div>
-                  <span className={`text-sm font-semibold text-center leading-tight max-w-20 truncate ${isSelected ? 'text-masters-green' : 'text-gray-600'}`}>
+                  <span className={`font-semibold text-center leading-tight w-full truncate ${isSelected ? 'text-masters-green' : 'text-gray-600'}`}
+                    style={{ fontSize: 'clamp(11px, 2.8vw, 14px)' }}>
                     {lastNameStr}
                   </span>
                   {gs.totalScore !== undefined && (
@@ -291,9 +292,11 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
     <div className="relative">
       {/* Saved toast */}
       {showSavedToast && (
-        <div className="fixed top-24 z-50 bg-masters-gold text-masters-dark px-5 py-2 rounded-full shadow-lg text-xs font-bold tracking-wider flex items-center gap-1.5"
-          style={{ animation: 'fadeInOut 1.5s ease-in-out', left: '50%', transform: 'translateX(-50%)' }}>
-          <CheckCircle size={13} /> Saved
+        <div className="fixed top-24 left-0 right-0 z-50 flex justify-center pointer-events-none"
+          style={{ animation: 'fadeInOut 1.5s ease-in-out' }}>
+          <div className="bg-masters-gold text-masters-dark px-5 py-2 rounded-full shadow-lg text-xs font-bold tracking-wider flex items-center gap-1.5 pointer-events-auto">
+            <CheckCircle size={13} /> Saved
+          </div>
         </div>
       )}
       {/* Sticky team header */}
@@ -322,21 +325,21 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
           </div>
         </div>
         {/* Row 2: one slot per group, click empty to scroll to that group */}
-        <div className="grid pb-0.5" style={{gridTemplateColumns: `repeat(${groups.length}, 1fr)`}}>
+        <div className="flex justify-between px-1 pb-0.5">
           {groups.map((groupForSlot, i) => {
             const golfer = selectedByGroup[i]
             return golfer ? (
-              <div key={golfer.id} className="flex flex-col items-center gap-0.5">
+              <div key={golfer.id} className="flex flex-col items-center gap-0.5" style={{width: `${100/groups.length}%`, maxWidth: `${100/groups.length}%`}}>
                 {golfer.headshot
                   ? <img src={golfer.headshot} alt={golfer.name}
-                      className="w-8 h-8 rounded-full object-cover border-2 border-masters-gold/60 mx-auto"
+                      className="w-8 h-8 rounded-full object-cover border-2 border-masters-gold/60"
                       onError={e => e.target.style.display='none'} />
-                  : <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-masters-gold/60 mx-auto"
+                  : <div className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold border-2 border-masters-gold/60"
                       style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(golfer.name?.charCodeAt(0)||0)%4]}}>
                       {golfer.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
                     </div>
                 }
-                <span className="text-white/70 leading-none text-center truncate w-full" style={{fontSize:'9px'}}>{golfer.name.split(' ').length > 1 ? `${golfer.name[0]}. ${golfer.name.split(' ').slice(-1)[0]}` : golfer.name}</span>
+                <span className="text-white/50 leading-none text-center truncate w-full" style={{fontSize:'8px'}}>{golfer.name.split(' ').slice(-1)[0]}</span>
               </div>
             ) : (
               <button key={i} onClick={() => {
@@ -348,8 +351,8 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
                     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: 'smooth' })
                   }
                 }
-              }} className="flex flex-col items-center gap-0.5">
-                <div className="w-8 h-8 rounded-full border-2 border-dashed border-white/20 mx-auto hover:border-masters-gold/50 transition-colors" />
+              }} className="flex flex-col items-center gap-0.5" style={{width: `${100/groups.length}%`, maxWidth: `${100/groups.length}%`}}>
+                <div className="w-8 h-8 rounded-full border-2 border-dashed border-white/20 hover:border-masters-gold/50 transition-colors" />
               </button>
             )
           })}
