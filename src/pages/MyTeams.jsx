@@ -663,44 +663,72 @@ export default function MyTeams() {
                   )}
                 </div>
 
-                {/* Headshot grid — compact */}
+                {/* Headshot grid — one slot per group, empty placeholder for missing picks */}
                 <div className="grid grid-cols-4 gap-1 mb-2">
-                  {golferDetails.map((g, i) => {
-                    const scoreStr = g.isCut
-                      ? `MC`
-                      : g.isWD
-                      ? `WD`
-                      : fmtScore(g.score)
-                    const scoreVal = g.isCut || g.isWD ? g.effectiveScore : g.score
-                    const scoreClass = g.isCut || g.isWD
-                      ? 'text-gray-400'
-                      : scoreVal > 0
-                      ? 'text-gray-800'
-                      : scoreColor(scoreVal)
-                    const thruStr = g.isCut || g.isWD
-                      ? (g.effectiveScore > 0 ? `+${g.effectiveScore}` : `${g.effectiveScore}`)
-                      : g.thru === 'F' ? 'F'
-                      : /^\d+$/.test(g.thru) ? `Thru ${g.thru}`
-                      : g.thru && g.thru !== '-' ? g.thru
-                      : ''
-                    return (
-                    <div key={g.id} className={`flex flex-col items-center gap-0.5 ${isActive && i >= countingCount ? 'opacity-35' : ''}`}>
-                      {g.headshot
-                        ? <img src={g.headshot} alt={g.name}
-                            className={`w-12 h-12 rounded-full object-cover border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
-                            onError={e => e.target.style.display='none'} />
-                        : <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-xs border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
-                            style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(g.name?.charCodeAt(0)||0)%4]}}>
-                            {g.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
-                          </div>
+                  {groups.map((group, i) => {
+                    const picksAllowed = group.picksPerGroup || 1
+                    const pickedIds = (entry.golferIds || []).filter(id => group.golfers?.some(g => g.id === id))
+                    const pickedGolfers = pickedIds.map(id => {
+                      const golfer = allGolfers.find(g => g.id === id)
+                      const golferEspnId = golfer?.id ? golfer.id.split('_').slice(1).join('_') : null
+                      const espnScore = golfer ? findGolferScore(golfer.name, golferEspnId) : null
+                      const effectiveScore = mcEffectiveScore(espnScore)
+                      return {
+                        id, name: golfer?.name || id,
+                        headshot: golfer?.headshot || '',
+                        score: espnScore?.totalScore ?? 0,
+                        effectiveScore,
+                        thru: espnScore?.thru || '-',
+                        isCut: espnScore?.isCut || false,
+                        isWD: espnScore?.isWD || false,
                       }
-                      <span className="text-xs text-gray-700 font-semibold truncate w-full text-center leading-tight">
-                        {g.name.split(' ').length > 1 ? `${g.name[0]}. ${g.name.split(' ').pop()}` : g.name}
-                      </span>
-                      {isActive && <span className={`text-xs font-bold leading-none ${scoreClass}`}>{scoreStr}</span>}
-                      {isActive && <span className="text-xs text-gray-400 leading-none">{thruStr}</span>}
-                    </div>
-                    )
+                    })
+
+                    // Show picked golfers + empty slots for missing picks
+                    const slots = [...pickedGolfers]
+                    while (slots.length < picksAllowed) slots.push(null)
+
+                    return slots.map((g, si) => {
+                      if (!g) {
+                        // Empty placeholder
+                        return (
+                          <div key={`${group.id}_empty_${si}`} className="flex flex-col items-center gap-0.5">
+                            <div className="w-12 h-12 rounded-full border-2 border-dashed border-gray-300 bg-gray-100/50 flex items-center justify-center">
+                              <span className="text-gray-300 text-lg">?</span>
+                            </div>
+                            <span className="text-xs text-red-400 font-semibold truncate w-full text-center leading-tight">
+                              {group.name}
+                            </span>
+                          </div>
+                        )
+                      }
+                      const scoreStr = g.isCut ? 'MC' : g.isWD ? 'WD' : fmtScore(g.score)
+                      const scoreVal = g.isCut || g.isWD ? g.effectiveScore : g.score
+                      const scoreClass = g.isCut || g.isWD ? 'text-gray-400' : scoreVal > 0 ? 'text-gray-800' : scoreColor(scoreVal)
+                      const thruStr = g.isCut || g.isWD
+                        ? (g.effectiveScore > 0 ? `+${g.effectiveScore}` : `${g.effectiveScore}`)
+                        : g.thru === 'F' ? 'F'
+                        : /^\d+$/.test(g.thru) ? `Thru ${g.thru}`
+                        : g.thru && g.thru !== '-' ? g.thru : ''
+                      return (
+                        <div key={g.id} className={`flex flex-col items-center gap-0.5 ${isActive && i >= countingCount ? 'opacity-35' : ''}`}>
+                          {g.headshot
+                            ? <img src={g.headshot} alt={g.name}
+                                className={`w-12 h-12 rounded-full object-cover border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
+                                onError={e => e.target.style.display='none'} />
+                            : <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-xs border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
+                                style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(g.name?.charCodeAt(0)||0)%4]}}>
+                                {g.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
+                              </div>
+                          }
+                          <span className="text-xs text-gray-700 font-semibold truncate w-full text-center leading-tight">
+                            {g.name.split(' ').length > 1 ? `${g.name[0]}. ${g.name.split(' ').pop()}` : g.name}
+                          </span>
+                          {isActive && <span className={`text-xs font-bold leading-none ${scoreClass}`}>{scoreStr}</span>}
+                          {isActive && <span className="text-xs text-gray-400 leading-none">{thruStr}</span>}
+                        </div>
+                      )
+                    })
                   })}
                 </div>
 
