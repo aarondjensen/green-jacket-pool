@@ -640,10 +640,20 @@ export default function MyTeams() {
                 )}
                 {/* Header */}
                 <div className="flex items-center justify-between mb-2">
-                  {/* Left: name + lock */}
-                  <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                  {/* Left: name + lock + edit/delete */}
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
                     <h3 className="font-display text-sm text-masters-dark font-bold truncate min-w-0">{entry.entryName}</h3>
                     {isLocked && <Lock size={10} className="text-amber-500 flex-shrink-0" />}
+                    {!isLocked && (
+                      <>
+                        <button onClick={() => setEditing(num)} className="flex items-center gap-1 px-2 py-0.5 rounded-lg border border-masters-green/40 text-masters-green text-xs font-semibold hover:bg-masters-green/5 transition-colors flex-shrink-0">
+                          <Edit3 size={10} /> Edit
+                        </button>
+                        <button onClick={() => handleDelete(entry.id)} className="p-1 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 transition-colors flex-shrink-0">
+                          <Trash2 size={10} />
+                        </button>
+                      </>
+                    )}
                   </div>
                   {/* Right: rank (+ payout) + score — only shown once tournament is active */}
                   {isActive && (
@@ -704,17 +714,6 @@ export default function MyTeams() {
                   })}
                 </div>
 
-                {/* Actions */}
-                {!isLocked && (
-                  <div className="flex gap-1.5">
-                    <button onClick={() => setEditing(num)} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border border-masters-green text-masters-green font-semibold text-xs hover:bg-masters-green/5 transition-colors">
-                      <Edit3 size={12} /> Edit
-                    </button>
-                    <button onClick={() => handleDelete(entry.id)} className="p-2 rounded-xl border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                )}
               </div>
             )
           }
