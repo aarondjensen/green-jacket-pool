@@ -58,17 +58,39 @@ function GroupsTab() {
     return unsub
   }, [])
 
+  // Players with known ESPN IDs that may not appear in recent tournament fields
+  const MANUAL_PLAYERS = [
+    { name: 'Tom McKibbin', espnId: '4348444', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/4348444.png&w=96&h=70&cb=1' },
+    { name: 'Casey Jarvis', espnId: '4610056', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/4610056.png&w=96&h=70&cb=1' },
+    { name: 'Naoyuki Kataoka', espnId: '4837226', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/4837226.png&w=96&h=70&cb=1' },
+    { name: 'Michael Brennan', espnId: '4921329', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/4921329.png&w=96&h=70&cb=1' },
+    { name: 'Carlos Ortiz', espnId: '5532', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/5532.png&w=96&h=70&cb=1' },
+  ]
+
   // Load cached player database from Firestore on mount
   useEffect(() => {
     const loadCachedPlayers = async () => {
       try {
         const snap = await getDocs(collection(db, 'players'))
-        if (!snap.empty) {
-          const players = snap.docs
-            .map(d => ({ name: d.data().name, espnId: d.data().espnId, headshot: d.data().headshot || '' }))
-            .filter(p => p.name)
-            .sort((a, b) => a.name.localeCompare(b.name))
-          setEspnField(players)
+        const players = snap.empty ? [] : snap.docs
+          .map(d => ({ name: d.data().name, espnId: d.data().espnId, headshot: d.data().headshot || '' }))
+          .filter(p => p.name)
+
+        // Merge in manual players not already cached
+        const existingIds = new Set(players.map(p => p.espnId))
+        const toAdd = MANUAL_PLAYERS.filter(p => !existingIds.has(p.espnId))
+        if (toAdd.length > 0) {
+          players.push(...toAdd)
+          // Persist manual players to Firestore
+          const batch = writeBatch(db)
+          toAdd.forEach(p => {
+            batch.set(doc(db, 'players', p.espnId), { name: p.name, espnId: p.espnId, headshot: p.headshot, updatedAt: serverTimestamp() }, { merge: true })
+          })
+          await batch.commit()
+        }
+
+        if (players.length > 0) {
+          setEspnField(players.sort((a, b) => a.name.localeCompare(b.name)))
         }
       } catch (e) { /* no cache yet */ }
     }
