@@ -583,7 +583,11 @@ export default function MyTeams() {
       <div className="mb-3 flex items-center gap-2 flex-wrap">
         <h2 className="font-display text-2xl text-white">My Teams</h2>
         {allEntries.length > 0 && (profile?.hasPaid
-          ? <span className="bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">✓ Paid</span>
+          ? <span className="flex items-center gap-1.5 bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">
+              ✓ Paid
+              {profile.paymentType && <span className="font-normal opacity-80">via {profile.paymentType}</span>}
+              {profile.paidAt && <span className="font-normal opacity-60">· {new Date(profile.paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>}
+            </span>
           : <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">Unpaid</span>)}
         {isLocked && (
           <span className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-2.5 py-1 rounded-full">
