@@ -302,39 +302,35 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
       )}
       {/* Sticky team header */}
       <div id="team-sticky-header" className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
-        {/* Row 1: team name — centered, full width */}
-        <div className="mb-2 min-w-0 flex justify-center">
-          {editingName && !isLocked ? (
-            <input
-              value={name}
-              onChange={e => setName(e.target.value.slice(0, 20))}
-              onBlur={() => { setEditingName(false); autoSave(picks, name.trim() || 'My Team') }}
-              onKeyDown={e => { if (e.key === 'Enter') { e.target.blur() } }}
-              autoFocus
-              maxLength={20}
-              className="bg-white/10 border border-white/30 rounded-lg px-2 py-1 text-white font-display text-lg font-bold w-full text-center focus:outline-none focus:border-masters-gold"
-            />
-          ) : (
-            <button
-              onClick={() => !isLocked && setEditingName(true)}
-              className="flex items-center gap-1.5 group">
-              <span className="text-white font-display text-lg font-bold truncate">
-                {name || 'Team name…'}
-              </span>
-              {!isLocked && <Edit3 size={11} className="text-white/30 group-hover:text-white/60 flex-shrink-0 transition-colors" />}
-            </button>
-          )}
-        </div>
-        {/* Row 2: finished button */}
-        {!isLocked && (
-          <div className="flex justify-center mb-2">
-            <button onClick={handleSave} disabled={!complete || saving}
-              className={`py-2 px-8 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-1.5
-                ${complete ? 'bg-masters-gold text-masters-dark shadow-md hover:bg-masters-gold/80' : 'bg-white/10 text-white/30 cursor-not-allowed'}`}>
-              {saving ? 'Saving…' : <><CheckCircle size={14} /> Finished</>}
-            </button>
+        {/* Row 1: team name + back button */}
+        <div className="flex items-center justify-between mb-2">
+          <div className="min-w-0 flex-1">
+            {editingName && !isLocked ? (
+              <input
+                value={name}
+                onChange={e => setName(e.target.value.slice(0, 20))}
+                onBlur={() => { setEditingName(false); autoSave(picks, name.trim() || 'My Team') }}
+                onKeyDown={e => { if (e.key === 'Enter') { e.target.blur() } }}
+                autoFocus
+                maxLength={20}
+                className="bg-white/10 border border-white/30 rounded-lg px-2 py-1 text-white font-display text-lg font-bold w-full focus:outline-none focus:border-masters-gold"
+              />
+            ) : (
+              <button
+                onClick={() => !isLocked && setEditingName(true)}
+                className="flex items-center gap-1.5 group">
+                <span className="text-white font-display text-lg font-bold truncate">
+                  {name || 'Team name…'}
+                </span>
+                {!isLocked && <Edit3 size={11} className="text-white/30 group-hover:text-white/60 flex-shrink-0 transition-colors" />}
+              </button>
+            )}
           </div>
-        )}
+          <button onClick={onCancel}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-white/60 hover:text-white bg-white/10 hover:bg-white/15 transition-colors flex-shrink-0 ml-3">
+            Done
+          </button>
+        </div>
         {/* Row 2: one slot per group, click empty to scroll to that group */}
         <div className="flex justify-between px-1 pb-0.5">
           {groups.map((groupForSlot, i) => {
