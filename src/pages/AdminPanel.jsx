@@ -1880,8 +1880,7 @@ function ResetTournamentCard() {
 
   return (
     <div className="bg-red-50 border border-red-200 rounded-2xl p-4">
-      <p className="text-sm font-semibold text-red-700 mb-1">Reset for New Tournament</p>
-      <p className="text-xs text-red-500 mb-3">Clears scores, entries, picks, and groups. Keeps profiles, history, and payout settings.</p>
+      <p className="text-sm font-semibold text-red-700 mb-3">Reset for New Tournament</p>
       <button onClick={handleReset} disabled={resetting}
         className="w-full py-2.5 rounded-xl font-semibold text-sm border border-red-300 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
         {done ? <><CheckCircle size={15} className="text-green-500" /> Reset complete</> : resetting ? 'Resetting...' : '🔄 Reset for New Tournament'}
