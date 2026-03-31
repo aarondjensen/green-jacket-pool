@@ -22,16 +22,17 @@ const InitialsAvatar = ({ name }) => {
   )
 }
 
-function GolferGroup({ group, selected, onSelect, golferScores, isLocked }) {
+function GolferGroup({ group, selected, onSelect, golferScores, isLocked, forceExpanded }) {
   const picksAllowed = group.picksPerGroup || 1
   const selectedArr = Array.isArray(selected) ? selected : (selected ? [selected] : [])
   const groupComplete = selectedArr.length >= picksAllowed
   const [collapsed, setCollapsed] = useState(false)
 
-  // Auto-collapse when complete, auto-expand when incomplete
+  // Auto-collapse when complete, auto-expand when incomplete or force-expanded
   useEffect(() => {
-    setCollapsed(groupComplete)
-  }, [groupComplete])
+    if (forceExpanded) setCollapsed(false)
+    else setCollapsed(groupComplete)
+  }, [groupComplete, forceExpanded])
 
   const handleSelect = (golferId) => {
     if (isLocked) return
@@ -173,6 +174,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
   const isNewEntry = !entry?.golferIds?.length
   const [namingStep, setNamingStep] = useState(isNewEntry)
   const [editingName, setEditingName] = useState(false)
+  const [focusedGroupId, setFocusedGroupId] = useState(null)
 
   const showToast = (msg) => {
     setToast(msg)
@@ -351,6 +353,9 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
             ) : (
               <button key={i} onClick={() => {
                 if (groupForSlot) {
+                  setFocusedGroupId(groupForSlot.id)
+                  // Clear focus after a moment so it doesn't stick
+                  setTimeout(() => setFocusedGroupId(null), 1000)
                   const el = document.getElementById(`group-${groupForSlot.id}`)
                   const sticky = document.getElementById('team-sticky-header')
                   if (el) {
@@ -389,7 +394,8 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
                   setPicks(newPicks)
                   autoSave(newPicks)
                 }}
-                golferScores={golferScores} isLocked={isLocked} />
+                golferScores={golferScores} isLocked={isLocked}
+                forceExpanded={focusedGroupId === group.id} />
             )
           })}
         </div>
