@@ -62,8 +62,8 @@ function GroupsTab() {
   const MANUAL_PLAYERS = [
     { name: 'Tom McKibbin', espnId: '4348444', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/4348444.png&w=96&h=70&cb=1' },
     { name: 'Casey Jarvis', espnId: '4610056', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/4610056.png&w=96&h=70&cb=1' },
-    { name: 'Naoyuki Kataoka', espnId: '4837226', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/4837226.png&w=96&h=70&cb=1' },
-    { name: 'Michael Brennan', espnId: '4921329', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/4921329.png&w=96&h=70&cb=1' },
+    { name: 'Naoyuki Kataoka', espnId: '4837226', headshot: '' },
+    { name: 'Michael Brennan', espnId: '4921329', headshot: '' },
     { name: 'Carlos Ortiz', espnId: '5532', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/5532.png&w=96&h=70&cb=1' },
   ]
 
