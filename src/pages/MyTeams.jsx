@@ -325,19 +325,16 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
             </button>
           )}
         </div>
-        {/* Row 2: finished button + counter */}
-        <div className="flex items-center justify-center gap-2 mb-2">
-          {!isLocked ? (
+        {/* Row 2: finished button */}
+        {!isLocked && (
+          <div className="flex justify-center mb-2">
             <button onClick={handleSave} disabled={!complete || saving}
-              className={`py-1 px-4 rounded-lg font-bold text-xs transition-colors flex items-center justify-center gap-1
+              className={`py-2 px-8 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-1.5
                 ${complete ? 'bg-masters-gold text-masters-dark hover:bg-masters-gold/80' : 'bg-white/10 text-white/30 cursor-not-allowed'}`}>
-              {saving ? 'Saving…' : <><CheckCircle size={11} /> Finished</>}
+              {saving ? 'Saving…' : <><CheckCircle size={14} /> Finished</>}
             </button>
-          ) : null}
-          <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${complete ? 'bg-masters-green/20 text-masters-gold' : 'bg-orange-500/20 text-orange-300'}`}>
-            {totalPicked}/{totalRequired}
-          </span>
-        </div>
+          </div>
+        )}
         {/* Row 2: one slot per group, click empty to scroll to that group */}
         <div className="flex justify-between px-1 pb-0.5">
           {groups.map((groupForSlot, i) => {
