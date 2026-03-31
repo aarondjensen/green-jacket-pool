@@ -354,14 +354,9 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
               <button key={i} onClick={() => {
                 if (groupForSlot) {
                   setFocusedGroupId(groupForSlot.id)
-                  // Clear focus after a moment so it doesn't stick
                   setTimeout(() => setFocusedGroupId(null), 1000)
                   const el = document.getElementById(`group-${groupForSlot.id}`)
-                  const sticky = document.getElementById('team-sticky-header')
-                  if (el) {
-                    const offset = (sticky?.getBoundingClientRect().height || 160) + 12
-                    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: 'smooth' })
-                  }
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
                 }
               }} className="flex flex-col items-center gap-0.5" style={{width: `${100/groups.length}%`, maxWidth: `${100/groups.length}%`}}>
                 <div className="w-8 h-8 rounded-full border-2 border-dashed border-white/20 hover:border-masters-gold/50 transition-colors" />
