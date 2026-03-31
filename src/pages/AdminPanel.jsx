@@ -458,109 +458,89 @@ function GroupsTab() {
         )}
         {espnError && <p className="text-xs text-red-500 mt-2">{espnError}</p>}
 
-        {/* Fetch headshots for loaded field from ESPN player profiles */}
-        {espnField.length > 0 && (
-          <button
-            onClick={async () => {
-              setEspnLoading(true)
-              setEspnError('')
-              const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
+        {/* Fetch headshots from a completed ESPN event */}
+        {espnField.length > 0 && espnField.some(p => !p.headshot || p.espnId?.startsWith('manual_')) && (
+          <div className="mt-3 border border-masters-green/30 rounded-xl p-3 bg-masters-green/5">
+            <p className="text-xs font-semibold text-masters-dark mb-2">Fetch headshots from a completed event</p>
+            <div className="flex gap-2">
+              <select id="headshot-source-event"
+                className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-white">
+                <option value="401811939">Houston Open (Mar 26–30)</option>
+                <option value="401811938">Valspar Championship (Mar 19–23)</option>
+                <option value="401811937">Players Championship (Mar 13–16)</option>
+                <option value="401811940">Valero Texas Open (Apr 2–5)</option>
+                <option value="401703504">2025 Masters</option>
+              </select>
+              <button
+                onClick={async () => {
+                  const eventId = document.getElementById('headshot-source-event').value
+                  setEspnLoading(true)
+                  setEspnError('')
+                  try {
+                    const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
+                    const resp = await fetch(
+                      `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`,
+                      { headers: { Accept: 'application/json' } }
+                    )
+                    if (!resp.ok) throw new Error(`ESPN returned ${resp.status}`)
+                    const data = await resp.json()
+                    const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
+                    if (competitors.length === 0) { setEspnError('No players found in this event'); setEspnLoading(false); return }
 
-              const needsHeadshot = espnField.filter(p => !p.headshot || p.espnId?.startsWith('manual_'))
-              if (needsHeadshot.length === 0) { setEspnError('✓ All headshots already loaded'); setEspnLoading(false); return }
-
-              const updated = [...espnField]
-              const headshotMap = {}
-
-              // Scan recent ESPN events to build a name → {espnId, headshot} map.
-              // The players collection persists across resets, so this accumulates over time.
-              const recentEvents = [
-                '401811940', // Valero Texas Open
-                '401811939', // Houston Open
-                '401811938', // Valspar
-                '401811937', // Players Championship
-                '401811936', // Puerto Rico Open
-                '401811935', // Arnold Palmer Invitational
-                '401811934', // Cognizant Classic
-                '401811933', // Genesis Invitational
-                '401811932', // AT&T Pebble Beach
-                '401811931', // WM Phoenix Open
-                '401811930', // Farmers Insurance Open
-                '401811941', // Masters 2026 (if posted)
-                '401703504', // Masters 2025
-              ]
-              for (const eventId of recentEvents) {
-                try {
-                  const resp = await fetch(
-                    `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`,
-                    { headers: { Accept: 'application/json' } }
-                  )
-                  if (!resp.ok) continue
-                  const data = await resp.json()
-                  const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
-                  competitors.forEach(p => {
-                    const name = p.athlete?.displayName || ''
-                    if (!name || !p.athlete?.id) return
-                    const key = normalize(name)
-                    if (!headshotMap[key]) {
-                      headshotMap[key] = {
+                    // Build name → headshot map from this event
+                    const headshotMap = {}
+                    competitors.forEach(p => {
+                      const name = p.athlete?.displayName || ''
+                      if (!name || !p.athlete?.id) return
+                      headshotMap[normalize(name)] = {
                         espnId: String(p.athlete.id),
                         headshot: p.athlete.headshot?.href ||
                           `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${p.athlete.id}.png&w=96&h=70&cb=1`,
                       }
-                    }
-                  })
-                } catch (e) { /* skip failed event */ }
-              }
+                    })
 
-              // Match field names to fetched athletes
-              let matchCount = 0
-              updated.forEach((p, i) => {
-                if (p.headshot && !p.espnId?.startsWith('manual_')) { matchCount++; return }
-                const key = normalize(p.name)
-                if (headshotMap[key]) {
-                  updated[i] = { ...p, ...headshotMap[key] }
-                  matchCount++
-                  return
-                }
-                // Last name fallback (only for long last names to avoid false matches)
-                const lastName = key.split(' ').pop()
-                for (const [aName, aData] of Object.entries(headshotMap)) {
-                  if (aName.split(' ').pop() === lastName && lastName.length > 4) {
-                    updated[i] = { ...p, ...aData }
-                    matchCount++
-                    return
+                    // Match against current field
+                    let newMatches = 0
+                    const updated = espnField.map(p => {
+                      if (p.headshot && !p.espnId?.startsWith('manual_')) return p
+                      const key = normalize(p.name)
+                      if (headshotMap[key]) { newMatches++; return { ...p, ...headshotMap[key] } }
+                      return p
+                    })
+
+                    setEspnField(updated)
+                    await savePlayersToDb(updated.filter(p => p.espnId && !p.espnId.startsWith('manual_')))
+
+                    // Update golfers already in groups
+                    const updatedGroups = groups.map(g => ({
+                      ...g,
+                      golfers: (g.golfers || []).map(gl => {
+                        const key = normalize(gl.name)
+                        const match = headshotMap[key]
+                        if (match && !gl.headshot) return { ...gl, headshot: match.headshot }
+                        return gl
+                      })
+                    }))
+                    setGroups(updatedGroups)
+                    persist(updatedGroups)
+
+                    const remaining = updated.filter(p => !p.headshot || p.espnId?.startsWith('manual_')).length
+                    setEspnError(`${newMatches} new headshots from ${competitors.length} players${remaining > 0 ? ` · ${remaining} still missing` : ' · ✓ All matched!'}`)
+                  } catch (err) {
+                    setEspnError(`Failed: ${err.message}`)
                   }
-                }
-              })
-
-              const unmatchCount = updated.filter(p => !p.headshot || p.espnId?.startsWith('manual_')).length
-              setEspnField(updated)
-              await savePlayersToDb(updated.filter(p => p.espnId && !p.espnId.startsWith('manual_')))
-
-              // Also update headshots on golfers already assigned to groups
-              const updatedGroups = groups.map(g => ({
-                ...g,
-                golfers: (g.golfers || []).map(gl => {
-                  const key = normalize(gl.name)
-                  const match = headshotMap[key]
-                  if (match && !gl.headshot) return { ...gl, headshot: match.headshot }
-                  const fieldMatch = updated.find(p => normalize(p.name) === key)
-                  if (fieldMatch?.headshot && !gl.headshot) return { ...gl, headshot: fieldMatch.headshot }
-                  return gl
-                })
-              }))
-              setGroups(updatedGroups)
-              persist(updatedGroups)
-
-              setEspnError(unmatchCount > 0 ? `${matchCount} matched, ${unmatchCount} still missing` : `✓ All ${matchCount} headshots found`)
-              setEspnLoading(false)
-            }}
-            disabled={espnLoading}
-            className="w-full mt-3 py-2.5 bg-masters-dark text-masters-gold rounded-xl font-semibold text-sm hover:bg-masters-green transition-colors disabled:opacity-60 flex items-center justify-center gap-2">
-            <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
-            {espnLoading ? 'Fetching headshots…' : `Fetch Headshots (${espnField.filter(p => !p.headshot || p.espnId?.startsWith('manual_')).length} missing)`}
-          </button>
+                  setEspnLoading(false)
+                }}
+                disabled={espnLoading}
+                className="px-4 py-2 bg-masters-dark text-masters-gold rounded-xl font-semibold text-sm hover:bg-masters-green transition-colors disabled:opacity-60 flex items-center gap-1.5 flex-shrink-0">
+                <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
+                {espnLoading ? 'Loading…' : 'Fetch'}
+              </button>
+            </div>
+            <p className="text-xs text-gray-400 mt-1.5">
+              {espnField.filter(p => !p.headshot || p.espnId?.startsWith('manual_')).length} players missing headshots · fetch from multiple events to cover more players
+            </p>
+          </div>
         )}
       </div>
 
