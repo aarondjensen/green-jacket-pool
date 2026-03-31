@@ -477,7 +477,7 @@ function GroupsTab() {
                   setEspnLoading(true)
                   setEspnError('')
                   try {
-                    const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
+                    const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss').replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
                     const resp = await fetch(
                       `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`,
                       { headers: { Accept: 'application/json' } }
@@ -499,12 +499,22 @@ function GroupsTab() {
                       }
                     })
 
-                    // Match against current field
+                    // Match against current field — exact name first, then last-name match
                     let newMatches = 0
                     const updated = espnField.map(p => {
                       if (p.headshot && !p.espnId?.startsWith('manual_')) return p
                       const key = normalize(p.name)
+                      // Exact match
                       if (headshotMap[key]) { newMatches++; return { ...p, ...headshotMap[key] } }
+                      // Last name match — handles nickname differences (John/Johnny, Sam/Samuel, etc.)
+                      const lastName = key.split(' ').pop()
+                      if (lastName.length > 3) {
+                        for (const [aName, aData] of Object.entries(headshotMap)) {
+                          if (aName.split(' ').pop() === lastName) {
+                            newMatches++; return { ...p, ...aData }
+                          }
+                        }
+                      }
                       return p
                     })
 
