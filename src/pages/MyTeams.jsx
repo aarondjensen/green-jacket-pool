@@ -644,11 +644,11 @@ export default function MyTeams() {
                   </div>
                   {/* Right: edit/delete buttons OR rank/score when active */}
                   {!isLocked && !isActive && (
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <button onClick={() => setEditing(num)} className="flex items-center gap-1 px-2 py-0.5 rounded-lg border border-masters-green/40 text-masters-green text-xs font-semibold hover:bg-masters-green/5 transition-colors">
+                    <div className="flex items-center gap-3 flex-shrink-0">
+                      <button onClick={() => setEditing(num)} className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-masters-green/40 text-masters-green text-xs font-semibold hover:bg-masters-green/5 transition-colors">
                         <Edit3 size={10} /> Edit
                       </button>
-                      <button onClick={() => handleDelete(entry.id)} className="p-1 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
+                      <button onClick={() => handleDelete(entry.id)} className="p-1.5 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
                         <Trash2 size={10} />
                       </button>
                     </div>
