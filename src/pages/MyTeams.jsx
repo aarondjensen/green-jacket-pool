@@ -334,7 +334,8 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
             )}
           </div>
           <button onClick={onCancel}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-white/60 hover:text-white bg-white/10 hover:bg-white/15 transition-colors flex-shrink-0 ml-3">
+            className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex-shrink-0 ml-3
+              ${complete ? 'bg-masters-gold text-masters-dark hover:bg-masters-gold/80' : 'text-white/60 hover:text-white bg-white/10 hover:bg-white/15'}`}>
             Done
           </button>
         </div>
