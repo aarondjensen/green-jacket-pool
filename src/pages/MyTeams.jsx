@@ -330,7 +330,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
           <div className="flex justify-center mb-2">
             <button onClick={handleSave} disabled={!complete || saving}
               className={`py-2 px-8 rounded-xl font-bold text-sm transition-colors flex items-center justify-center gap-1.5
-                ${complete ? 'bg-masters-gold text-masters-dark hover:bg-masters-gold/80' : 'bg-white/10 text-white/30 cursor-not-allowed'}`}>
+                ${complete ? 'bg-masters-gold text-masters-dark shadow-md hover:bg-masters-gold/80' : 'bg-white/10 text-white/30 cursor-not-allowed'}`}>
               {saving ? 'Saving…' : <><CheckCircle size={14} /> Finished</>}
             </button>
           </div>
@@ -637,22 +637,22 @@ export default function MyTeams() {
                 )}
                 {/* Header */}
                 <div className="flex items-center justify-between mb-2">
-                  {/* Left: name + lock + edit/delete */}
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <h3 className="font-display text-sm text-masters-dark font-bold truncate min-w-0">{entry.entryName}</h3>
+                  {/* Left: name + lock */}
+                  <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                    <h3 className="font-display text-base text-masters-dark font-bold truncate min-w-0">{entry.entryName}</h3>
                     {isLocked && <Lock size={10} className="text-amber-500 flex-shrink-0" />}
-                    {!isLocked && (
-                      <>
-                        <button onClick={() => setEditing(num)} className="flex items-center gap-1 px-2 py-0.5 rounded-lg border border-masters-green/40 text-masters-green text-xs font-semibold hover:bg-masters-green/5 transition-colors flex-shrink-0">
-                          <Edit3 size={10} /> Edit
-                        </button>
-                        <button onClick={() => handleDelete(entry.id)} className="p-1 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 transition-colors flex-shrink-0">
-                          <Trash2 size={10} />
-                        </button>
-                      </>
-                    )}
                   </div>
-                  {/* Right: rank (+ payout) + score — only shown once tournament is active */}
+                  {/* Right: edit/delete buttons OR rank/score when active */}
+                  {!isLocked && !isActive && (
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <button onClick={() => setEditing(num)} className="flex items-center gap-1 px-2 py-0.5 rounded-lg border border-masters-green/40 text-masters-green text-xs font-semibold hover:bg-masters-green/5 transition-colors">
+                        <Edit3 size={10} /> Edit
+                      </button>
+                      <button onClick={() => handleDelete(entry.id)} className="p-1 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
+                        <Trash2 size={10} />
+                      </button>
+                    </div>
+                  )}
                   {isActive && (
                     <div className="flex items-center gap-2 flex-shrink-0 ml-2">
                       {rankLabel ? (
