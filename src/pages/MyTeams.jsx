@@ -619,17 +619,13 @@ export default function MyTeams() {
               <div key={num} className={`scoreboard rounded-2xl shadow-sm px-3 pt-3 pb-2.5 border-2 ${isIncomplete && !isLocked ? 'border-red-400' : 'border-masters-light'}`}>
                 {/* Incomplete roster warning */}
                 {isIncomplete && !isLocked && (
-                  <div className="flex items-center gap-2 bg-red-500 rounded-xl px-3 py-2.5 mb-3">
+                  <button onClick={() => setEditing(num)} className="w-full flex items-center gap-2 bg-red-700 rounded-xl px-3 py-2.5 mb-3 hover:bg-red-800 transition-colors">
                     <AlertCircle size={16} className="text-white flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-white font-bold text-sm leading-tight">Incomplete Roster</p>
-                      <p className="text-white/80 text-xs leading-tight">{(entry.golferIds || []).length} of {totalRequired} picks made — tap Edit to finish</p>
+                    <div className="flex-1 min-w-0 text-left">
+                      <p className="text-white font-bold text-sm leading-tight">Incomplete Roster — missing {totalRequired - (entry.golferIds || []).length} pick{totalRequired - (entry.golferIds || []).length !== 1 ? 's' : ''}</p>
+                      <p className="text-white/60 text-xs leading-tight">click to Edit</p>
                     </div>
-                    <button onClick={() => setEditing(num)}
-                      className="bg-white text-red-500 font-bold text-xs px-3 py-1.5 rounded-lg flex-shrink-0">
-                      Edit
-                    </button>
-                  </div>
+                  </button>
                 )}
                 {/* Header */}
                 <div className="flex items-center justify-between mb-2">
