@@ -292,7 +292,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
     <div className="relative">
       {/* Saved toast */}
       {showSavedToast && (
-        <div className="fixed bottom-24 left-0 right-0 z-50 flex justify-center pointer-events-none"
+        <div className="fixed bottom-28 left-0 right-0 z-50 flex justify-center pointer-events-none"
           style={{ animation: 'fadeInUp 1.5s ease-in-out' }}>
           <div className="bg-masters-gold text-masters-dark px-5 py-2 rounded-full shadow-lg text-xs font-bold tracking-wider flex items-center gap-1.5 pointer-events-auto">
             <CheckCircle size={13} /> Saved
