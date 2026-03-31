@@ -467,95 +467,84 @@ function GroupsTab() {
               const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
 
               const needsHeadshot = espnField.filter(p => !p.headshot || p.espnId?.startsWith('manual_'))
+              if (needsHeadshot.length === 0) { setEspnError('✓ All headshots already loaded'); setEspnLoading(false); return }
+
               const updated = [...espnField]
-              let matchCount = espnField.filter(p => p.headshot && !p.espnId?.startsWith('manual_')).length
               const headshotMap = {}
 
-              // Look up each player individually via ESPN's search/autocomplete
-              const batchSize = 5
-              for (let i = 0; i < needsHeadshot.length; i += batchSize) {
-                const batch = needsHeadshot.slice(i, i + batchSize)
-                const results = await Promise.allSettled(
-                  batch.map(async (p) => {
-                    try {
-                      // ESPN's search/autocomplete endpoint
-                      const resp = await fetch(
-                        `https://site.web.api.espn.com/apis/common/v3/search?query=${encodeURIComponent(p.name)}&limit=5&type=player&mode=prefix`,
-                        { headers: { Accept: 'application/json' } }
-                      )
-                      if (!resp.ok) return null
-                      const data = await resp.json()
-
-                      // Navigate the response structure to find golf players
-                      const sections = data?.items || data?.groups || []
-                      let athletes = []
-                      for (const section of sections) {
-                        const items = section?.items || []
-                        athletes.push(...items)
+              // Scan recent ESPN events to build a name → {espnId, headshot} map.
+              // The players collection persists across resets, so this accumulates over time.
+              const recentEvents = [
+                '401811940', // Valero Texas Open
+                '401811939', // Houston Open
+                '401811938', // Valspar
+                '401811937', // Players Championship
+                '401811936', // Puerto Rico Open
+                '401811935', // Arnold Palmer Invitational
+                '401811934', // Cognizant Classic
+                '401811933', // Genesis Invitational
+                '401811932', // AT&T Pebble Beach
+                '401811931', // WM Phoenix Open
+                '401811930', // Farmers Insurance Open
+                '401811941', // Masters 2026 (if posted)
+                '401703504', // Masters 2025
+              ]
+              for (const eventId of recentEvents) {
+                try {
+                  const resp = await fetch(
+                    `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`,
+                    { headers: { Accept: 'application/json' } }
+                  )
+                  if (!resp.ok) continue
+                  const data = await resp.json()
+                  const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
+                  competitors.forEach(p => {
+                    const name = p.athlete?.displayName || ''
+                    if (!name || !p.athlete?.id) return
+                    const key = normalize(name)
+                    if (!headshotMap[key]) {
+                      headshotMap[key] = {
+                        espnId: String(p.athlete.id),
+                        headshot: p.athlete.headshot?.href ||
+                          `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${p.athlete.id}.png&w=96&h=70&cb=1`,
                       }
-                      if (athletes.length === 0 && data?.results) athletes = data.results
-
-                      // Find best match by name
-                      const normName = normalize(p.name)
-                      const match = athletes.find(a => {
-                        const aName = normalize(a.displayName || a.title || a.name || '')
-                        return aName === normName
-                      }) || athletes.find(a => {
-                        const aName = normalize(a.displayName || a.title || a.name || '')
-                        return aName.split(' ').pop() === normName.split(' ').pop()
-                      })
-
-                      if (match) {
-                        // Extract ESPN ID from the match — could be in id, uid, or link URL
-                        let espnId = match.id || ''
-                        if (!espnId && match.link) {
-                          const idMatch = match.link.match(/\/id\/(\d+)/)
-                          if (idMatch) espnId = idMatch[1]
-                        }
-                        if (!espnId && match.uid) {
-                          const parts = match.uid.split(':')
-                          espnId = parts[parts.length - 1]
-                        }
-                        if (espnId) {
-                          return {
-                            name: p.name,
-                            espnId: String(espnId),
-                            headshot: match.image || match.headshot?.href ||
-                              `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${espnId}.png&w=96&h=70&cb=1`,
-                          }
-                        }
-                      }
-                      return null
-                    } catch { return null }
-                  })
-                )
-
-                results.forEach((r, j) => {
-                  if (r.status === 'fulfilled' && r.value) {
-                    const idx = updated.findIndex(p => p.name === batch[j].name)
-                    if (idx >= 0) {
-                      updated[idx] = { ...updated[idx], ...r.value }
-                      headshotMap[normalize(batch[j].name)] = r.value
-                      matchCount++
                     }
-                  }
-                })
-                // Progressive UI update
-                setEspnField([...updated])
+                  })
+                } catch (e) { /* skip failed event */ }
               }
+
+              // Match field names to fetched athletes
+              let matchCount = 0
+              updated.forEach((p, i) => {
+                if (p.headshot && !p.espnId?.startsWith('manual_')) { matchCount++; return }
+                const key = normalize(p.name)
+                if (headshotMap[key]) {
+                  updated[i] = { ...p, ...headshotMap[key] }
+                  matchCount++
+                  return
+                }
+                // Last name fallback (only for long last names to avoid false matches)
+                const lastName = key.split(' ').pop()
+                for (const [aName, aData] of Object.entries(headshotMap)) {
+                  if (aName.split(' ').pop() === lastName && lastName.length > 4) {
+                    updated[i] = { ...p, ...aData }
+                    matchCount++
+                    return
+                  }
+                }
+              })
 
               const unmatchCount = updated.filter(p => !p.headshot || p.espnId?.startsWith('manual_')).length
               setEspnField(updated)
               await savePlayersToDb(updated.filter(p => p.espnId && !p.espnId.startsWith('manual_')))
 
-              // Also update headshots on any golfers already in groups
+              // Also update headshots on golfers already assigned to groups
               const updatedGroups = groups.map(g => ({
                 ...g,
                 golfers: (g.golfers || []).map(gl => {
                   const key = normalize(gl.name)
                   const match = headshotMap[key]
                   if (match && !gl.headshot) return { ...gl, headshot: match.headshot }
-                  // Also check updated field
                   const fieldMatch = updated.find(p => normalize(p.name) === key)
                   if (fieldMatch?.headshot && !gl.headshot) return { ...gl, headshot: fieldMatch.headshot }
                   return gl
@@ -1948,7 +1937,7 @@ function ResetTournamentCard() {
   const [done, setDone] = useState(false)
 
   const handleReset = async () => {
-    if (!confirm('Reset for new tournament?\n\nThis will:\n• Clear all golfer scores\n• Clear all entries & picks\n• Clear group data\n• Reset sync metadata\n• Reset tournament settings\n\nProfiles, history, and payout settings are preserved.')) return
+    if (!confirm('Reset for new tournament?\n\nThis will:\n• Clear all golfer scores\n• Clear all entries & picks\n• Clear group data\n• Reset sync metadata\n• Reset tournament settings\n\nProfiles, player database (headshots), history, and payout settings are preserved.')) return
     if (!confirm('Are you sure? This cannot be undone.')) return
     setResetting(true)
     try {
@@ -1959,12 +1948,8 @@ function ResetTournamentCard() {
       scoresSnap.forEach(d => { batch.delete(d.ref); count++; })
       if (count > 0) await batch.commit()
 
-      // Clear players collection
-      const playersSnap = await getDocs(collection(db, 'players'))
-      batch = writeBatch(db)
-      count = 0
-      playersSnap.forEach(d => { batch.delete(d.ref); count++; })
-      if (count > 0) await batch.commit()
+      // Players collection is NOT cleared — it's a permanent ESPN ID + headshot cache
+      // that accumulates across tournaments
 
       // Clear all entries (team picks)
       const entriesSnap = await getDocs(collection(db, 'entries'))
