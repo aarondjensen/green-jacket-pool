@@ -569,9 +569,8 @@ function LeaderboardTab() {
 
 // Known PGA Tour events — only up to The Masters (our tournament)
 const PGA_EVENTS_2026 = [
-  { id: '401811938', name: 'Valspar Championship',          dates: 'Mar 19–23' },
-  { id: '401811940', name: "Texas Children's Houston Open", dates: 'Mar 26–30' },
-  { id: '401811942', name: 'The Masters',                   dates: 'Apr 10–13' },
+  { id: '401811940', name: 'Valero Texas Open',              dates: 'Apr 2–5' },
+  { id: '401811942', name: 'The Masters',                    dates: 'Apr 10–13' },
 ]
 
 // ─── SCORES TAB ───────────────────────────────────────────────────────────────
@@ -580,11 +579,9 @@ function ScoresTab() {
   const [syncMeta, setSyncMeta] = useState(null)
   const [rawScores, setRawScores] = useState([])
   const [search, setSearch] = useState('')
-  const [autoSync, setAutoSync] = useState(false)
 
   // Settings persisted to Firestore
-  const [espnEventId, setEspnEventId] = useState('401811938')
-  const [liveScoring, setLiveScoring] = useState(false)
+  const [espnEventId, setEspnEventId] = useState('401811940')
   const [settingsSaving, setSettingsSaving] = useState(false)
 
 
@@ -599,67 +596,18 @@ function ScoresTab() {
       if (snap.exists()) {
         const d = snap.data()
         if (d.espnEventId) setEspnEventId(d.espnEventId)
-        if (d.liveScoring !== undefined) setLiveScoring(d.liveScoring)
       }
     })
     return () => { unsubMeta(); unsubScores(); unsubTournament() }
   }, [])
 
-  useEffect(() => {
-    if (!autoSync || !liveScoring) return
-    const interval = setInterval(handleSync, 5 * 60 * 1000)
-    return () => clearInterval(interval)
-  }, [autoSync, liveScoring, espnEventId])
-
-  const saveScoringSettings = async (newEventId, newLiveScoring) => {
+  const handleEventChange = async (id) => {
+    setEspnEventId(id)
     setSettingsSaving(true)
-    await setDoc(doc(db, 'settings', 'tournament'), {
-      espnEventId: newEventId,
-      liveScoring: newLiveScoring,
-    }, { merge: true })
+    await setDoc(doc(db, 'settings', 'tournament'), { espnEventId: id }, { merge: true })
     setSettingsSaving(false)
   }
 
-  const handleEventChange = (id) => {
-    setEspnEventId(id)
-    saveScoringSettings(id, liveScoring)
-  }
-
-  const handleLiveScoringToggle = () => {
-    const next = !liveScoring
-    setLiveScoring(next)
-    saveScoringSettings(espnEventId, next)
-  }
-
-  const handleFixMcRd4 = async () => {
-    setSyncing(true)
-    try {
-      // Fix ALL MC/WD players unconditionally — zero rd4, recalculate totalScore from rd1+rd2+rd3
-      const snap = await getDocs(collection(db, 'golferScores'))
-      let batch = writeBatch(db)
-      let count = 0
-      let batchCount = 0
-      for (const d of snap.docs) {
-        const data = d.data()
-        if (data.isCut || data.isWD) {
-          const correctedTotal = (data.rd1||0) + (data.rd2||0) + (data.rd3||0)
-          batch.update(d.ref, { rd4: 0, totalScore: correctedTotal })
-          count++
-          batchCount++
-          if (batchCount >= 400) {
-            await batch.commit()
-            batch = writeBatch(db)
-            batchCount = 0
-          }
-        }
-      }
-      if (batchCount > 0) await batch.commit()
-      alert(`Fixed ${count} MC/WD player(s) — rd4 zeroed, totalScore recalculated.`)
-    } catch (err) {
-      alert('Fix failed: ' + err.message)
-    }
-    setSyncing(false)
-  }
 
   const handleSync = async () => {
     setSyncing(true)
@@ -925,39 +873,17 @@ function ScoresTab() {
         {settingsSaving && <p className="text-xs text-masters-green mt-2">saving…</p>}
       </div>
 
-      {/* ── 2. Live scoring toggle ── */}
-      <div className="bg-white rounded-2xl border border-masters-light p-4" style={{overflow:'hidden', boxSizing:'border-box'}}>
-        <div style={{display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:'12px', width:'100%', boxSizing:'border-box'}}>
-          <div style={{minWidth:0, flex:1}}>
-            <p className="text-sm font-semibold text-gray-800">Live Scoring</p>
-            <p className="text-xs text-gray-400 mt-0.5">
-              {liveScoring ? 'Score syncs are enabled — scheduled function is active' : 'Disabled — no API calls will be made'}
-            </p>
-          </div>
-          <button onClick={handleLiveScoringToggle}
-            style={{width:'48px', height:'24px', borderRadius:'9999px', backgroundColor: liveScoring ? '#1a5c38' : '#e5e7eb', position:'relative', flexShrink:0, marginTop:'2px', border:'none', cursor:'pointer', transition:'background-color 0.2s'}}>
-            <span style={{position:'absolute', top:'2px', width:'20px', height:'20px', backgroundColor:'white', borderRadius:'9999px', boxShadow:'0 1px 3px rgba(0,0,0,0.2)', transition:'transform 0.2s', transform: liveScoring ? 'translateX(26px)' : 'translateX(2px)', display:'block'}} />
-          </button>
-        </div>
-      </div>
-
-      {/* ── 3. Manual sync + last sync info ── */}
+      {/* ── 2. Manual sync + last sync info ── */}
       <div className="bg-white rounded-2xl border border-masters-light px-4 py-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs text-gray-400">
           <Clock size={12} />
           <span>{syncMeta?.lastSync ? `Last synced: ${syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || '—'}` : 'Never synced'}</span>
         </div>
-        <div className="flex gap-2">
-          <button onClick={handleFixMcRd4} disabled={syncing}
-            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-orange-500 text-white disabled:opacity-50">
-            Fix MC Rd4
-          </button>
-          <button onClick={handleSync} disabled={syncing}
-            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-masters-green text-white disabled:opacity-50">
-            <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
-            {syncing ? 'Syncing…' : 'Sync Now'}
-          </button>
-        </div>
+        <button onClick={handleSync} disabled={syncing}
+          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-masters-green text-white disabled:opacity-50">
+          <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
+          {syncing ? 'Syncing…' : 'Sync Now'}
+        </button>
       </div>
 
     </div>
@@ -2011,21 +1937,17 @@ export default function AdminPanel() {
     </div>
   )
 
-  const handleHeaderToggle = async (field) => {
-    const currentVal = settings[field]
-    const messages = {
-      isActive: {
-        on:  'Turn on Tournament Active? This will reveal picks, stats, and scores to all users.',
-        off: 'Turn off Tournament Active? This will hide picks and stats from all users.',
-      },
-      isLocked: {
-        on:  'Lock rosters? This will prevent entrants from changing their picks.',
-        off: 'Unlock rosters? This will allow entrants to change their picks again.',
-      },
-    }
-    const msg = messages[field]?.[currentVal ? 'off' : 'on'] || `Toggle ${field}?`
+  const handleGoLive = async () => {
+    const isLive = settings.isActive && settings.isLocked
+    const msg = isLive
+      ? 'Turn off Go Live? This will hide picks/stats and unlock rosters.'
+      : 'Go Live? This will lock rosters, reveal picks/stats to all users, and enable score syncing.'
     if (!confirm(msg)) return
-    await setDoc(doc(db, 'settings', 'tournament'), { [field]: !currentVal }, { merge: true })
+    await setDoc(doc(db, 'settings', 'tournament'), {
+      isActive: !isLive,
+      isLocked: !isLive,
+      liveScoring: !isLive,
+    }, { merge: true })
   }
 
   return (
@@ -2034,18 +1956,12 @@ export default function AdminPanel() {
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl text-white">Admin Panel</h2>
           <div className="flex items-center gap-2.5">
-            {/* Lock Rosters slider pill */}
-            <button onClick={() => handleHeaderToggle('isLocked')}
+            {/* Go Live toggle — locks rosters + reveals scores + enables sync */}
+            <button onClick={handleGoLive}
               className="flex items-center gap-2 group">
-              <span className="text-xs font-semibold text-white/50 group-hover:text-white/80 transition-colors">Lock</span>
-              <div className={`relative w-10 h-5 rounded-full transition-colors ${settings.isLocked ? 'bg-amber-400' : 'bg-white/15'}`}>
-                <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${settings.isLocked ? 'translate-x-5' : 'translate-x-0.5'}`} />
-              </div>
-            </button>
-            {/* Tournament Active slider pill */}
-            <button onClick={() => handleHeaderToggle('isActive')}
-              className="flex items-center gap-2 group">
-              <span className="text-xs font-semibold text-white/50 group-hover:text-white/80 transition-colors">Live</span>
+              <span className={`text-xs font-bold tracking-wider transition-colors ${settings.isActive ? 'text-masters-gold' : 'text-white/50 group-hover:text-white/80'}`}>
+                {settings.isActive ? '● LIVE' : 'Go Live'}
+              </span>
               <div className={`relative w-10 h-5 rounded-full transition-colors ${settings.isActive ? 'bg-masters-green' : 'bg-white/15'}`}>
                 <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${settings.isActive ? 'translate-x-5' : 'translate-x-0.5'}`} />
               </div>
