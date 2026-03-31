@@ -259,7 +259,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
     const firstName = profile?.firstName || 'Your'
     const placeholder = `${firstName}'s Picks`
     return (
-      <div className="max-w-sm mx-auto pt-12 px-4">
+      <div className="max-w-sm mx-auto pt-4 px-4">
         <div className="text-center mb-8">
           <h2 className="font-display text-2xl text-white mb-1">Name Your Team</h2>
           <p className="text-white/40 text-sm">Get creative — you can change this later</p>
