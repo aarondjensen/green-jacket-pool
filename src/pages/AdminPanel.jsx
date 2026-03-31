@@ -12,9 +12,9 @@ const InitialsAvatar = ({ name, size = 'sm' }) => {
     : (parts[0]?.[0] || '?')
   const colors = ['#1a5c38','#2d6a4f','#1b4332','#40916c','#52b788']
   const color = colors[(name?.charCodeAt(0) || 0) % colors.length]
-  const sz = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-7 h-7 text-xs'
+  const sz = size === 'sm' ? 'w-10 h-10 text-xs' : 'w-7 h-7 text-xs'
   return (
-    <div className={`${sz} rounded-full flex items-center justify-center flex-shrink-0 font-bold text-white uppercase`}
+    <div className={`${sz} rounded-full flex items-center justify-center flex-shrink-0 font-bold text-white uppercase border-2 border-white shadow-sm`}
       style={{ backgroundColor: color }}>
       {initials.toUpperCase()}
     </div>
@@ -160,71 +160,62 @@ function GroupsTab() {
     setShowPaste(false)
     setEspnError('')
 
-    // Now fetch headshots from ESPN's PGA athlete database in the background
+    // Now fetch headshots from ESPN's search API in the background
     try {
       setEspnLoading(true)
-      // Fetch multiple pages of PGA athletes to get good coverage
       const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
-      const athleteMap = {} // name → { espnId, headshot }
 
-      for (let page = 1; page <= 4; page++) {
-        const resp = await fetch(
-          `https://sports.core.api.espn.com/v2/sports/golf/leagues/pga/seasons/2026/athletes?limit=500&page=${page}&_=${Date.now()}`
-        )
-        if (!resp.ok) break
-        const data = await resp.json()
-        const items = data?.items || []
-        if (items.length === 0) break
+      // Fetch headshots by searching ESPN for each player without one
+      const needsHeadshot = initial.filter(p => !p.headshot)
+      const batchSize = 10
+      const updated = [...initial]
 
-        // Each item is a $ref link — fetch in batches
-        const batchSize = 50
-        for (let i = 0; i < items.length; i += batchSize) {
-          const batch = items.slice(i, i + batchSize)
-          const results = await Promise.allSettled(
-            batch.map(item => {
-              const url = (item.$ref || '').replace('http://', 'https://')
-              return fetch(url).then(r => r.ok ? r.json() : null)
-            })
-          )
-          results.forEach(r => {
-            if (r.status === 'fulfilled' && r.value) {
-              const a = r.value
-              const name = a.displayName || a.fullName || ''
-              if (name) {
-                athleteMap[normalize(name)] = {
-                  espnId: String(a.id || ''),
-                  headshot: a.headshot?.href ||
-                    `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${a.id}.png&w=96&h=70&cb=1`,
-                }
+      for (let i = 0; i < needsHeadshot.length; i += batchSize) {
+        const batch = needsHeadshot.slice(i, i + batchSize)
+        const results = await Promise.allSettled(
+          batch.map(async (p) => {
+            // Use ESPN's athlete search — returns matches with headshots
+            const lastName = p.name.split(' ').pop()
+            const resp = await fetch(
+              `https://site.web.api.espn.com/apis/common/v3/search?query=${encodeURIComponent(p.name)}&limit=5&type=player&sport=golf&_=${Date.now()}`
+            )
+            if (!resp.ok) return null
+            const data = await resp.json()
+            // Find best match from search results
+            const results = data?.items?.[0]?.items || data?.results || []
+            const normName = normalize(p.name)
+            const match = results.find(r => {
+              const rName = normalize(r.displayName || r.name || '')
+              return rName === normName || rName.split(' ').pop() === normName.split(' ').pop()
+            }) || results[0]
+            if (match) {
+              const id = match.id || match.athleteId || ''
+              return {
+                name: p.name,
+                espnId: String(id),
+                headshot: match.headshot?.href || match.image ||
+                  (id ? `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${id}.png&w=96&h=70&cb=1` : ''),
               }
             }
+            return null
           })
-        }
+        )
+        results.forEach((r, j) => {
+          if (r.status === 'fulfilled' && r.value) {
+            const idx = updated.findIndex(p => p.name === batch[j].name)
+            if (idx >= 0) updated[idx] = { ...updated[idx], ...r.value }
+          }
+        })
+        // Update UI progressively
+        setEspnField([...updated])
       }
 
-      // Match pasted names to ESPN athletes
-      const matched = initial.map(p => {
-        const key = normalize(p.name)
-        const match = athleteMap[key]
-        if (match) return { ...p, espnId: match.espnId, headshot: match.headshot }
-        // Try last name match for common cases
-        const lastName = key.split(' ').pop()
-        for (const [aName, aData] of Object.entries(athleteMap)) {
-          if (aName.split(' ').pop() === lastName && lastName.length > 3) {
-            return { ...p, espnId: aData.espnId, headshot: aData.headshot }
-          }
-        }
-        return p
-      })
-
-      const matchCount = matched.filter(p => p.headshot).length
-      setEspnField(matched)
-      // Save matched players to Firestore for future use
-      await savePlayersToDb(matched.filter(p => p.espnId && !p.espnId.startsWith('manual_')))
+      const matchCount = updated.filter(p => p.headshot).length
+      setEspnField(updated)
+      await savePlayersToDb(updated.filter(p => p.espnId && !p.espnId.startsWith('manual_')))
       setEspnError(matchCount > 0 ? '' : 'Could not match headshots — try Fetch Field when ESPN posts the tournament')
     } catch (err) {
       console.warn('Headshot fetch failed:', err)
-      // Names still loaded, just without headshots
     }
     setEspnLoading(false)
   }
@@ -266,6 +257,8 @@ function GroupsTab() {
     })
     setGroups(updated)
     persist(updated)
+    // Clear search so it's ready for the next golfer
+    setFieldSearch(prev => ({ ...prev, [groupId]: '' }))
   }
 
   const addGolferManual = (groupId, name) => {
@@ -375,19 +368,20 @@ function GroupsTab() {
                       <p className="text-xs text-gray-400 text-center py-3">No golfers yet</p>
                     )}
                     {(group.golfers || []).length > 0 && (
-                      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide pt-2 px-1">
+                      <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide pt-2 px-1">
                         {(group.golfers || []).map((golfer) => {
                           const lastName = golfer.name.split(' ').slice(-1)[0]
                           const isEditMode = editingGroupGolfers === group.id
                           return (
-                            <div key={golfer.id} className="flex flex-col items-center gap-1 flex-shrink-0 relative" style={{overflow: 'visible'}}>
+                            <div key={golfer.id} className="flex flex-col items-center gap-1 flex-shrink-0 relative w-14" style={{overflow: 'visible'}}>
                               {golfer.headshot
                                 ? <img src={golfer.headshot} alt={golfer.name}
                                     className={`w-10 h-10 rounded-full object-cover bg-gray-100 border-2 shadow-sm ${isEditMode ? 'border-red-200 opacity-80' : 'border-white'}`}
-                                    onError={e => { e.target.style.display='none' }} />
-                                : <InitialsAvatar name={golfer.name} size="sm" />
+                                    onError={e => { e.target.style.display='none'; e.target.nextSibling && (e.target.nextSibling.style.display='flex') }} />
+                                : null
                               }
-                              <span className="text-xs text-gray-600 text-center leading-tight max-w-12 truncate">{lastName}</span>
+                              {!golfer.headshot && <InitialsAvatar name={golfer.name} size="sm" />}
+                              <span className="text-xs text-gray-600 text-center leading-tight w-full truncate">{lastName}</span>
                               {isEditMode && (
                                 <button onClick={() => removeGolfer(group.id, golfer.id)}
                                   className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-400 hover:bg-red-500 rounded-full text-white flex items-center justify-center shadow-sm">
