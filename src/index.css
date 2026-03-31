@@ -33,11 +33,11 @@
   text-transform: uppercase;
 }
 
-@keyframes fadeInOut {
-  0% { opacity: 0; transform: translateY(-8px); }
+@keyframes fadeInUp {
+  0% { opacity: 0; transform: translateY(12px); }
   15% { opacity: 1; transform: translateY(0); }
   75% { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(-8px); }
+  100% { opacity: 0; transform: translateY(12px); }
 }
 
 ::-webkit-scrollbar { width: 4px; }
