@@ -333,17 +333,62 @@ function GroupsTab() {
                         {(group.golfers || []).map((golfer) => {
                           const lastName = golfer.name.split(' ').slice(-1)[0]
                           const isEditMode = editingGroupGolfers === group.id
+                          const isUnmatched = golfer.id.includes('manual_') || golfer.id.includes('_undefined')
                           return (
                             <div key={golfer.id} className="flex flex-col items-center gap-1 flex-shrink-0 relative w-14" style={{overflow: 'visible'}}>
                               {golfer.headshot
                                 ? <img src={golfer.headshot} alt={golfer.name}
-                                    className={`w-10 h-10 rounded-full object-cover bg-gray-100 border-2 shadow-sm ${isEditMode ? 'border-red-200 opacity-80' : 'border-white'}`}
+                                    className={`w-10 h-10 rounded-full object-cover bg-gray-100 border-2 shadow-sm ${isUnmatched ? 'border-orange-300' : isEditMode ? 'border-red-200 opacity-80' : 'border-white'}`}
                                     onError={e => { e.target.style.display='none'; e.target.nextSibling && (e.target.nextSibling.style.display='flex') }} />
                                 : null
                               }
                               {!golfer.headshot && <InitialsAvatar name={golfer.name} size="sm" />}
                               <span className="text-xs text-gray-600 text-center leading-tight w-full truncate">{lastName}</span>
-                              {isEditMode && (
+                              {isUnmatched && isEditMode && (
+                                <button
+                                  onClick={() => {
+                                    const espnUrl = prompt(`Paste ESPN player URL for ${golfer.name}:\n\ne.g. https://www.espn.com/golf/player/_/id/12345/name`)
+                                    if (!espnUrl) return
+                                    const idMatch = espnUrl.match(/\/id\/(\d+)/)
+                                    if (!idMatch) { alert('Could not find ESPN ID in that URL. Make sure it looks like: espn.com/golf/player/_/id/12345/...'); return }
+                                    const newEspnId = idMatch[1]
+                                    const newGolferId = `${group.id}_${newEspnId}`
+                                    const headshot = `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${newEspnId}.png&w=96&h=70&cb=1`
+                                    // Update group
+                                    const updatedGroups = groups.map(g => ({
+                                      ...g,
+                                      golfers: (g.golfers || []).map(gl => gl.id === golfer.id ? { ...gl, id: newGolferId, headshot } : gl)
+                                    }))
+                                    setGroups(updatedGroups)
+                                    persist(updatedGroups)
+                                    // Update entries
+                                    getDocs(collection(db, 'entries')).then(snap => {
+                                      const batch = writeBatch(db)
+                                      snap.forEach(d => {
+                                        const ids = d.data().golferIds || []
+                                        if (ids.includes(golfer.id)) {
+                                          batch.update(d.ref, { golferIds: ids.map(id => id === golfer.id ? newGolferId : id) })
+                                        }
+                                      })
+                                      batch.commit()
+                                    })
+                                    // Update player cache
+                                    setDoc(doc(db, 'players', newEspnId), { name: golfer.name, espnId: newEspnId, headshot, updatedAt: serverTimestamp() }, { merge: true })
+                                  }}
+                                  className="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-orange-400 text-white rounded-full px-1 py-0 text-center shadow-sm" style={{fontSize: '7px', lineHeight: '14px'}}>
+                                  fix
+                                </button>
+                              )}
+                              {isUnmatched && !isEditMode && (
+                                <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-orange-400 rounded-full border border-white" />
+                              )}
+                              {isEditMode && !isUnmatched && (
+                                <button onClick={() => removeGolfer(group.id, golfer.id)}
+                                  className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-400 hover:bg-red-500 rounded-full text-white flex items-center justify-center shadow-sm">
+                                  <X size={9} />
+                                </button>
+                              )}
+                              {isEditMode && isUnmatched && (
                                 <button onClick={() => removeGolfer(group.id, golfer.id)}
                                   className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-400 hover:bg-red-500 rounded-full text-white flex items-center justify-center shadow-sm">
                                   <X size={9} />
@@ -432,6 +477,140 @@ function GroupsTab() {
             <span className="text-xs text-gray-400">{espnField.length} players · {unassigned.length} unassigned</span>
           )}
         </div>
+
+        {/* Sync ESPN IDs — updates groups and entries with real ESPN IDs */}
+        {groups.length > 0 && (
+          <div className="mt-3 mb-3 border border-blue-200 rounded-xl p-3 bg-blue-50">
+            <p className="text-xs font-semibold text-blue-800 mb-1">Sync ESPN IDs to Groups & Entries</p>
+            <p className="text-xs text-blue-600 mb-2">Once ESPN posts the field, fetch it and sync IDs so live scoring works. This updates group golfer IDs and all entry picks to use real ESPN IDs.</p>
+            <div className="flex gap-2">
+              <select id="sync-ids-event"
+                defaultValue={tournamentEventId || '401811942'}
+                className="flex-1 px-3 py-2 text-sm rounded-xl border border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white">
+                {PGA_EVENTS_2026.map(e => (
+                  <option key={e.id} value={e.id}>{e.name}</option>
+                ))}
+              </select>
+              <button
+                onClick={async () => {
+                  const eventId = document.getElementById('sync-ids-event').value
+                  setEspnLoading(true)
+                  setEspnError('')
+                  try {
+                    const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss').replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
+
+                    // Fetch ESPN field
+                    const resp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`, { headers: { Accept: 'application/json' } })
+                    if (!resp.ok) throw new Error(`ESPN ${resp.status}`)
+                    const data = await resp.json()
+                    const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
+                    if (competitors.length === 0) { setEspnError('No players in this event yet'); setEspnLoading(false); return }
+
+                    // Build name → espnId map
+                    const espnMap = {}
+                    competitors.forEach(p => {
+                      const name = p.athlete?.displayName || ''
+                      const id = String(p.athlete?.id || '')
+                      const headshot = p.athlete?.headshot?.href || `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${id}.png&w=96&h=70&cb=1`
+                      if (name && id) {
+                        espnMap[normalize(name)] = { espnId: id, headshot, name }
+                      }
+                    })
+
+                    // Update groups — match golfers by name, replace IDs
+                    let groupUpdates = 0
+                    const updatedGroups = groups.map(g => ({
+                      ...g,
+                      golfers: (g.golfers || []).map(gl => {
+                        const key = normalize(gl.name)
+                        const match = espnMap[key]
+                        if (!match) {
+                          // Try last name fallback
+                          const lastName = key.split(' ').pop()
+                          for (const [eName, eData] of Object.entries(espnMap)) {
+                            if (eName.split(' ').pop() === lastName && lastName.length > 3) {
+                              const newId = `${g.id}_${eData.espnId}`
+                              if (gl.id !== newId) groupUpdates++
+                              return { ...gl, id: newId, headshot: eData.headshot || gl.headshot }
+                            }
+                          }
+                          return gl
+                        }
+                        const newId = `${g.id}_${match.espnId}`
+                        if (gl.id !== newId) groupUpdates++
+                        return { ...gl, id: newId, headshot: match.headshot || gl.headshot }
+                      })
+                    }))
+
+                    // Save updated groups
+                    await setDoc(doc(db, 'settings', 'groups'), { groups: updatedGroups, updatedAt: serverTimestamp() })
+                    setGroups(updatedGroups)
+
+                    // Build old ID → new ID mapping for entries
+                    const idMapping = {}
+                    groups.forEach((g, gi) => {
+                      (g.golfers || []).forEach((gl, gli) => {
+                        const newGl = updatedGroups[gi]?.golfers?.[gli]
+                        if (newGl && gl.id !== newGl.id) {
+                          idMapping[gl.id] = newGl.id
+                        }
+                      })
+                    })
+
+                    // Update all entries that reference old IDs
+                    let entryUpdates = 0
+                    if (Object.keys(idMapping).length > 0) {
+                      const entriesSnap = await getDocs(collection(db, 'entries'))
+                      const batch = writeBatch(db)
+                      entriesSnap.forEach(d => {
+                        const entry = d.data()
+                        const oldIds = entry.golferIds || []
+                        const newIds = oldIds.map(id => idMapping[id] || id)
+                        if (JSON.stringify(oldIds) !== JSON.stringify(newIds)) {
+                          batch.update(d.ref, { golferIds: newIds, updatedAt: serverTimestamp() })
+                          entryUpdates++
+                        }
+                      })
+                      await batch.commit()
+                    }
+
+                    // Also update player cache
+                    const playerBatch = writeBatch(db)
+                    competitors.forEach(p => {
+                      const id = String(p.athlete?.id || '')
+                      const name = p.athlete?.displayName || ''
+                      const headshot = p.athlete?.headshot?.href || ''
+                      if (id && name) {
+                        playerBatch.set(doc(db, 'players', id), { name, espnId: id, headshot, updatedAt: serverTimestamp() }, { merge: true })
+                      }
+                    })
+                    await playerBatch.commit()
+
+                    // Find unmatched golfers (still have manual_ or non-ESPN IDs)
+                    const unmatched = updatedGroups.flatMap(g =>
+                      (g.golfers || []).filter(gl => gl.id.includes('manual_') || gl.id.includes('_undefined'))
+                        .map(gl => ({ name: gl.name, group: g.name }))
+                    )
+
+                    if (unmatched.length > 0) {
+                      setEspnError(`⚠ ${groupUpdates} synced, ${unmatched.length} unmatched: ${unmatched.map(u => u.name).join(', ')}`)
+                    } else {
+                      setEspnError(`✓ Synced ${competitors.length} players — ${groupUpdates} group IDs updated, ${entryUpdates} entries updated`)
+                    }
+                  } catch (err) {
+                    setEspnError(`Sync failed: ${err.message}`)
+                  }
+                  setEspnLoading(false)
+                }}
+                disabled={espnLoading}
+                className="px-4 py-2 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700 transition-colors disabled:opacity-60 flex items-center gap-1.5 flex-shrink-0">
+                <RefreshCw size={14} className={espnLoading ? 'animate-spin' : ''} />
+                {espnLoading ? 'Syncing…' : 'Sync IDs'}
+              </button>
+            </div>
+          </div>
+        )}
+
         <p className="text-xs text-gray-400 mb-3">
           Fetching from ESPN saves headshots permanently — groups can be built any time without re-fetching.
         </p>
