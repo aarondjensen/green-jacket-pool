@@ -302,42 +302,41 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
       )}
       {/* Sticky team header */}
       <div id="team-sticky-header" className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
-        {/* Row 1: name | CENTERED save | counter */}
-        <div className="grid grid-cols-3 items-center gap-1 mb-2">
-          <div className="min-w-0">
-            {editingName && !isLocked ? (
-              <input
-                value={name}
-                onChange={e => setName(e.target.value.slice(0, 20))}
-                onBlur={() => { setEditingName(false); autoSave(picks, name.trim() || 'My Team') }}
-                onKeyDown={e => { if (e.key === 'Enter') { e.target.blur() } }}
-                autoFocus
-                maxLength={20}
-                className="bg-white/10 border border-white/30 rounded-lg px-2 py-1 text-white font-display text-base font-bold w-full focus:outline-none focus:border-masters-gold"
-              />
-            ) : (
-              <button
-                onClick={() => !isLocked && setEditingName(true)}
-                className="flex items-center gap-1.5 min-w-0 group">
-                <span className="text-white font-display text-base font-bold truncate">
-                  {name || 'Team name…'}
-                </span>
-                {!isLocked && <Edit3 size={12} className="text-white/30 group-hover:text-white/60 flex-shrink-0 transition-colors" />}
-              </button>
-            )}
-          </div>
+        {/* Row 1: team name — full width */}
+        <div className="mb-2 min-w-0">
+          {editingName && !isLocked ? (
+            <input
+              value={name}
+              onChange={e => setName(e.target.value.slice(0, 20))}
+              onBlur={() => { setEditingName(false); autoSave(picks, name.trim() || 'My Team') }}
+              onKeyDown={e => { if (e.key === 'Enter') { e.target.blur() } }}
+              autoFocus
+              maxLength={20}
+              className="bg-white/10 border border-white/30 rounded-lg px-2 py-1 text-white font-display text-lg font-bold w-full focus:outline-none focus:border-masters-gold"
+            />
+          ) : (
+            <button
+              onClick={() => !isLocked && setEditingName(true)}
+              className="flex items-center gap-1.5 min-w-0 group">
+              <span className="text-white font-display text-lg font-bold truncate">
+                {name || 'Team name…'}
+              </span>
+              {!isLocked && <Edit3 size={12} className="text-white/30 group-hover:text-white/60 flex-shrink-0 transition-colors" />}
+            </button>
+          )}
+        </div>
+        {/* Row 2: finished button + counter */}
+        <div className="flex items-center gap-2 mb-2">
           {!isLocked ? (
             <button onClick={handleSave} disabled={!complete || saving}
-              className={`py-1.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-1 w-full
+              className={`flex-1 py-1.5 rounded-lg font-bold text-sm transition-colors flex items-center justify-center gap-1
                 ${complete ? 'bg-masters-gold text-masters-dark hover:bg-masters-gold/80' : 'bg-white/10 text-white/30 cursor-not-allowed'}`}>
               {saving ? 'Saving…' : <><CheckCircle size={13} /> Finished</>}
             </button>
-          ) : <div />}
-          <div className="flex justify-end">
-            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${complete ? 'bg-masters-green/20 text-masters-gold' : 'bg-orange-500/20 text-orange-300'}`}>
-              {totalPicked}/{totalRequired}
-            </span>
-          </div>
+          ) : <div className="flex-1" />}
+          <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${complete ? 'bg-masters-green/20 text-masters-gold' : 'bg-orange-500/20 text-orange-300'}`}>
+            {totalPicked}/{totalRequired}
+          </span>
         </div>
         {/* Row 2: one slot per group, click empty to scroll to that group */}
         <div className="flex justify-between px-1 pb-0.5">
