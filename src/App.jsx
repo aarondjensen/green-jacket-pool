@@ -68,7 +68,7 @@ function Layout({ children }) {
   const navItems = [
     { to: '/my-teams',    label: 'My Teams',    icon: Users },
     { to: '/stats',       label: 'Stats',       icon: BarChart2 },
-    { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
+    { to: '/leaderboard', label: 'Leaderboard', icon: Trophy, isCenter: true },
     { to: '/scores',      label: 'Scores',      icon: ListOrdered },
   ]
 
@@ -112,9 +112,21 @@ function Layout({ children }) {
 
       {/* Bottom nav */}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-masters-dark/95 backdrop-blur-md border-t border-white/10 shadow-lg" style={{paddingBottom: "env(safe-area-inset-bottom)"}}>
-        <div className="max-w-2xl mx-auto flex">
-          {navItems.map(({ to, label, icon: Icon }) => {
+        <div className="max-w-2xl mx-auto flex items-end">
+          {navItems.map(({ to, label, icon: Icon, isCenter }) => {
             const isActive = location.pathname.startsWith(to)
+            if (isCenter) {
+              return (
+                <NavLink key={to} to={to}
+                  onClick={() => setShowMore(false)}
+                  className="flex-1 flex flex-col items-center -mt-4 relative">
+                  <div className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all ${isActive ? 'bg-masters-green ring-2 ring-masters-gold/50' : 'bg-masters-dark border-2 border-white/20'}`}>
+                    <img src="/favicon-96x96.png" alt="Leaderboard" className="w-8 h-8" />
+                  </div>
+                  <span className={`text-xs font-medium mt-0.5 ${isActive ? 'text-masters-gold' : 'text-white/40'}`}>{label}</span>
+                </NavLink>
+              )
+            }
             return (
               <NavLink key={to} to={to}
                 onClick={() => setShowMore(false)}
