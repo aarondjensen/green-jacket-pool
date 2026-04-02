@@ -1917,6 +1917,7 @@ function SetupTab({ settings, entries }) {
   })
   const [saving, setSaving] = useState(false)
   const [showSavedToast, setShowSavedToast] = useState(false)
+  const userEditedRef = useRef(false)
 
   useEffect(() => {
     setForm(prev => ({ ...prev, ...settings }))
@@ -1930,12 +1931,17 @@ function SetupTab({ settings, entries }) {
     setTimeout(() => setShowSavedToast(false), 1500)
   }
 
-  // Auto-save on form changes (debounced)
+  // Wrapper around setForm that marks the change as user-initiated
+  const updateForm = (updater) => {
+    userEditedRef.current = true
+    setForm(updater)
+  }
+
+  // Auto-save on user-initiated form changes (debounced)
   const saveTimerRef = useRef(null)
-  const initialLoadRef = useRef(true)
   useEffect(() => {
-    // Skip the initial render and settings hydration
-    if (initialLoadRef.current) { initialLoadRef.current = false; return }
+    if (!userEditedRef.current) return
+    userEditedRef.current = false
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
     saveTimerRef.current = setTimeout(() => saveNow(form), 800)
     return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current) }
@@ -1991,14 +1997,14 @@ function SetupTab({ settings, entries }) {
           <div>
             <label className="text-xs text-gray-500 mb-1 block">Counting players (best X of all picks)</label>
             <input type="number" min="1" max="20" value={form.countingPlayers}
-              onChange={e => setForm(prev => ({ ...prev, countingPlayers: parseInt(e.target.value) || 6 }))}
+              onChange={e => updateForm(prev => ({ ...prev, countingPlayers: parseInt(e.target.value) || 6 }))}
               className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
             <p className="text-xs text-gray-400 mt-1">e.g. 6 = best 6 of 7, or 7 = best 7 of 8</p>
           </div>
           <div className="pt-2 border-t border-gray-100">
             <label className="text-xs font-semibold text-gray-600 block mb-2">MC / WD / DQ Penalty Rule</label>
             <select value={form.mcPenaltyRule || 'worstPlusOne'}
-              onChange={e => setForm(prev => ({ ...prev, mcPenaltyRule: e.target.value }))}
+              onChange={e => updateForm(prev => ({ ...prev, mcPenaltyRule: e.target.value }))}
               className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm mb-1">
               <option value="worstPlusOne">Worst score of the day + 1 stroke</option>
               <option value="worstScore">Worst score of the day (no penalty)</option>
@@ -2020,7 +2026,7 @@ function SetupTab({ settings, entries }) {
       </div>
 
       {/* Prize pool */}
-      <PayoutBreakdown form={form} setForm={setForm} entries={entries} />
+      <PayoutBreakdown form={form} setForm={updateForm} entries={entries} />
 
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
         <p className="text-sm font-semibold text-amber-700 mb-1">To grant admin access</p>
@@ -2138,7 +2144,13 @@ export default function AdminPanel() {
     return () => { unsubEntries(); unsubProfiles(); unsubSettings() }
   }, [])
 
-  if (!profile?.isAdmin) return (
+  if (!profile) return (
+    <div className="flex items-center justify-center h-64">
+      <div className="w-10 h-10 border-4 border-masters-green border-t-transparent rounded-full animate-spin" />
+    </div>
+  )
+
+  if (!profile.isAdmin) return (
     <div className="text-center py-20">
       <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
         <X size={24} className="text-red-400" />
