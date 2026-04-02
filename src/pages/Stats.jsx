@@ -205,10 +205,18 @@ export default function Stats() {
       return { ...g, golfers, total, entropy: Math.round(entropy*10)/10, isChalk: entropy < 1.5 }
     })
 
-    // Most/least balanced group by entropy (higher = more spread)
+    // Most/least balanced group — use max ownership % (simpler, more intuitive than entropy)
     const activeGroups = groupSpread.filter(g => g.total > 0)
-    const mostBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => b.entropy > a.entropy ? b : a).id : null
-    const leastBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => b.entropy < a.entropy ? b : a).id : null
+    const mostBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => {
+      const aMax = a.golfers.length ? a.golfers[0].picks / a.total : 1
+      const bMax = b.golfers.length ? b.golfers[0].picks / b.total : 1
+      return bMax < aMax ? b : a  // lower max % = more balanced
+    }).id : null
+    const leastBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => {
+      const aMax = a.golfers.length ? a.golfers[0].picks / a.total : 0
+      const bMax = b.golfers.length ? b.golfers[0].picks / b.total : 0
+      return bMax > aMax ? b : a  // higher max % = more top-heavy
+    }).id : null
 
     // Best N golfers per group by score (active only), where N = picksPerGroup
     const optimalRoster = isActive ? groups.flatMap(g => {
