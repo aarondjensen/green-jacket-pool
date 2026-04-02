@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
@@ -1250,15 +1250,35 @@ const PAYMENT_METHODS = [
 // Compact payment chip — tapping cycles through states, long-press menu via state
 function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
   const [open, setOpen] = useState(false)
+  const [editingDate, setEditingDate] = useState(false)
 
   const current = PAYMENT_METHODS.find(m => m.value === paymentType)
 
+  const updateDate = async (newDate) => {
+    await setDoc(doc(db, 'profiles', profileId), { paidAt: newDate || null }, { merge: true })
+    setEditingDate(false)
+  }
+
+  // Format paidAt to YYYY-MM-DD for the date input
+  const dateValue = paidAt ? new Date(paidAt).toISOString().split('T')[0] : ''
+
   return (
     <div className="relative flex items-center gap-1.5 flex-shrink-0">
-      {hasPaid && paidAt && (
-        <span className="text-xs text-gray-400 font-medium">
-          {new Date(paidAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' })}
-        </span>
+      {hasPaid && (
+        editingDate ? (
+          <input
+            type="date"
+            defaultValue={dateValue}
+            autoFocus
+            onBlur={e => updateDate(e.target.value ? new Date(e.target.value + 'T12:00:00').toISOString() : null)}
+            onChange={e => updateDate(e.target.value ? new Date(e.target.value + 'T12:00:00').toISOString() : null)}
+            className="text-xs border border-gray-200 rounded-lg px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-masters-green w-24"
+          />
+        ) : (
+          <button onClick={() => setEditingDate(true)} className="text-xs text-gray-400 font-medium hover:text-masters-green transition-colors">
+            {paidAt ? new Date(paidAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' }) : 'add date'}
+          </button>
+        )
       )}
       <button
         onClick={() => setOpen(o => !o)}
@@ -1896,7 +1916,7 @@ function SetupTab({ settings, entries }) {
     ...settings
   })
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const [showSavedToast, setShowSavedToast] = useState(false)
 
   useEffect(() => {
     setForm(prev => ({ ...prev, ...settings }))
@@ -1906,11 +1926,20 @@ function SetupTab({ settings, entries }) {
     setSaving(true)
     await setDoc(doc(db, 'settings', 'tournament'), { ...updatedForm, updatedAt: serverTimestamp() }, { merge: true })
     setSaving(false)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+    setShowSavedToast(true)
+    setTimeout(() => setShowSavedToast(false), 1500)
   }
 
-  const save = () => saveNow(form)
+  // Auto-save on form changes (debounced)
+  const saveTimerRef = useRef(null)
+  const initialLoadRef = useRef(true)
+  useEffect(() => {
+    // Skip the initial render and settings hydration
+    if (initialLoadRef.current) { initialLoadRef.current = false; return }
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
+    saveTimerRef.current = setTimeout(() => saveNow(form), 800)
+    return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current) }
+  }, [form])
 
   const handleToggle = (field, activeColor) => {
     const currentVal = form[field]
@@ -1942,7 +1971,16 @@ function SetupTab({ settings, entries }) {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 relative">
+      {/* Saved toast */}
+      {showSavedToast && (
+        <div className="fixed top-24 left-0 right-0 z-50 flex justify-center pointer-events-none"
+          style={{ animation: 'fadeInDown 1.5s ease-in-out' }}>
+          <div className="bg-masters-gold text-masters-dark px-5 py-2 rounded-full shadow-lg text-xs font-bold tracking-wider flex items-center gap-1.5 pointer-events-auto">
+            <CheckCircle size={13} /> Saved
+          </div>
+        </div>
+      )}
       {/* Embed Scores section */}
       <ScoresTab />
 
@@ -1988,11 +2026,6 @@ function SetupTab({ settings, entries }) {
         <p className="text-sm font-semibold text-amber-700 mb-1">To grant admin access</p>
         <p className="text-xs text-amber-600">Firebase Console → Firestore → profiles → find your user doc → add field <span className="font-mono bg-amber-100 px-1 rounded">isAdmin: true</span></p>
       </div>
-
-      <button onClick={save} disabled={saving}
-        className="w-full bg-masters-green text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
-        {saved ? <><CheckCircle size={16} /> Saved!</> : saving ? 'Saving...' : <><Save size={16} /> Save Settings</>}
-      </button>
 
       {/* Reset for new tournament */}
       <ResetTournamentCard />
