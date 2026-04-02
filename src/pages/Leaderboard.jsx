@@ -252,8 +252,14 @@ export default function Leaderboard() {
                   const expandId = inFavSection ? `fav_${entry.id}` : entry.id
                   const isExpanded = expandedEntryId === expandId
                   const allPlayers = (entry.players || []).slice(0, countingCount)
-                  // Sort: best score (lowest) to worst score (highest)
-                  const counting = [...allPlayers].sort((a, b) => a.effectiveScore - b.effectiveScore)
+                  // Sort: started players first (on course or finished), then by best score
+                  const counting = [...allPlayers].sort((a, b) => {
+                    const aStarted = a.hasStarted || /^\d+$/.test(a.thru) || a.thru === 'F' || a.rd1 !== 0
+                    const bStarted = b.hasStarted || /^\d+$/.test(b.thru) || b.thru === 'F' || b.rd1 !== 0
+                    if (aStarted && !bStarted) return -1
+                    if (!aStarted && bStarted) return 1
+                    return a.effectiveScore - b.effectiveScore
+                  })
                   const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
                   const rankLabel = tieCount > 1 ? `T${rankNum}` : `${rankNum}`
                   const isFirst = rankNum === 1
@@ -263,7 +269,7 @@ export default function Leaderboard() {
                     onClick={() => setExpandedEntryId(isExpanded ? null : expandId)}
                     className={`grid grid-cols-12 gap-0 px-3 py-3 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border relative
                       ${isExpanded ? '' : 'last:border-0'}
-                      ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}
+                      ${isEven ? 'bg-[#f5f2e9]' : ''}`}
                   >
                     {/* Pos cell — jacket watermark and rank number both anchored to same center point */}
                     <div className="col-span-1 flex-shrink-0 relative">
@@ -332,7 +338,7 @@ export default function Leaderboard() {
 
                   {/* Inline expanded picks row */}
                   {isExpanded && (
-                    <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}>
+                    <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-[#f5f2e9]' : ''}`}>
                       {(!settingsLoaded || !settings?.isActive) ? (
                         <p className="text-xs text-masters-dark/30 italic text-center py-1">Picks hidden until tournament starts</p>
                       ) : counting.length === 0 ? (
