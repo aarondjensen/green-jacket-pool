@@ -952,8 +952,15 @@ function ScoresTab() {
       }
 
       // Determine which rounds have actually started by checking active (non-MC/WD) players.
-      // ESPN pre-fills penalty scores for MC/WD players into rd3/rd4 before those rounds begin,
-      // so we can't trust MC player linescores to know if a round has started.
+      const rd1Started = competitors.some(p => {
+        const st = p.status?.displayValue || ''
+        const cut = p.status?.type?.name === 'STATUS_CUT' || st === 'CUT'
+        const wd = ['WD', 'DQ'].includes(st)
+        if (cut || wd) return false
+        const ls = p.linescores || []
+        const dv = ls[0]?.displayValue
+        return dv && dv !== '-'
+      })
       const rd3Started = competitors.some(p => {
         const st = p.status?.displayValue || ''
         const cut = p.status?.type?.name === 'STATUS_CUT' || st === 'CUT'
@@ -984,8 +991,9 @@ function ScoresTab() {
         if (!fullName) continue
         const lastName = fullName.split(' ').slice(1).join(' ') || fullName
         const statusDisplay = player.status?.displayValue || ''
-        const isCut = player.status?.type?.name === 'STATUS_CUT' || statusDisplay === 'CUT'
-        const isWD = ['WD', 'DQ'].includes(statusDisplay)
+        const playerStatusType = player.status?.type?.name || ''
+        const isCut = playerStatusType === 'STATUS_CUT' || statusDisplay === 'CUT'
+        let isWD = ['WD', 'DQ'].includes(statusDisplay)
 
         // Sum linescores
         const linescores = player.linescores || []
@@ -995,6 +1003,16 @@ function ScoresTab() {
           const n = parseInt(val)
           return isNaN(n) ? 0 : n
         }
+
+        // Count rounds this player has actual linescores for
+        const roundsPlayed = linescores.filter(ls => ls?.displayValue && ls.displayValue !== '-').length
+
+        // DNP detection: if R1 has started but this player is still STATUS_SCHEDULED
+        // with zero linescores, they never teed off — treat as WD with 0 completed rounds.
+        if (!isCut && !isWD && playerStatusType === 'STATUS_SCHEDULED' && roundsPlayed === 0 && rd1Started) {
+          isWD = true
+        }
+
         const rd1 = parseScore(linescores[0]?.displayValue)
         const rd2 = parseScore(linescores[1]?.displayValue)
         // For MC/WD players, ESPN pre-fills penalty scores into rd3/rd4 even before those
@@ -1011,10 +1029,6 @@ function ScoresTab() {
           `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
         const docId = normalizeName(fullName).replace(/\s+/g, '_')
 
-        // roundsPlayed: count of rounds ESPN has sent a linescore for (even if score is 0/E).
-        // This is reliable even for even-par rounds unlike rd1/rd2 which can't distinguish 0 from not-played.
-        const roundsPlayed = linescores.filter(ls => ls?.displayValue && ls.displayValue !== '-').length
-
         // completedRounds: for MC/WD/DQ, how many rounds did they FULLY complete?
         // MC = always 2 (cut is after R2).
         // WD/DQ mid-round = roundsPlayed - 1 (partial round doesn't count per pool rules).
@@ -1022,16 +1036,11 @@ function ScoresTab() {
         // For active players this isn't used, but we store it anyway for consistency.
         let completedRounds = roundsPlayed
         if (isWD && roundsPlayed > 0) {
-          // Check if player finished their last round or WD'd mid-round.
-          // ESPN status.thru = hole number if mid-round, or 0/null if between rounds.
-          // STATUS_FINISHED / 'F' displayValue = they completed a round.
-          const statusType = player.status?.type?.name || ''
           const rawThru = player.status?.thru
-          const wasFinished = statusType === 'STATUS_FINISHED' ||
-            statusType === 'STATUS_PLAY_COMPLETE' ||
-            statusType === 'STATUS_FINAL' ||
+          const wasFinished = playerStatusType === 'STATUS_FINISHED' ||
+            playerStatusType === 'STATUS_PLAY_COMPLETE' ||
+            playerStatusType === 'STATUS_FINAL' ||
             rawThru === 18 || rawThru === 0 || rawThru === null
-          // If they're showing as active with a thru < 18, they WD'd mid-round
           if (!wasFinished && rawThru && rawThru > 0 && rawThru < 18) {
             completedRounds = roundsPlayed - 1
           }
@@ -1043,9 +1052,8 @@ function ScoresTab() {
         // Capture tee time for the player's upcoming round.
         // When status is STATUS_SCHEDULED, displayValue is the tee time (ISO or formatted).
         // The round they're scheduled for = roundsPlayed + 1 (next round after completed).
-        const playerStatusType = player.status?.type?.name || ''
         let teeTimeField = null
-        if (playerStatusType === 'STATUS_SCHEDULED' && statusDisplay) {
+        if (playerStatusType === 'STATUS_SCHEDULED' && !isWD && statusDisplay) {
           const nextRound = roundsPlayed + 1
           const teeTime = /T\d{2}:\d{2}/.test(statusDisplay) ? formatTeeTime(statusDisplay) : statusDisplay
           if (nextRound >= 1 && nextRound <= 4 && teeTime) {
