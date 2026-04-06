@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
@@ -485,7 +485,7 @@ function GroupsTab() {
             <p className="text-xs text-blue-600 mb-2">Once ESPN posts the field, fetch it and sync IDs so live scoring works. This updates group golfer IDs and all entry picks to use real ESPN IDs.</p>
             <div className="flex gap-2">
               <select id="sync-ids-event"
-                defaultValue={tournamentEventId || '401811942'}
+                defaultValue={tournamentEventId || '401811941'}
                 className="flex-1 px-3 py-2 text-sm rounded-xl border border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white">
                 {PGA_EVENTS_2026.map(e => (
                   <option key={e.id} value={e.id}>{e.name}</option>
@@ -619,7 +619,7 @@ function GroupsTab() {
         <div className="flex gap-2 mb-3">
           <select
             id="groups-event-id"
-            defaultValue={tournamentEventId || '401811940'}
+            defaultValue={tournamentEventId || '401811941'}
             className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50">
             {PGA_EVENTS_2026.map(e => (
               <option key={e.id} value={e.id}>
@@ -867,8 +867,7 @@ function LeaderboardTab() {
 
 // Known PGA Tour events — only up to The Masters (our tournament)
 const PGA_EVENTS_2026 = [
-  { id: '401811940', name: 'Valero Texas Open',              dates: 'Apr 2–5' },
-  { id: '401811942', name: 'The Masters',                    dates: 'Apr 10–13' },
+  { id: '401811941', name: 'The Masters',                    dates: 'Apr 9–12' },
 ]
 
 // ─── SCORES TAB ───────────────────────────────────────────────────────────────
@@ -879,7 +878,7 @@ function ScoresTab() {
   const [search, setSearch] = useState('')
 
   // Settings persisted to Firestore
-  const [espnEventId, setEspnEventId] = useState('401811940')
+  const [espnEventId, setEspnEventId] = useState('401811941')
   const [settingsSaving, setSettingsSaving] = useState(false)
 
 
@@ -952,15 +951,8 @@ function ScoresTab() {
       }
 
       // Determine which rounds have actually started by checking active (non-MC/WD) players.
-      const rd1Started = competitors.some(p => {
-        const st = p.status?.displayValue || ''
-        const cut = p.status?.type?.name === 'STATUS_CUT' || st === 'CUT'
-        const wd = ['WD', 'DQ'].includes(st)
-        if (cut || wd) return false
-        const ls = p.linescores || []
-        const dv = ls[0]?.displayValue
-        return dv && dv !== '-'
-      })
+      // ESPN pre-fills penalty scores for MC/WD players into rd3/rd4 before those rounds begin,
+      // so we can't trust MC player linescores to know if a round has started.
       const rd3Started = competitors.some(p => {
         const st = p.status?.displayValue || ''
         const cut = p.status?.type?.name === 'STATUS_CUT' || st === 'CUT'
@@ -991,9 +983,8 @@ function ScoresTab() {
         if (!fullName) continue
         const lastName = fullName.split(' ').slice(1).join(' ') || fullName
         const statusDisplay = player.status?.displayValue || ''
-        const playerStatusType = player.status?.type?.name || ''
-        const isCut = playerStatusType === 'STATUS_CUT' || statusDisplay === 'CUT'
-        let isWD = ['WD', 'DQ'].includes(statusDisplay)
+        const isCut = player.status?.type?.name === 'STATUS_CUT' || statusDisplay === 'CUT'
+        const isWD = ['WD', 'DQ'].includes(statusDisplay)
 
         // Sum linescores
         const linescores = player.linescores || []
@@ -1003,16 +994,6 @@ function ScoresTab() {
           const n = parseInt(val)
           return isNaN(n) ? 0 : n
         }
-
-        // Count rounds this player has actual linescores for
-        const roundsPlayed = linescores.filter(ls => ls?.displayValue && ls.displayValue !== '-').length
-
-        // DNP detection: if R1 has started but this player is still STATUS_SCHEDULED
-        // with zero linescores, they never teed off — treat as WD with 0 completed rounds.
-        if (!isCut && !isWD && playerStatusType === 'STATUS_SCHEDULED' && roundsPlayed === 0 && rd1Started) {
-          isWD = true
-        }
-
         const rd1 = parseScore(linescores[0]?.displayValue)
         const rd2 = parseScore(linescores[1]?.displayValue)
         // For MC/WD players, ESPN pre-fills penalty scores into rd3/rd4 even before those
@@ -1029,6 +1010,10 @@ function ScoresTab() {
           `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
         const docId = normalizeName(fullName).replace(/\s+/g, '_')
 
+        // roundsPlayed: count of rounds ESPN has sent a linescore for (even if score is 0/E).
+        // This is reliable even for even-par rounds unlike rd1/rd2 which can't distinguish 0 from not-played.
+        const roundsPlayed = linescores.filter(ls => ls?.displayValue && ls.displayValue !== '-').length
+
         // completedRounds: for MC/WD/DQ, how many rounds did they FULLY complete?
         // MC = always 2 (cut is after R2).
         // WD/DQ mid-round = roundsPlayed - 1 (partial round doesn't count per pool rules).
@@ -1036,11 +1021,16 @@ function ScoresTab() {
         // For active players this isn't used, but we store it anyway for consistency.
         let completedRounds = roundsPlayed
         if (isWD && roundsPlayed > 0) {
+          // Check if player finished their last round or WD'd mid-round.
+          // ESPN status.thru = hole number if mid-round, or 0/null if between rounds.
+          // STATUS_FINISHED / 'F' displayValue = they completed a round.
+          const statusType = player.status?.type?.name || ''
           const rawThru = player.status?.thru
-          const wasFinished = playerStatusType === 'STATUS_FINISHED' ||
-            playerStatusType === 'STATUS_PLAY_COMPLETE' ||
-            playerStatusType === 'STATUS_FINAL' ||
+          const wasFinished = statusType === 'STATUS_FINISHED' ||
+            statusType === 'STATUS_PLAY_COMPLETE' ||
+            statusType === 'STATUS_FINAL' ||
             rawThru === 18 || rawThru === 0 || rawThru === null
+          // If they're showing as active with a thru < 18, they WD'd mid-round
           if (!wasFinished && rawThru && rawThru > 0 && rawThru < 18) {
             completedRounds = roundsPlayed - 1
           }
@@ -1052,8 +1042,9 @@ function ScoresTab() {
         // Capture tee time for the player's upcoming round.
         // When status is STATUS_SCHEDULED, displayValue is the tee time (ISO or formatted).
         // The round they're scheduled for = roundsPlayed + 1 (next round after completed).
+        const playerStatusType = player.status?.type?.name || ''
         let teeTimeField = null
-        if (playerStatusType === 'STATUS_SCHEDULED' && !isWD && statusDisplay) {
+        if (playerStatusType === 'STATUS_SCHEDULED' && statusDisplay) {
           const nextRound = roundsPlayed + 1
           const teeTime = /T\d{2}:\d{2}/.test(statusDisplay) ? formatTeeTime(statusDisplay) : statusDisplay
           if (nextRound >= 1 && nextRound <= 4 && teeTime) {
@@ -1258,35 +1249,15 @@ const PAYMENT_METHODS = [
 // Compact payment chip — tapping cycles through states, long-press menu via state
 function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
   const [open, setOpen] = useState(false)
-  const [editingDate, setEditingDate] = useState(false)
 
   const current = PAYMENT_METHODS.find(m => m.value === paymentType)
 
-  const updateDate = async (newDate) => {
-    await setDoc(doc(db, 'profiles', profileId), { paidAt: newDate || null }, { merge: true })
-    setEditingDate(false)
-  }
-
-  // Format paidAt to YYYY-MM-DD for the date input
-  const dateValue = paidAt ? new Date(paidAt).toISOString().split('T')[0] : ''
-
   return (
     <div className="relative flex items-center gap-1.5 flex-shrink-0">
-      {hasPaid && (
-        editingDate ? (
-          <input
-            type="date"
-            defaultValue={dateValue}
-            autoFocus
-            onBlur={e => updateDate(e.target.value ? new Date(e.target.value + 'T12:00:00').toISOString() : null)}
-            onChange={e => updateDate(e.target.value ? new Date(e.target.value + 'T12:00:00').toISOString() : null)}
-            className="text-xs border border-gray-200 rounded-lg px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-masters-green w-24"
-          />
-        ) : (
-          <button onClick={() => setEditingDate(true)} className="text-xs text-gray-400 font-medium hover:text-masters-green transition-colors">
-            {paidAt ? new Date(paidAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' }) : 'add date'}
-          </button>
-        )
+      {hasPaid && paidAt && (
+        <span className="text-xs text-gray-400 font-medium">
+          {new Date(paidAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' })}
+        </span>
       )}
       <button
         onClick={() => setOpen(o => !o)}
@@ -1924,8 +1895,7 @@ function SetupTab({ settings, entries }) {
     ...settings
   })
   const [saving, setSaving] = useState(false)
-  const [showSavedToast, setShowSavedToast] = useState(false)
-  const userEditedRef = useRef(false)
+  const [saved, setSaved] = useState(false)
 
   useEffect(() => {
     setForm(prev => ({ ...prev, ...settings }))
@@ -1935,25 +1905,11 @@ function SetupTab({ settings, entries }) {
     setSaving(true)
     await setDoc(doc(db, 'settings', 'tournament'), { ...updatedForm, updatedAt: serverTimestamp() }, { merge: true })
     setSaving(false)
-    setShowSavedToast(true)
-    setTimeout(() => setShowSavedToast(false), 1500)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2000)
   }
 
-  // Wrapper around setForm that marks the change as user-initiated
-  const updateForm = (updater) => {
-    userEditedRef.current = true
-    setForm(updater)
-  }
-
-  // Auto-save on user-initiated form changes (debounced)
-  const saveTimerRef = useRef(null)
-  useEffect(() => {
-    if (!userEditedRef.current) return
-    userEditedRef.current = false
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-    saveTimerRef.current = setTimeout(() => saveNow(form), 800)
-    return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current) }
-  }, [form])
+  const save = () => saveNow(form)
 
   const handleToggle = (field, activeColor) => {
     const currentVal = form[field]
@@ -1985,16 +1941,7 @@ function SetupTab({ settings, entries }) {
   )
 
   return (
-    <div className="space-y-4 relative">
-      {/* Saved toast */}
-      {showSavedToast && (
-        <div className="fixed top-24 left-0 right-0 z-50 flex justify-center pointer-events-none"
-          style={{ animation: 'fadeInDown 1.5s ease-in-out' }}>
-          <div className="bg-masters-gold text-masters-dark px-5 py-2 rounded-full shadow-lg text-xs font-bold tracking-wider flex items-center gap-1.5 pointer-events-auto">
-            <CheckCircle size={13} /> Saved
-          </div>
-        </div>
-      )}
+    <div className="space-y-4">
       {/* Embed Scores section */}
       <ScoresTab />
 
@@ -2005,14 +1952,14 @@ function SetupTab({ settings, entries }) {
           <div>
             <label className="text-xs text-gray-500 mb-1 block">Counting players (best X of all picks)</label>
             <input type="number" min="1" max="20" value={form.countingPlayers}
-              onChange={e => updateForm(prev => ({ ...prev, countingPlayers: parseInt(e.target.value) || 6 }))}
+              onChange={e => setForm(prev => ({ ...prev, countingPlayers: parseInt(e.target.value) || 6 }))}
               className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
             <p className="text-xs text-gray-400 mt-1">e.g. 6 = best 6 of 7, or 7 = best 7 of 8</p>
           </div>
           <div className="pt-2 border-t border-gray-100">
             <label className="text-xs font-semibold text-gray-600 block mb-2">MC / WD / DQ Penalty Rule</label>
             <select value={form.mcPenaltyRule || 'worstPlusOne'}
-              onChange={e => updateForm(prev => ({ ...prev, mcPenaltyRule: e.target.value }))}
+              onChange={e => setForm(prev => ({ ...prev, mcPenaltyRule: e.target.value }))}
               className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm mb-1">
               <option value="worstPlusOne">Worst score of the day + 1 stroke</option>
               <option value="worstScore">Worst score of the day (no penalty)</option>
@@ -2034,12 +1981,17 @@ function SetupTab({ settings, entries }) {
       </div>
 
       {/* Prize pool */}
-      <PayoutBreakdown form={form} setForm={updateForm} entries={entries} />
+      <PayoutBreakdown form={form} setForm={setForm} entries={entries} />
 
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
         <p className="text-sm font-semibold text-amber-700 mb-1">To grant admin access</p>
         <p className="text-xs text-amber-600">Firebase Console → Firestore → profiles → find your user doc → add field <span className="font-mono bg-amber-100 px-1 rounded">isAdmin: true</span></p>
       </div>
+
+      <button onClick={save} disabled={saving}
+        className="w-full bg-masters-green text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
+        {saved ? <><CheckCircle size={16} /> Saved!</> : saving ? 'Saving...' : <><Save size={16} /> Save Settings</>}
+      </button>
 
       {/* Reset for new tournament */}
       <ResetTournamentCard />
@@ -2152,13 +2104,7 @@ export default function AdminPanel() {
     return () => { unsubEntries(); unsubProfiles(); unsubSettings() }
   }, [])
 
-  if (!profile) return (
-    <div className="flex items-center justify-center h-64">
-      <div className="w-10 h-10 border-4 border-masters-green border-t-transparent rounded-full animate-spin" />
-    </div>
-  )
-
-  if (!profile.isAdmin) return (
+  if (!profile?.isAdmin) return (
     <div className="text-center py-20">
       <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
         <X size={24} className="text-red-400" />
