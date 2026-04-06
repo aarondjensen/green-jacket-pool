@@ -757,17 +757,27 @@ function GroupsTab() {
       {/* Golfers synced to groups */}
       {espnField.length > 0 && (
         <div className="bg-white rounded-2xl border border-masters-light overflow-hidden mt-4">
-          <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between">
-            <p className="font-semibold text-sm text-masters-dark">{espnField.length} golfers in player database</p>
-            <div className="relative">
-              <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
-              <input placeholder="Search..." onChange={e => setFieldSearch(prev => ({ ...prev, _all: e.target.value }))}
-                className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-32" />
+          <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between gap-2">
+            <p className="font-semibold text-sm text-masters-dark flex-shrink-0">{espnField.length} golfers in player database</p>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setFieldSearch(prev => ({ ...prev, _unassigned: !prev._unassigned }))}
+                className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors flex-shrink-0 ${fieldSearch._unassigned ? 'bg-orange-500 text-white border-orange-500' : 'bg-gray-50 border-gray-200 text-gray-500 hover:border-orange-300 hover:text-orange-500'}`}>
+                Unassigned ({unassigned.length})
+              </button>
+              <div className="relative">
+                <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
+                <input placeholder="Search..." onChange={e => setFieldSearch(prev => ({ ...prev, _all: e.target.value }))}
+                  className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-32" />
+              </div>
             </div>
           </div>
           <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
             {espnField
-              .filter(p => !(fieldSearch._all) || p.name.toLowerCase().includes((fieldSearch._all||'').toLowerCase()))
+              .filter(p => {
+                if (fieldSearch._unassigned && assignedNames.has(p.name)) return false
+                if (fieldSearch._all && !p.name.toLowerCase().includes((fieldSearch._all||'').toLowerCase())) return false
+                return true
+              })
               .slice(0, 60)
               .map(p => (
                 <div key={p.name} className="flex items-center px-4 py-2 gap-2">
