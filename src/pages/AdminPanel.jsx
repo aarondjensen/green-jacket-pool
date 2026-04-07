@@ -1204,16 +1204,19 @@ function ScoresTab() {
 function EditProfileModal({ profile, onSave, onClose }) {
   const [firstName, setFirstName] = useState(profile.firstName || '')
   const [lastName, setLastName] = useState(profile.lastName || '')
+  const [email, setEmail] = useState(profile.email || '')
   const [saving, setSaving] = useState(false)
 
   const save = async () => {
     if (!firstName.trim() && !lastName.trim()) return
     setSaving(true)
     try {
-      await setDoc(doc(db, 'profiles', profile.id), {
+      const data = {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-      }, { merge: true })
+      }
+      if (email.trim()) data.email = email.trim()
+      await setDoc(doc(db, 'profiles', profile.id), data, { merge: true })
       onClose()
     } catch (err) {
       console.error('Profile save failed:', err)
@@ -1229,7 +1232,7 @@ function EditProfileModal({ profile, onSave, onClose }) {
           <h3 className="font-bold text-masters-dark text-base">Edit Profile</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1"><X size={18} /></button>
         </div>
-        <p className="text-xs text-gray-400 mb-4 truncate">{profile.email}</p>
+        <p className="text-xs text-gray-400 mb-4 truncate">{profile.id?.slice(0, 12)}…</p>
         <div className="space-y-3 mb-5">
           <div>
             <label className="text-xs font-semibold text-gray-500 block mb-1">First Name</label>
@@ -1247,6 +1250,16 @@ function EditProfileModal({ profile, onSave, onClose }) {
               onChange={e => setLastName(e.target.value)}
               className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
               placeholder="Last name"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-gray-500 block mb-1">Email</label>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
+              placeholder="user@email.com"
               onKeyDown={e => e.key === 'Enter' && save()}
             />
           </div>
