@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch } from '../lib/firebase'
+import { db, collection, doc, onSnapshot, updateDoc, setDoc, deleteDoc, serverTimestamp, getDocs, writeBatch } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
 
@@ -1759,6 +1759,22 @@ function RostersTab({ entries, profiles }) {
                   className="flex-shrink-0 p-1 text-gray-300 hover:text-masters-green transition-colors ml-auto"
                   title="Edit picks">
                   <Edit2 size={13} />
+                </button>
+                {/* Delete roster button */}
+                <button
+                  onClick={async () => {
+                    const prof = profileMap[entry.userId] || {}
+                    const owner = [prof.firstName, prof.lastName].filter(Boolean).join(' ') || entry.userId?.slice(0,8)
+                    if (!confirm(`Delete "${entry.entryName || 'Unnamed'}" by ${owner}?\n\nThis permanently removes the entry and all picks.`)) return
+                    try {
+                      await deleteDoc(doc(db, 'entries', entry.id))
+                    } catch (err) {
+                      alert('Delete failed: ' + err.message)
+                    }
+                  }}
+                  className="flex-shrink-0 p-1 text-gray-300 hover:text-red-500 transition-colors"
+                  title="Delete entry">
+                  <Trash2 size={13} />
                 </button>
               </div>
               {/* Golfer picks — last names only, withdrawn picks highlighted */}
