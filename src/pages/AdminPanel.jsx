@@ -1724,7 +1724,11 @@ function RostersTab({ entries, profiles }) {
                 )}
                 {/* Edit roster button */}
                 <button
-                  onClick={() => setEditingRoster(entry)}
+                  onClick={() => {
+                    if (confirm(`Edit roster for "${entry.entryName || 'this entry'}"? This will change the user's picks.`)) {
+                      setEditingRoster(entry)
+                    }
+                  }}
                   className="flex-shrink-0 p-1 text-gray-300 hover:text-masters-green transition-colors ml-auto"
                   title="Edit picks">
                   <Edit2 size={13} />
