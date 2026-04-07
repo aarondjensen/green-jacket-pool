@@ -40,8 +40,10 @@ function GroupsTab() {
   const [editingGroupGolfers, setEditingGroupGolfers] = useState(null)
   const [showGroupSearch, setShowGroupSearch] = useState(null)
 
-  // Player database — loaded from Firestore cache on mount
-  const [espnField, setEspnField] = useState([])
+  // espnPlayers = full Firestore player cache (headshots/IDs from all past events)
+  // field = players specifically in the current tournament field (fetched or pasted)
+  const [espnPlayers, setEspnPlayers] = useState([])
+  const [field, setField] = useState([])
   const [espnLoading, setEspnLoading] = useState(false)
   const [espnError, setEspnError] = useState('')
   const [fieldSearch, setFieldSearch] = useState({})
@@ -89,7 +91,7 @@ function GroupsTab() {
         }
 
         if (players.length > 0) {
-          setEspnField(players.sort((a, b) => a.name.localeCompare(b.name)))
+          setEspnPlayers(players.sort((a, b) => a.name.localeCompare(b.name)))
         }
       } catch (e) { /* no cache yet */ }
     }
@@ -147,7 +149,13 @@ function GroupsTab() {
         }))
         .filter(p => p.name)
         .sort((a, b) => a.name.localeCompare(b.name))
-      setEspnField(players)
+      setField(players)
+      // Also merge into espnPlayers cache for headshot lookups
+      setEspnPlayers(prev => {
+        const existing = new Map(prev.map(p => [p.name, p]))
+        players.forEach(p => existing.set(p.name, p))
+        return [...existing.values()].sort((a, b) => a.name.localeCompare(b.name))
+      })
       // Persist to players collection — headshots cached forever
       await savePlayersToDb(players)
     } catch (err) {
@@ -172,10 +180,10 @@ function GroupsTab() {
     const unique = [...new Set(lines)]
     // Merge with existing cached players to pick up headshots
     const merged = unique.map((name, i) => {
-      const cached = espnField.find(p => p.name.toLowerCase() === name.toLowerCase())
+      const cached = espnPlayers.find(p => p.name.toLowerCase() === name.toLowerCase())
       return cached || { name, espnId: `manual_${i}`, headshot: '' }
     })
-    setEspnField(merged)
+    setField(merged)
     setPasteText('')
     setShowPaste(false)
     setEspnError(merged.some(p => !p.headshot) ? 'Use "Fetch Headshots" below to load photos' : '')
@@ -247,7 +255,7 @@ function GroupsTab() {
 
   const totalGolfers = groups.reduce((sum, g) => sum + (g.golfers?.length || 0), 0)
   const totalPicks = groups.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0)
-  const unassigned = espnField.filter(p => !assignedNames.has(p.name))
+  const unassigned = field.filter(p => !assignedNames.has(p.name))
 
   if (loading) return <div className="flex items-center justify-center h-32"><div className="w-8 h-8 border-4 border-masters-green border-t-transparent rounded-full animate-spin" /></div>
 
@@ -272,7 +280,7 @@ function GroupsTab() {
         {groups.map((group, idx) => {
           const isExpanded = expandedGroup === group.id
           const search = fieldSearch[group.id] || ''
-          const filteredField = espnField.filter(p =>
+          const filteredField = field.filter(p =>
             !assignedNames.has(p.name) &&
             p.name.toLowerCase().includes(search.toLowerCase())
           )
@@ -412,7 +420,7 @@ function GroupsTab() {
                   </div>
 
                   {/* Add from ESPN field — shows in edit mode (always), when + is tapped, or when expanded */}
-                  {(showGroupSearch === group.id || editingGroupGolfers === group.id || (isExpanded && espnField.length > 0 && editingGroupGolfers !== group.id)) && espnField.length > 0 ? (
+                  {(showGroupSearch === group.id || editingGroupGolfers === group.id || (isExpanded && field.length > 0 && editingGroupGolfers !== group.id)) && field.length > 0 ? (
                     <div>
                       <p className="text-xs font-semibold text-gray-500 mb-1.5">Add from field ({unassigned.length} available)</p>
                       <div className="relative mb-2">
@@ -449,7 +457,7 @@ function GroupsTab() {
                         )}
                       </div>
                     </div>
-                  ) : showGroupSearch === group.id && espnField.length === 0 ? (
+                  ) : showGroupSearch === group.id && field.length === 0 ? (
                     <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-xl">
                       <p className="text-xs text-amber-600 font-medium">Load the field using the Player Database section at the bottom of this tab, then tap + to add players.</p>
                     </div>
@@ -472,9 +480,9 @@ function GroupsTab() {
         <div className="flex items-center justify-between mb-1">
           <p className="text-sm font-semibold text-masters-dark">Player Database</p>
           {fieldSaveStatus === 'saving' && <span className="text-xs text-gray-400">Saving to database…</span>}
-          {fieldSaveStatus === 'saved' && <span className="text-xs text-masters-green">✓ {espnField.length} players cached</span>}
-          {fieldSaveStatus === '' && espnField.length > 0 && (
-            <span className="text-xs text-gray-400">{espnField.length} players · {unassigned.length} unassigned</span>
+          {fieldSaveStatus === 'saved' && <span className="text-xs text-masters-green">✓ {espnPlayers.length} players cached</span>}
+          {fieldSaveStatus === '' && field.length > 0 && (
+            <span className="text-xs text-gray-400">{field.length} in field · {unassigned.length} unassigned</span>
           )}
         </div>
 
@@ -659,7 +667,7 @@ function GroupsTab() {
         {espnError && <p className="text-xs text-red-500 mt-2">{espnError}</p>}
 
         {/* Fetch headshots from a completed ESPN event */}
-        {espnField.length > 0 && espnField.some(p => !p.headshot || p.espnId?.startsWith('manual_')) && (
+        {field.length > 0 && field.some(p => !p.headshot || p.espnId?.startsWith('manual_')) && (
           <div className="mt-3 border border-masters-green/30 rounded-xl p-3 bg-masters-green/5">
             <p className="text-xs font-semibold text-masters-dark mb-2">Fetch headshots from a completed event</p>
             <div className="flex gap-2">
@@ -701,7 +709,7 @@ function GroupsTab() {
 
                     // Match against current field — exact name first, then last-name match
                     let newMatches = 0
-                    const updated = espnField.map(p => {
+                    const updated = field.map(p => {
                       if (p.headshot && !p.espnId?.startsWith('manual_')) return p
                       const key = normalize(p.name)
                       // Exact match
@@ -718,7 +726,12 @@ function GroupsTab() {
                       return p
                     })
 
-                    setEspnField(updated)
+                    setField(updated)
+                    setEspnPlayers(prev => {
+                      const existing = new Map(prev.map(p => [p.name, p]))
+                      updated.forEach(p => existing.set(p.name, p))
+                      return [...existing.values()].sort((a, b) => a.name.localeCompare(b.name))
+                    })
                     await savePlayersToDb(updated.filter(p => p.espnId && !p.espnId.startsWith('manual_')))
 
                     // Update golfers already in groups
@@ -748,17 +761,17 @@ function GroupsTab() {
               </button>
             </div>
             <p className="text-xs text-gray-400 mt-1.5">
-              {espnField.filter(p => !p.headshot || p.espnId?.startsWith('manual_')).length} players missing headshots · fetch from multiple events to cover more players
+              {field.filter(p => !p.headshot || p.espnId?.startsWith('manual_')).length} players missing headshots · fetch from multiple events to cover more players
             </p>
           </div>
         )}
       </div>
 
       {/* Golfers synced to groups */}
-      {espnField.length > 0 && (
+      {field.length > 0 && (
         <div className="bg-white rounded-2xl border border-masters-light overflow-hidden mt-4">
           <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between gap-2">
-            <p className="font-semibold text-sm text-masters-dark flex-shrink-0">{espnField.length} golfers in player database</p>
+            <p className="font-semibold text-sm text-masters-dark flex-shrink-0">{field.length} golfers in field</p>
             <div className="flex items-center gap-2">
               <button onClick={() => setFieldSearch(prev => ({ ...prev, _unassigned: !prev._unassigned }))}
                 className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors flex-shrink-0 ${fieldSearch._unassigned ? 'bg-orange-500 text-white border-orange-500' : 'bg-gray-50 border-gray-200 text-gray-500 hover:border-orange-300 hover:text-orange-500'}`}>
@@ -772,7 +785,7 @@ function GroupsTab() {
             </div>
           </div>
           <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
-            {espnField
+            {field
               .filter(p => {
                 if (fieldSearch._unassigned && assignedNames.has(p.name)) return false
                 if (fieldSearch._all && !p.name.toLowerCase().includes((fieldSearch._all||'').toLowerCase())) return false
@@ -1196,12 +1209,17 @@ function EditProfileModal({ profile, onSave, onClose }) {
   const save = async () => {
     if (!firstName.trim() && !lastName.trim()) return
     setSaving(true)
-    await setDoc(doc(db, 'profiles', profile.id), {
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-    }, { merge: true })
+    try {
+      await setDoc(doc(db, 'profiles', profile.id), {
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+      }, { merge: true })
+      onClose()
+    } catch (err) {
+      console.error('Profile save failed:', err)
+      alert('Save failed: ' + err.message)
+    }
     setSaving(false)
-    onClose()
   }
 
   return (
