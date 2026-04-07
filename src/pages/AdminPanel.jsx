@@ -1275,17 +1275,37 @@ const PAYMENT_METHODS = [
 ]
 
 // Compact payment chip — tapping cycles through states, long-press menu via state
-function PaymentChip({ entryId, paymentType, hasPaid, paidAt, onSet }) {
+function PaymentChip({ entryId, paymentType, hasPaid, paidAt, onSet, onDateChange }) {
   const [open, setOpen] = useState(false)
+  const [editingDate, setEditingDate] = useState(false)
 
   const current = PAYMENT_METHODS.find(m => m.value === paymentType)
 
+  // Format paidAt ISO string to YYYY-MM-DD for input[type=date]
+  const dateValue = paidAt ? new Date(paidAt).toISOString().split('T')[0] : ''
+
   return (
     <div className="relative flex items-center gap-1.5 flex-shrink-0">
-      {hasPaid && paidAt && (
-        <span className="text-xs text-gray-400 font-medium">
+      {hasPaid && paidAt && !editingDate && (
+        <button onClick={() => setEditingDate(true)}
+          className="text-xs text-gray-400 font-medium hover:text-masters-green transition-colors">
           {new Date(paidAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' })}
-        </span>
+        </button>
+      )}
+      {editingDate && (
+        <input
+          type="date"
+          defaultValue={dateValue}
+          autoFocus
+          onChange={e => {
+            if (e.target.value) {
+              const newDate = new Date(e.target.value + 'T12:00:00').toISOString()
+              onDateChange(newDate)
+            }
+          }}
+          onBlur={() => setEditingDate(false)}
+          className="text-xs border border-gray-200 rounded-lg px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-masters-green w-28"
+        />
       )}
       <button
         onClick={() => setOpen(o => !o)}
@@ -1347,6 +1367,14 @@ function PaymentsTab({ profiles, entries }) {
       }, { merge: true })
     } catch (err) {
       alert('Payment update failed: ' + err.message)
+    }
+  }
+
+  const updatePaymentDate = async (entryId, newDate) => {
+    try {
+      await setDoc(doc(db, 'entries', entryId), { paidAt: newDate }, { merge: true })
+    } catch (err) {
+      alert('Date update failed: ' + err.message)
     }
   }
 
@@ -1419,6 +1447,7 @@ function PaymentsTab({ profiles, entries }) {
               hasPaid={entry.hasPaid}
               paidAt={entry.paidAt}
               onSet={val => setPaymentMethod(entry.id, val)}
+              onDateChange={date => updatePaymentDate(entry.id, date)}
             />
           </div>
           )
