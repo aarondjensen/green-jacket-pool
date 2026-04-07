@@ -141,12 +141,28 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked, forceE
   )
 }
 
-function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, golferScores, isLocked, countingCount, profile }) {
+function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, golferScores, isLocked, countingCount, profile, existingEntries }) {
   const playerLabel = (() => {
     const first = profile?.firstName?.[0] || ''
     const last = profile?.lastName || ''
     return first && last ? `${first}. ${last}` : profile?.firstName || ''
   })()
+  // Build a unique default placeholder that doesn't clash with existing entry names
+  const getPlaceholder = () => {
+    const firstName = profile?.firstName || 'Your'
+    const base = `${firstName}'s Picks`
+    const existingNames = (existingEntries || [])
+      .filter(e => e.id !== entry?.id)
+      .map(e => (e.entryName || '').toLowerCase())
+    if (!existingNames.includes(base.toLowerCase())) return base
+    // Find next available number
+    for (let i = 2; i <= 10; i++) {
+      const candidate = `${base} ${i}`
+      if (!existingNames.includes(candidate.toLowerCase())) return candidate
+    }
+    return `${base} ${entryNumber}`
+  }
+  const placeholder = getPlaceholder()
   const defaultName = () => {
     if (entry?.entryName) return entry.entryName.slice(0, 20)
     return '' // Start empty to encourage custom names
@@ -256,8 +272,6 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
 
   // ── Team name prompt screen (new entries only) ────────────────────────────
   if (namingStep) {
-    const firstName = profile?.firstName || 'Your'
-    const placeholder = `${firstName}'s Picks`
     return (
       <div className="max-w-sm mx-auto pt-4 px-4">
         <div className="text-center mb-8">
@@ -334,8 +348,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
             )}
           </div>
           <button onClick={onCancel}
-            className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex-shrink-0 ml-3
-              ${complete ? 'bg-masters-gold text-masters-dark hover:bg-masters-gold/80' : 'text-white/60 hover:text-white bg-white/10 hover:bg-white/15'}`}>
+            className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-white/60 hover:text-white bg-white/10 hover:bg-white/15 transition-colors flex-shrink-0 ml-3">
             Done
           </button>
         </div>
@@ -569,7 +582,7 @@ export default function MyTeams() {
       <div className="max-w-2xl mx-auto">
         <EntryEditor entry={entry} entryNumber={editing} userId={user.uid} groups={groups}
           onSaved={() => setEditing(null)} onCancel={() => setEditing(null)}
-          golferScores={golferScores} isLocked={isLocked} countingCount={countingCount} profile={profile} />
+          golferScores={golferScores} isLocked={isLocked} countingCount={countingCount} profile={profile} existingEntries={entries} />
       </div>
     )
   }
