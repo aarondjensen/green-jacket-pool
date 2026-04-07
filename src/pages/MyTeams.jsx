@@ -596,13 +596,18 @@ export default function MyTeams() {
       )}
       <div className="mb-3 flex items-center gap-2 flex-wrap">
         <h2 className="font-display text-2xl text-white">My Teams</h2>
-        {allEntries.length > 0 && (profile?.hasPaid
-          ? <span className="flex items-center gap-1.5 bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">
-              ✓ Paid
-              {profile.paymentType && <span className="font-normal opacity-80">via {profile.paymentType}</span>}
-              {profile.paidAt && <span className="font-normal opacity-60">· {new Date(profile.paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>}
-            </span>
-          : <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">Unpaid</span>)}
+        {(() => {
+          const paidCount = allEntries.filter(e => e.hasPaid).length
+          const totalCount = allEntries.length
+          if (totalCount === 0) return null
+          if (paidCount === totalCount) {
+            return <span className="flex items-center gap-1.5 bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">✓ Paid</span>
+          }
+          if (paidCount > 0) {
+            return <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">{paidCount}/{totalCount} Paid</span>
+          }
+          return <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">Unpaid</span>
+        })()}
         {isLocked && (
           <span className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-2.5 py-1 rounded-full">
             <Lock size={11} className="text-amber-500 flex-shrink-0" />

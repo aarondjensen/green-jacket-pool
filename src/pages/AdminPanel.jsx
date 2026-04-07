@@ -1275,7 +1275,7 @@ const PAYMENT_METHODS = [
 ]
 
 // Compact payment chip — tapping cycles through states, long-press menu via state
-function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
+function PaymentChip({ entryId, paymentType, hasPaid, paidAt, onSet }) {
   const [open, setOpen] = useState(false)
 
   const current = PAYMENT_METHODS.find(m => m.value === paymentType)
@@ -1323,33 +1323,31 @@ function PaymentsTab({ profiles, entries }) {
   const [search, setSearch] = useState('')
   const [unpaidFilter, setUnpaidFilter] = useState(true)
   const [editingProfile, setEditingProfile] = useState(null)
-  const paid = profiles.filter(p => p.hasPaid).length
-  const unpaidCount = profiles.length - paid
 
-  const filtered = profiles.filter(p => {
-    if (unpaidFilter && p.hasPaid) return false
+  const profileMap = {}
+  profiles.forEach(p => { profileMap[p.id] = p })
+
+  const paid = entries.filter(e => e.hasPaid).length
+  const unpaidCount = entries.length - paid
+
+  const filtered = entries.filter(e => {
+    if (unpaidFilter && e.hasPaid) return false
+    const prof = profileMap[e.userId] || {}
     const q = search.toLowerCase()
-    return !q || p.firstName?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q) || p.email?.toLowerCase().includes(q)
+    return !q || prof.firstName?.toLowerCase().includes(q) || prof.lastName?.toLowerCase().includes(q) || prof.email?.toLowerCase().includes(q) || e.entryName?.toLowerCase().includes(q)
   })
 
-  const togglePastWinner = async (profileId, isPastWinner) => {
-    await setDoc(doc(db, 'profiles', profileId), { isPastWinner }, { merge: true })
-  }
-
-  const togglePaid = async (profileId, hasPaid) => {
-    await updateDoc(doc(db, 'profiles', profileId), {
-      hasPaid,
-      paidAt: hasPaid ? new Date().toISOString() : null
-    })
-  }
-
-  const setPaymentMethod = async (profileId, method) => {
+  const setPaymentMethod = async (entryId, method) => {
     const hasPaid = method !== ''
-    await setDoc(doc(db, 'profiles', profileId), {
-      paymentType: method,
-      hasPaid,
-      paidAt: hasPaid ? (new Date().toISOString()) : null
-    }, { merge: true })
+    try {
+      await setDoc(doc(db, 'entries', entryId), {
+        paymentType: method,
+        hasPaid,
+        paidAt: hasPaid ? (new Date().toISOString()) : null
+      }, { merge: true })
+    } catch (err) {
+      alert('Payment update failed: ' + err.message)
+    }
   }
 
   return (
@@ -1364,10 +1362,8 @@ function PaymentsTab({ profiles, entries }) {
       <div className="bg-white rounded-xl border border-masters-light p-3 mb-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-bold text-masters-dark">{paid}/{profiles.length} paid</span>
-            <span className="text-xs text-gray-400">{profiles.length > 0 ? Math.round((paid/profiles.length)*100) : 0}%</span>
-            <span className="text-xs text-gray-300">·</span>
-            <span className="text-xs text-gray-400">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>
+            <span className="text-sm font-bold text-masters-dark">{paid}/{entries.length} paid</span>
+            <span className="text-xs text-gray-400">{entries.length > 0 ? Math.round((paid/entries.length)*100) : 0}%</span>
           </div>
           {/* Toggle slider */}
           <button onClick={() => setUnpaidFilter(f => !f)}
@@ -1382,65 +1378,54 @@ function PaymentsTab({ profiles, entries }) {
         </div>
         <div className="w-full bg-gray-100 rounded-full h-2">
           <div className="bg-masters-green h-2 rounded-full transition-all"
-            style={{width: `${profiles.length > 0 ? (paid/profiles.length)*100 : 0}%`}} />
+            style={{width: `${entries.length > 0 ? (paid/entries.length)*100 : 0}%`}} />
         </div>
       </div>
       <div className="relative mb-4">
         <Search size={14} className="absolute left-3 top-3 text-gray-400" />
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search entrants..."
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, team..."
           className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
       </div>
       <div className="space-y-2">
-        {filtered.map(p => {
-          const teamCount = entries.filter(e => e.userId === p.id).length
+        {filtered.map(entry => {
+          const prof = profileMap[entry.userId] || {}
+          const hasProfile = prof.firstName || prof.lastName
           return (
-          <div key={p.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-            {/* Name */}
+          <div key={entry.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${entry.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+            {/* Name + team */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                {(p.firstName || p.lastName)
+                {hasProfile
                   ? <div className="flex items-center gap-1.5 min-w-0">
-                      <p className="font-semibold text-sm text-gray-800 truncate">{p.firstName} {p.lastName}</p>
-                      <button onClick={() => setEditingProfile({ id: p.id, firstName: p.firstName || '', lastName: p.lastName || '', email: p.email })}
+                      <p className="font-semibold text-sm text-gray-800 truncate">{prof.firstName} {prof.lastName}</p>
+                      <button onClick={() => setEditingProfile({ id: entry.userId, firstName: prof.firstName || '', lastName: prof.lastName || '', email: prof.email })}
                         className="text-gray-300 hover:text-masters-green flex-shrink-0"><Edit2 size={12} /></button>
                     </div>
-                  : <button onClick={() => setEditingProfile({ id: p.id, firstName: '', lastName: '', email: p.email })}
+                  : <button onClick={() => setEditingProfile({ id: entry.userId, firstName: '', lastName: '', email: prof.email || '' })}
                       className="flex items-center gap-1 text-sm text-orange-400 font-medium truncate hover:text-orange-600">
                       <AlertTriangle size={13} className="flex-shrink-0" />
-                      <span className="truncate">{p.email || 'No name/email'}</span>
+                      <span className="truncate">{prof.email || 'No name/email'}</span>
                     </button>
                 }
-                {teamCount > 0 && (
-                  <span className="text-xs bg-masters-green/10 text-masters-green font-bold px-1.5 py-0.5 rounded-full flex-shrink-0">
-                    {teamCount}
-                  </span>
-                )}
               </div>
-              {/* Entry names */}
-              {(() => {
-                const userEntries = entries.filter(e => e.userId === p.id)
-                if (!userEntries.length) return null
-                return (
-                  <p className="text-xs text-gray-400 mt-0.5 truncate">
-                    {userEntries.map(e => e.entryName).filter(Boolean).join(' · ')}
-                  </p>
-                )
-              })()}
+              {entry.entryName && (
+                <p className="text-xs text-gray-400 mt-0.5 truncate">{entry.entryName}</p>
+              )}
             </div>
             {/* Date + payment chip */}
             <PaymentChip
-              profileId={p.id}
-              paymentType={p.paymentType}
-              hasPaid={p.hasPaid}
-              paidAt={p.paidAt}
-              onSet={val => setPaymentMethod(p.id, val)}
+              entryId={entry.id}
+              paymentType={entry.paymentType}
+              hasPaid={entry.hasPaid}
+              paidAt={entry.paidAt}
+              onSet={val => setPaymentMethod(entry.id, val)}
             />
           </div>
           )
         })}
         {filtered.length === 0 && (
           <p className="text-center text-gray-400 py-8 text-sm">
-            {unpaidFilter ? 'Everyone has paid! 🎉' : 'No entrants yet'}
+            {unpaidFilter ? 'Everyone has paid! 🎉' : 'No entries yet'}
           </p>
         )}
       </div>
@@ -2060,13 +2045,13 @@ function ResetTournamentCard() {
       // Clear group data
       await setDoc(doc(db, 'settings', 'groups'), { groups: [] })
 
-      // Reset hasPaid on all profiles
+      // Clear legacy hasPaid on profiles (payment tracking now lives on entries, which are deleted above)
       const profilesSnap = await getDocs(collection(db, 'profiles'))
       batch = writeBatch(db)
       count = 0
       profilesSnap.forEach(d => {
-        if (d.data().hasPaid) {
-          batch.update(d.ref, { hasPaid: false, paymentMethod: '', paymentDate: null })
+        if (d.data().hasPaid || d.data().paymentType) {
+          batch.update(d.ref, { hasPaid: false, paymentType: '', paymentMethod: '', paymentDate: null, paidAt: null })
           count++
         }
       })
