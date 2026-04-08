@@ -1357,6 +1357,8 @@ function PaymentsTab({ profiles, entries }) {
   const [unpaidFilter, setUnpaidFilter] = useState(true)
   const [editingProfile, setEditingProfile] = useState(null)
   const [sortBy, setSortBy] = useState('newest') // 'newest', 'oldest', 'lastName'
+  const [editingNote, setEditingNote] = useState(null) // entry.id being edited
+  const [noteText, setNoteText] = useState('')
 
   const profileMap = {}
   profiles.forEach(p => { profileMap[p.id] = p })
@@ -1399,6 +1401,14 @@ function PaymentsTab({ profiles, entries }) {
       await setDoc(doc(db, 'entries', entryId), { paidAt: newDate }, { merge: true })
     } catch (err) {
       alert('Date update failed: ' + err.message)
+    }
+  }
+
+  const savePaymentNote = async (entryId, note) => {
+    try {
+      await setDoc(doc(db, 'entries', entryId), { paymentNote: note }, { merge: true })
+    } catch (err) {
+      alert('Note save failed: ' + err.message)
     }
   }
 
@@ -1454,37 +1464,73 @@ function PaymentsTab({ profiles, entries }) {
         {filtered.map(entry => {
           const prof = profileMap[entry.userId] || {}
           const hasProfile = prof.firstName || prof.lastName
+          const isEditingNote = editingNote === entry.id
           return (
-          <div key={entry.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${entry.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-            {/* Name + team */}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {hasProfile
-                  ? <div className="flex items-center gap-1.5 min-w-0">
-                      <p className="font-semibold text-sm text-gray-800 truncate">{prof.firstName} {prof.lastName}</p>
-                      <button onClick={() => setEditingProfile({ id: entry.userId, firstName: prof.firstName || '', lastName: prof.lastName || '', email: prof.email })}
-                        className="text-gray-300 hover:text-masters-green flex-shrink-0"><Edit2 size={12} /></button>
-                    </div>
-                  : <button onClick={() => setEditingProfile({ id: entry.userId, firstName: '', lastName: '', email: prof.email || '' })}
-                      className="flex items-center gap-1 text-sm text-orange-400 font-medium truncate hover:text-orange-600">
-                      <AlertTriangle size={13} className="flex-shrink-0" />
-                      <span className="truncate">{prof.email || 'No name/email'}</span>
-                    </button>
-                }
+          <div key={entry.id} className={`rounded-xl border ${entry.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+            <div className="flex items-center gap-2.5 px-3 py-2.5">
+              {/* Name + team */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {hasProfile
+                    ? <div className="flex items-center gap-1.5 min-w-0">
+                        <p className="font-semibold text-sm text-gray-800 truncate">{prof.firstName} {prof.lastName}</p>
+                        <button onClick={() => setEditingProfile({ id: entry.userId, firstName: prof.firstName || '', lastName: prof.lastName || '', email: prof.email })}
+                          className="text-gray-300 hover:text-masters-green flex-shrink-0"><Edit2 size={12} /></button>
+                      </div>
+                    : <button onClick={() => setEditingProfile({ id: entry.userId, firstName: '', lastName: '', email: prof.email || '' })}
+                        className="flex items-center gap-1 text-sm text-orange-400 font-medium truncate hover:text-orange-600">
+                        <AlertTriangle size={13} className="flex-shrink-0" />
+                        <span className="truncate">{prof.email || 'No name/email'}</span>
+                      </button>
+                  }
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  {entry.entryName && (
+                    <p className="text-xs text-gray-400 truncate">{entry.entryName}</p>
+                  )}
+                  {/* Note indicator / toggle */}
+                  <button onClick={() => {
+                      if (isEditingNote) { setEditingNote(null) }
+                      else { setEditingNote(entry.id); setNoteText(entry.paymentNote || '') }
+                    }}
+                    className={`flex-shrink-0 transition-colors ${entry.paymentNote ? 'text-masters-green' : 'text-gray-300 hover:text-gray-500'}`}
+                    title={entry.paymentNote || 'Add note'}>
+                    <Edit2 size={10} />
+                  </button>
+                  {entry.paymentNote && !isEditingNote && (
+                    <p className="text-xs text-masters-green/70 italic truncate">{entry.paymentNote}</p>
+                  )}
+                </div>
               </div>
-              {entry.entryName && (
-                <p className="text-xs text-gray-400 mt-0.5 truncate">{entry.entryName}</p>
-              )}
+              {/* Date + payment chip */}
+              <PaymentChip
+                entryId={entry.id}
+                paymentType={entry.paymentType}
+                hasPaid={entry.hasPaid}
+                paidAt={entry.paidAt}
+                onSet={val => setPaymentMethod(entry.id, val)}
+                onDateChange={date => updatePaymentDate(entry.id, date)}
+              />
             </div>
-            {/* Date + payment chip */}
-            <PaymentChip
-              entryId={entry.id}
-              paymentType={entry.paymentType}
-              hasPaid={entry.hasPaid}
-              paidAt={entry.paidAt}
-              onSet={val => setPaymentMethod(entry.id, val)}
-              onDateChange={date => updatePaymentDate(entry.id, date)}
-            />
+            {/* Editable note row */}
+            {isEditingNote && (
+              <div className="flex gap-2 px-3 pb-2.5">
+                <input
+                  value={noteText}
+                  onChange={e => setNoteText(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') { savePaymentNote(entry.id, noteText); setEditingNote(null) } }}
+                  autoFocus
+                  placeholder="e.g. Paid by Kurt Jensen, owes $10..."
+                  className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green min-w-0"
+                />
+                <button onClick={() => { savePaymentNote(entry.id, noteText); setEditingNote(null) }}
+                  className="px-2.5 py-1.5 bg-masters-green text-white rounded-lg text-xs font-semibold flex-shrink-0">Save</button>
+                {entry.paymentNote && (
+                  <button onClick={() => { savePaymentNote(entry.id, ''); setEditingNote(null) }}
+                    className="px-2 py-1.5 text-xs text-red-400 hover:text-red-600 flex-shrink-0">Clear</button>
+                )}
+              </div>
+            )}
           </div>
           )
         })}
