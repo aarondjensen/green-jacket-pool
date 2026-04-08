@@ -6,7 +6,12 @@
 
 @layer base {
   * { box-sizing: border-box; }
-  html { -webkit-tap-highlight-color: transparent; }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    overflow-y: scroll;
+    -webkit-overflow-scrolling: touch;
+  }
   body {
     background: linear-gradient(160deg, #0d2e1c 0%, #1a5c38 50%, #0d2e1c 100%) no-repeat fixed;
     background-color: #14412a;

@@ -8,7 +8,7 @@ import AdminPanel from './pages/AdminPanel'
 import Stats from './pages/Stats'
 import History from './pages/History'
 import Scores from './pages/Scores'
-import { Trophy, Users, BarChart2, Shield, LogOut, Clock, MoreHorizontal, X, ListOrdered } from 'lucide-react'
+import { Users, BarChart2, Shield, LogOut, Clock, MoreHorizontal, X, ListOrdered } from 'lucide-react'
 import { db, doc, onSnapshot } from './lib/firebase'
 
 function ProtectedRoute({ children }) {
@@ -65,10 +65,15 @@ function Layout({ children }) {
     touchRef.current = null
   }
 
+  // Custom green jacket icon for Leaderboard nav
+  const JacketIcon = ({ size }) => (
+    <img src="/favicon-96x96.png" alt="Leaderboard" style={{ width: size, height: size, opacity: 'inherit' }} className="flex-shrink-0" />
+  )
+
   const navItems = [
     { to: '/my-teams',    label: 'My Teams',    icon: Users },
     { to: '/stats',       label: 'Stats',       icon: BarChart2 },
-    { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
+    { to: '/leaderboard', label: 'Leaderboard', icon: JacketIcon },
     { to: '/scores',      label: 'Scores',      icon: ListOrdered },
   ]
 
@@ -111,7 +116,8 @@ function Layout({ children }) {
       )}
 
       {/* Bottom nav */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-masters-dark/95 backdrop-blur-md border-t border-white/10 shadow-lg" style={{paddingBottom: "env(safe-area-inset-bottom)", touchAction: 'none'}}>
+      <div className="fixed bottom-0 left-0 right-0 z-50 bg-masters-dark/95 backdrop-blur-md border-t border-white/10 shadow-lg"
+        style={{paddingBottom: "env(safe-area-inset-bottom)", WebkitTransform: 'translateZ(0)', transform: 'translateZ(0)'}}>
         <div className="max-w-2xl mx-auto flex">
           {navItems.map(({ to, label, icon: Icon }) => {
             const isActive = location.pathname.startsWith(to)
