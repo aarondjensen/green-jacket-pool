@@ -1356,6 +1356,7 @@ function PaymentsTab({ profiles, entries }) {
   const [search, setSearch] = useState('')
   const [unpaidFilter, setUnpaidFilter] = useState(true)
   const [editingProfile, setEditingProfile] = useState(null)
+  const [sortBy, setSortBy] = useState('newest') // 'newest', 'oldest', 'lastName'
 
   const profileMap = {}
   profiles.forEach(p => { profileMap[p.id] = p })
@@ -1368,6 +1369,16 @@ function PaymentsTab({ profiles, entries }) {
     const prof = profileMap[e.userId] || {}
     const q = search.toLowerCase()
     return !q || prof.firstName?.toLowerCase().includes(q) || prof.lastName?.toLowerCase().includes(q) || prof.email?.toLowerCase().includes(q) || e.entryName?.toLowerCase().includes(q)
+  }).sort((a, b) => {
+    if (sortBy === 'lastName') {
+      const aLast = (profileMap[a.userId]?.lastName || '').toLowerCase()
+      const bLast = (profileMap[b.userId]?.lastName || '').toLowerCase()
+      return aLast.localeCompare(bLast) || (a.entryNumber || 0) - (b.entryNumber || 0)
+    }
+    // Sort by entry timestamp
+    const aTime = a.createdAt?.toDate?.() || a.createdAt?.seconds ? new Date(a.createdAt.seconds * 1000) : new Date(a.createdAt || 0)
+    const bTime = b.createdAt?.toDate?.() || b.createdAt?.seconds ? new Date(b.createdAt.seconds * 1000) : new Date(b.createdAt || 0)
+    return sortBy === 'oldest' ? aTime - bTime : bTime - aTime
   })
 
   const setPaymentMethod = async (entryId, method) => {
@@ -1422,10 +1433,22 @@ function PaymentsTab({ profiles, entries }) {
             style={{width: `${entries.length > 0 ? (paid/entries.length)*100 : 0}%`}} />
         </div>
       </div>
-      <div className="relative mb-4">
+      <div className="relative mb-3">
         <Search size={14} className="absolute left-3 top-3 text-gray-400" />
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, team..."
           className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
+      </div>
+      <div className="flex gap-1.5 mb-3">
+        {[
+          { key: 'newest', label: 'Newest' },
+          { key: 'oldest', label: 'Oldest' },
+          { key: 'lastName', label: 'Last Name' },
+        ].map(opt => (
+          <button key={opt.key} onClick={() => setSortBy(opt.key)}
+            className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors ${sortBy === opt.key ? 'bg-masters-green text-white border-masters-green' : 'bg-white border-gray-200 text-gray-500 hover:border-masters-green/40'}`}>
+            {opt.label}
+          </button>
+        ))}
       </div>
       <div className="space-y-2">
         {filtered.map(entry => {
