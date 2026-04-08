@@ -32,11 +32,13 @@ function Layout({ children }) {
   const [pullY, setPullY] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
   const touchRef = useRef(null)
+  const contentRef = useRef(null)
   const pullThreshold = 80
 
   const handleTouchStart = (e) => {
-    // Only activate when scrolled to top
-    if (window.scrollY <= 0) {
+    // Only activate when content is scrolled to top
+    const scrollTop = contentRef.current ? contentRef.current.scrollTop : 0
+    if (scrollTop <= 0) {
       touchRef.current = e.touches[0].clientY
     } else {
       touchRef.current = null
@@ -45,8 +47,9 @@ function Layout({ children }) {
 
   const handleTouchMove = (e) => {
     if (touchRef.current === null || refreshing) return
+    const scrollTop = contentRef.current ? contentRef.current.scrollTop : 0
     const diff = e.touches[0].clientY - touchRef.current
-    if (diff > 0 && window.scrollY <= 0) {
+    if (diff > 0 && scrollTop <= 0) {
       // Dampen the pull — move at 40% of finger distance
       setPullY(Math.min(diff * 0.4, pullThreshold * 1.5))
     }
@@ -73,11 +76,14 @@ function Layout({ children }) {
   ]
 
   return (
-    <div className="min-h-screen augusta-bg" style={{paddingBottom: "calc(5rem + env(safe-area-inset-bottom))", paddingTop: "calc(3.5rem + env(safe-area-inset-top))"}}
-      onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
+    <div className="h-[100dvh] flex flex-col augusta-bg"
+      style={{
+        paddingTop: "env(safe-area-inset-top)",
+        paddingBottom: "env(safe-area-inset-bottom)"
+      }}>
 
-      {/* Header — fixed to viewport, never moves */}
-      <div className="fixed top-0 left-0 right-0 z-40 bg-masters-dark border-b border-white/10 shadow-xl" style={{paddingTop: "env(safe-area-inset-top)"}}>
+      {/* Header — part of flex layout, never scrolls */}
+      <div className="flex-shrink-0 bg-masters-dark border-b border-white/10 shadow-xl z-40">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-center" style={{paddingLeft: 'max(1rem, env(safe-area-inset-left))', paddingRight: 'max(1rem, env(safe-area-inset-right))'}}>
           <div className="flex flex-col items-center">
             <div className="flex items-center gap-2">
@@ -89,20 +95,29 @@ function Layout({ children }) {
         </div>
       </div>
 
-      {/* Pull-to-refresh indicator */}
-      <div className="overflow-hidden transition-all duration-200 ease-out flex items-end justify-center"
-        style={{ height: pullY > 0 ? `${pullY}px` : '0px' }}>
-        <div className={`mb-2 transition-all duration-200 ${pullY >= pullThreshold ? 'scale-110' : ''}`}>
-          <div className={`w-6 h-6 border-2 border-masters-gold rounded-full
-            ${refreshing ? 'border-t-transparent animate-spin' : ''}`}
-            style={{ opacity: Math.min(pullY / pullThreshold, 1),
-              transform: `rotate(${pullY * 3}deg)` }} />
+      {/* Scrollable content area — only this part scrolls */}
+      <div
+        ref={contentRef}
+        className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+        {/* Pull-to-refresh indicator */}
+        <div className="overflow-hidden transition-all duration-200 ease-out flex items-end justify-center"
+          style={{ height: pullY > 0 ? `${pullY}px` : '0px' }}>
+          <div className={`mb-2 transition-all duration-200 ${pullY >= pullThreshold ? 'scale-110' : ''}`}>
+            <div className={`w-6 h-6 border-2 border-masters-gold rounded-full
+              ${refreshing ? 'border-t-transparent animate-spin' : ''}`}
+              style={{ opacity: Math.min(pullY / pullThreshold, 1),
+                transform: `rotate(${pullY * 3}deg)` }} />
+          </div>
         </div>
-      </div>
 
-      {/* Page content */}
-      <div className="max-w-2xl mx-auto px-4 py-5">
-        {children}
+        {/* Page content */}
+        <div className="max-w-2xl mx-auto px-4 py-5">
+          {children}
+        </div>
       </div>
 
       {/* More popup backdrop */}
@@ -110,8 +125,8 @@ function Layout({ children }) {
         <div className="fixed inset-0 z-40" onClick={() => setShowMore(false)} />
       )}
 
-      {/* Bottom nav */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-masters-dark border-t border-white/10 shadow-lg" style={{paddingBottom: "env(safe-area-inset-bottom)"}}>
+      {/* Bottom nav — part of flex layout, never scrolls */}
+      <div className="flex-shrink-0 bg-masters-dark border-t border-white/10 shadow-lg z-50 relative">
         <div className="max-w-2xl mx-auto flex items-end">
           {navItems.map(({ to, label, icon: Icon, isCenter }) => {
             const isActive = location.pathname.startsWith(to)
