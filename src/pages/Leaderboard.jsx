@@ -23,6 +23,26 @@ const timeAgo = (timestamp) => {
   return timestamp.toDate().toLocaleDateString()
 }
 
+// Check if a profile matches any green jacket winner (by email or name)
+const isGreenJacketWinner = (profile, greenJackets) => {
+  if (!profile || !greenJackets.length) return false
+  const email = (profile.email || '').toLowerCase().trim()
+  const fullName = `${profile.firstName || ''} ${profile.lastName || ''}`.toLowerCase().trim()
+  return greenJackets.some(gj => {
+    if (gj.email && email && gj.email.toLowerCase().trim() === email) return true
+    const gjName = (gj.name || '').toLowerCase().trim()
+    if (gjName && fullName && fullName === gjName) return true
+    // First + last match
+    const gjParts = gjName.split(' ')
+    const gjFirst = gjParts[0]
+    const gjLast = gjParts[gjParts.length - 1]
+    const pFirst = (profile.firstName || '').toLowerCase().trim()
+    const pLast = (profile.lastName || '').toLowerCase().trim()
+    if (pFirst && pLast && pFirst === gjFirst && pLast === gjLast) return true
+    return false
+  })
+}
+
 // ─── Main Leaderboard ─────────────────────────────────────────────────────────
 export default function Leaderboard() {
   const { user } = useAuth()
@@ -33,6 +53,7 @@ export default function Leaderboard() {
   const [syncMeta, setSyncMeta] = useState(null)
   const [favorites, setFavorites] = useState(new Set())
   const [profileMap, setProfileMap] = useState({})
+  const [greenJackets, setGreenJackets] = useState([])
   const [search, setSearch] = useState('')
   const [expandedEntryId, setExpandedEntryId] = useState(null)
   const [showSearch, setShowSearch] = useState(false)
@@ -63,7 +84,10 @@ export default function Leaderboard() {
     const unsubSync = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
       if (snap.exists()) setSyncMeta(snap.data())
     })
-    return () => { unsubEntries(); unsubScores(); unsubGroups(); unsubSettings(); unsubSync(); unsubProfiles() }
+    const unsubGJ = onSnapshot(doc(db, 'history', 'greenJackets'), snap => {
+      if (snap.exists()) setGreenJackets(snap.data().winners || [])
+    })
+    return () => { unsubEntries(); unsubScores(); unsubGroups(); unsubSettings(); unsubSync(); unsubProfiles(); unsubGJ() }
   }, [])
 
   useEffect(() => {
@@ -152,8 +176,15 @@ export default function Leaderboard() {
 
   const filtered = rankedEntries.filter(e => {
     const q = search.toLowerCase()
-    return !q || e.entryName?.toLowerCase().includes(q) ||
-      e.players?.some(p => p.name?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q))
+    if (!q) return true
+    if (e.entryName?.toLowerCase().includes(q)) return true
+    if (e.players?.some(p => p.name?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q))) return true
+    const prof = profileMap[e.userId]
+    if (prof) {
+      const fullName = `${prof.firstName || ''} ${prof.lastName || ''}`.toLowerCase()
+      if (fullName.includes(q)) return true
+    }
+    return false
   })
 
   const favEntries = filtered.filter(e => favorites.has(e.id))
@@ -252,14 +283,8 @@ export default function Leaderboard() {
                   const expandId = inFavSection ? `fav_${entry.id}` : entry.id
                   const isExpanded = expandedEntryId === expandId
                   const allPlayers = (entry.players || []).slice(0, countingCount)
-                  // Sort: started players first (on course or finished), then by best score
-                  const counting = [...allPlayers].sort((a, b) => {
-                    const aStarted = a.hasStarted || /^\d+$/.test(a.thru) || a.thru === 'F' || a.rd1 !== 0
-                    const bStarted = b.hasStarted || /^\d+$/.test(b.thru) || b.thru === 'F' || b.rd1 !== 0
-                    if (aStarted && !bStarted) return -1
-                    if (!aStarted && bStarted) return 1
-                    return a.effectiveScore - b.effectiveScore
-                  })
+                  // Sort: best score (lowest) to worst score (highest)
+                  const counting = [...allPlayers].sort((a, b) => a.effectiveScore - b.effectiveScore)
                   const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
                   const rankLabel = tieCount > 1 ? `T${rankNum}` : `${rankNum}`
                   const isFirst = rankNum === 1
@@ -269,7 +294,7 @@ export default function Leaderboard() {
                     onClick={() => setExpandedEntryId(isExpanded ? null : expandId)}
                     className={`grid grid-cols-12 gap-0 px-3 py-3 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border relative
                       ${isExpanded ? '' : 'last:border-0'}
-                      ${isEven ? 'bg-[#f5f2e9]' : ''}`}
+                      ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}
                   >
                     {/* Pos cell — jacket watermark and rank number both anchored to same center point */}
                     <div className="col-span-1 flex-shrink-0 relative">
@@ -311,7 +336,7 @@ export default function Leaderboard() {
                       <div className="flex flex-col min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0">
                           <p className="font-bold text-masters-dark text-sm truncate leading-tight">{entry.entryName}</p>
-                          {profileMap[entry.userId]?.isPastWinner && (
+                          {isGreenJacketWinner(profileMap[entry.userId], greenJackets) && (
                             <span className="flex-shrink-0"><GreenJacket /></span>
                           )}
                         </div>
@@ -338,7 +363,7 @@ export default function Leaderboard() {
 
                   {/* Inline expanded picks row */}
                   {isExpanded && (
-                    <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-[#f5f2e9]' : ''}`}>
+                    <div className={`px-3 py-2.5 border-b border-masters-board-border ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}>
                       {(!settingsLoaded || !settings?.isActive) ? (
                         <p className="text-xs text-masters-dark/30 italic text-center py-1">Picks hidden until tournament starts</p>
                       ) : counting.length === 0 ? (

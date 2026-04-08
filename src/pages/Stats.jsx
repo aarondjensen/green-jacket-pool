@@ -205,18 +205,10 @@ export default function Stats() {
       return { ...g, golfers, total, entropy: Math.round(entropy*10)/10, isChalk: entropy < 1.5 }
     })
 
-    // Most/least balanced group — use max ownership % (simpler, more intuitive than entropy)
+    // Most/least balanced group by entropy (higher = more spread)
     const activeGroups = groupSpread.filter(g => g.total > 0)
-    const mostBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => {
-      const aMax = a.golfers.length ? a.golfers[0].picks / a.total : 1
-      const bMax = b.golfers.length ? b.golfers[0].picks / b.total : 1
-      return bMax < aMax ? b : a  // lower max % = more balanced
-    }).id : null
-    const leastBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => {
-      const aMax = a.golfers.length ? a.golfers[0].picks / a.total : 0
-      const bMax = b.golfers.length ? b.golfers[0].picks / b.total : 0
-      return bMax > aMax ? b : a  // higher max % = more top-heavy
-    }).id : null
+    const mostBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => b.entropy > a.entropy ? b : a).id : null
+    const leastBalancedGroup = activeGroups.length ? activeGroups.reduce((a,b) => b.entropy < a.entropy ? b : a).id : null
 
     // Best N golfers per group by score (active only), where N = picksPerGroup
     const optimalRoster = isActive ? groups.flatMap(g => {
@@ -292,17 +284,20 @@ export default function Stats() {
       const jnParts = jn.split(' ')
       const jnFirst = jnParts[0]
       const jnLast = jnParts[jnParts.length - 1]
+      const jEmail = (jacket.email || '').toLowerCase().trim()
 
       const championEntries = rankedEntries.filter(e => {
         const p = profiles[e.userId]
         if (!p) return false
+        // Match by email first
+        const pEmail = (p.email || '').toLowerCase().trim()
+        if (jEmail && pEmail && jEmail === pEmail) return true
+        // Fall back to name matching
         const fullName = `${p.firstName||''} ${p.lastName||''}`.toLowerCase().trim()
         const firstName = (p.firstName||'').toLowerCase().trim()
         const lastName = (p.lastName||'').toLowerCase().trim()
-        // Require both first AND last name to match — prevents false positives
         return fullName === jn ||
-          (firstName === jnFirst && lastName === jnLast) ||
-          (lastName === jnLast && jn.includes(lastName) && lastName.length > 3 && firstName === jnFirst)
+          (firstName === jnFirst && lastName === jnLast)
       })
       return { ...jacket, entries: championEntries }
     }).filter(champ => champ.entries.length > 0)

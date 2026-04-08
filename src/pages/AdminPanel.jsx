@@ -1981,6 +1981,116 @@ function PayoutBreakdown({ form, setForm, entries }) {
   )
 }
 
+// ─── GREEN JACKETS EDITOR ────────────────────────────────────────────────────
+function GreenJacketsEditor() {
+  const [winners, setWinners] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [newName, setNewName] = useState('')
+  const [newYear, setNewYear] = useState(new Date().getFullYear())
+  const [newEmail, setNewEmail] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, 'history', 'greenJackets'), snap => {
+      if (snap.exists()) {
+        setWinners((snap.data().winners || []).sort((a, b) => b.year - a.year))
+      }
+      setLoading(false)
+    })
+    return unsub
+  }, [])
+
+  const persist = async (updated) => {
+    setSaving(true)
+    try {
+      await setDoc(doc(db, 'history', 'greenJackets'), { winners: updated })
+    } catch (err) {
+      alert('Save failed: ' + err.message)
+    }
+    setSaving(false)
+  }
+
+  const addWinner = async () => {
+    if (!newName.trim() || !newYear) return
+    const entry = { name: newName.trim(), year: parseInt(newYear) }
+    if (newEmail.trim()) entry.email = newEmail.trim().toLowerCase()
+    const updated = [...winners, entry].sort((a, b) => b.year - a.year)
+    await persist(updated)
+    setNewName('')
+    setNewEmail('')
+  }
+
+  const removeWinner = async (idx) => {
+    const w = winners[idx]
+    if (!confirm(`Remove ${w.name} (${w.year})?`)) return
+    const updated = winners.filter((_, i) => i !== idx)
+    await persist(updated)
+  }
+
+  return (
+    <div className="bg-white rounded-2xl border border-masters-light p-4">
+      <div className="flex items-center gap-2 mb-3">
+        <img src="/favicon-96x96.png" alt="jacket" className="w-5 h-5" />
+        <p className="text-xs font-bold text-gray-500 tracking-wider">Past Champions</p>
+      </div>
+      {loading ? (
+        <div className="flex justify-center py-4"><div className="w-6 h-6 border-2 border-masters-green border-t-transparent rounded-full animate-spin" /></div>
+      ) : (
+        <>
+          {winners.length > 0 && (
+            <div className="space-y-1.5 mb-3">
+              {winners.map((w, i) => (
+                <div key={`${w.year}-${w.name}`} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-masters-green/5">
+                  <span className="text-xs font-bold text-masters-dark/40 w-10">{w.year}</span>
+                  <div className="flex-1 min-w-0">
+                    <span className="text-sm font-semibold text-masters-dark truncate block">{w.name}</span>
+                    {w.email && <span className="text-xs text-gray-400 truncate block">{w.email}</span>}
+                  </div>
+                  <button onClick={() => removeWinner(i)}
+                    className="text-gray-300 hover:text-red-500 flex-shrink-0 transition-colors">
+                    <X size={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {winners.length === 0 && <p className="text-xs text-gray-400 mb-3">No past champions added yet</p>}
+          <div className="flex flex-col gap-2">
+            <div className="flex gap-2">
+              <input
+                value={newName}
+                onChange={e => setNewName(e.target.value)}
+                placeholder="Winner name"
+                className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 min-w-0"
+              />
+              <input
+                type="number"
+                value={newYear}
+                onChange={e => setNewYear(e.target.value)}
+                className="w-16 px-2 py-2 text-sm text-center rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50"
+              />
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="email"
+                value={newEmail}
+                onChange={e => setNewEmail(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && addWinner()}
+                placeholder="Email (optional — helps match across accounts)"
+                className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 min-w-0"
+              />
+              <button onClick={addWinner} disabled={saving || !newName.trim()}
+                className="px-3 py-2 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-50 flex-shrink-0">
+                {saving ? '…' : '+ Add'}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 // ─── SETTINGS TAB ─────────────────────────────────────────────────────────────
 function SetupTab({ settings, entries }) {
   const [form, setForm] = useState({
@@ -2080,6 +2190,9 @@ function SetupTab({ settings, entries }) {
 
       {/* Prize pool */}
       <PayoutBreakdown form={form} setForm={setForm} entries={entries} />
+
+      {/* Past champions */}
+      <GreenJacketsEditor />
 
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
         <p className="text-sm font-semibold text-amber-700 mb-1">To grant admin access</p>
