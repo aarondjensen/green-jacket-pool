@@ -77,7 +77,7 @@ function Layout({ children }) {
       onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
 
       {/* Header — fixed to viewport, never moves */}
-      <div className="fixed top-0 left-0 right-0 z-40 bg-masters-dark/90 backdrop-blur-md border-b border-white/10 shadow-xl" style={{paddingTop: "env(safe-area-inset-top)"}}>
+      <div className="fixed top-0 left-0 right-0 z-40 bg-masters-dark border-b border-white/10 shadow-xl" style={{paddingTop: "env(safe-area-inset-top)"}}>
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-center" style={{paddingLeft: 'max(1rem, env(safe-area-inset-left))', paddingRight: 'max(1rem, env(safe-area-inset-right))'}}>
           <div className="flex flex-col items-center">
             <div className="flex items-center gap-2">
@@ -111,7 +111,7 @@ function Layout({ children }) {
       )}
 
       {/* Bottom nav */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-masters-dark/95 backdrop-blur-md border-t border-white/10 shadow-lg" style={{paddingBottom: "env(safe-area-inset-bottom)"}}>
+      <div className="fixed bottom-0 left-0 right-0 z-50 bg-masters-dark border-t border-white/10 shadow-lg" style={{paddingBottom: "env(safe-area-inset-bottom)"}}>
         <div className="max-w-2xl mx-auto flex items-end">
           {navItems.map(({ to, label, icon: Icon, isCenter }) => {
             const isActive = location.pathname.startsWith(to)
