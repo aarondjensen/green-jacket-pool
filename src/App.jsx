@@ -65,18 +65,6 @@ function Layout({ children }) {
     touchRef.current = null
   }
 
-  // Custom green jacket icon for Leaderboard nav
-  const JacketIcon = ({ size }) => (
-    <img src="/favicon-96x96.png" alt="Leaderboard" style={{ width: size, height: size, opacity: 'inherit' }} className="flex-shrink-0" />
-  )
-
-  const navItems = [
-    { to: '/my-teams',    label: 'My Teams',    icon: Users },
-    { to: '/stats',       label: 'Stats',       icon: BarChart2 },
-    { to: '/leaderboard', label: 'Leaderboard', icon: JacketIcon },
-    { to: '/scores',      label: 'Scores',      icon: ListOrdered },
-  ]
-
   return (
     <div className="min-h-screen augusta-bg" style={{paddingBottom: "calc(6rem + env(safe-area-inset-bottom))", paddingTop: "env(safe-area-inset-top)", overscrollBehavior: 'none'}}
       onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
@@ -115,24 +103,45 @@ function Layout({ children }) {
         <div className="fixed inset-0 z-40" onClick={() => setShowMore(false)} />
       )}
 
-      {/* Bottom nav */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-masters-dark/95 backdrop-blur-md border-t border-white/10 shadow-lg"
-        style={{paddingBottom: "env(safe-area-inset-bottom)", WebkitTransform: 'translateZ(0)', transform: 'translateZ(0)'}}>
-        <div className="max-w-2xl mx-auto flex">
-          {navItems.map(({ to, label, icon: Icon }) => {
-            const isActive = location.pathname.startsWith(to)
-            return (
-              <NavLink key={to} to={to}
-                onClick={() => setShowMore(false)}
-                className={`flex-1 flex flex-col items-center gap-0.5 py-3 transition-colors
-                  ${isActive ? 'text-masters-gold' : 'text-white/40 hover:text-white/70'}`}>
-                <Icon size={20} />
-                <span className="text-xs font-medium">{label}</span>
-                {isActive && <div className="w-4 h-0.5 bg-masters-gold rounded-full" />}
-              </NavLink>
-            )
-          })}
-          {/* More button — popup positioned relative to this */}
+      {/* Bottom nav — no backdrop-blur to prevent iOS fixed-position detach bug */}
+      <div className="fixed bottom-0 left-0 right-0 z-50 bg-masters-dark border-t border-white/10"
+        style={{paddingBottom: "env(safe-area-inset-bottom)"}}>
+        <div className="max-w-2xl mx-auto flex items-end relative">
+          {/* My Teams */}
+          <NavLink to="/my-teams" onClick={() => setShowMore(false)}
+            className={`flex-1 flex flex-col items-center gap-0.5 py-3 transition-colors ${location.pathname.startsWith('/my-teams') ? 'text-masters-gold' : 'text-white/40 hover:text-white/70'}`}>
+            <Users size={20} />
+            <span className="text-xs font-medium">My Teams</span>
+            {location.pathname.startsWith('/my-teams') && <div className="w-4 h-0.5 bg-masters-gold rounded-full" />}
+          </NavLink>
+
+          {/* Stats */}
+          <NavLink to="/stats" onClick={() => setShowMore(false)}
+            className={`flex-1 flex flex-col items-center gap-0.5 py-3 transition-colors ${location.pathname.startsWith('/stats') ? 'text-masters-gold' : 'text-white/40 hover:text-white/70'}`}>
+            <BarChart2 size={20} />
+            <span className="text-xs font-medium">Stats</span>
+            {location.pathname.startsWith('/stats') && <div className="w-4 h-0.5 bg-masters-gold rounded-full" />}
+          </NavLink>
+
+          {/* Center — Leaderboard with elevated jacket icon */}
+          <NavLink to="/leaderboard" onClick={() => setShowMore(false)}
+            className="flex-1 flex flex-col items-center relative">
+            <div className={`absolute -top-5 w-14 h-14 rounded-full flex items-center justify-center shadow-lg border-2 ${location.pathname.startsWith('/leaderboard') ? 'border-masters-gold bg-masters-dark' : 'border-white/20 bg-masters-dark'}`}>
+              <img src="/favicon-96x96.png" alt="Leaderboard" className="w-9 h-9" />
+            </div>
+            <span className={`text-xs font-medium mt-10 mb-1 transition-colors ${location.pathname.startsWith('/leaderboard') ? 'text-masters-gold' : 'text-white/40'}`}>Leaderboard</span>
+            {location.pathname.startsWith('/leaderboard') && <div className="w-4 h-0.5 bg-masters-gold rounded-full mb-1" />}
+          </NavLink>
+
+          {/* Scores */}
+          <NavLink to="/scores" onClick={() => setShowMore(false)}
+            className={`flex-1 flex flex-col items-center gap-0.5 py-3 transition-colors ${location.pathname.startsWith('/scores') ? 'text-masters-gold' : 'text-white/40 hover:text-white/70'}`}>
+            <ListOrdered size={20} />
+            <span className="text-xs font-medium">Scores</span>
+            {location.pathname.startsWith('/scores') && <div className="w-4 h-0.5 bg-masters-gold rounded-full" />}
+          </NavLink>
+
+          {/* More */}
           <div className="flex-1 relative">
             {showMore && (
               <div className="absolute bottom-full right-0 z-50 w-48 mb-2">
