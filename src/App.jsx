@@ -129,7 +129,7 @@ function Layout({ children }) {
       <div className="flex-shrink-0 bg-masters-dark border-t border-white/10 shadow-lg z-50 relative">
         <div className="max-w-2xl mx-auto flex items-end">
           {navItems.map(({ to, label, icon: Icon, isCenter }) => {
-            const isActive = location.pathname.startsWith(to)
+            const isActive = !showMore && location.pathname.startsWith(to)
             if (isCenter) {
               return (
                 <NavLink key={to} to={to}
