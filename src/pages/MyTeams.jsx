@@ -597,8 +597,8 @@ export default function MyTeams() {
       <div className="mb-3 flex items-center gap-2 flex-wrap">
         <h2 className="font-display text-2xl text-white">My Teams</h2>
         {(() => {
-          const paidCount = allEntries.filter(e => e.hasPaid).length
-          const totalCount = allEntries.length
+          const paidCount = entries.filter(e => e.hasPaid).length
+          const totalCount = entries.length
           if (totalCount === 0) return null
           if (paidCount === totalCount) {
             return <span className="flex items-center gap-1.5 bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">✓ Paid</span>
