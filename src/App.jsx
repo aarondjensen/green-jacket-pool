@@ -73,8 +73,21 @@ function Layout({ children }) {
   ]
 
   return (
-    <div className="min-h-screen augusta-bg" style={{paddingBottom: "calc(5rem + env(safe-area-inset-bottom))", paddingTop: "env(safe-area-inset-top)"}}
+    <div className="min-h-screen augusta-bg" style={{paddingBottom: "calc(5rem + env(safe-area-inset-bottom))", paddingTop: "calc(3.5rem + env(safe-area-inset-top))"}}
       onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
+
+      {/* Header — fixed to viewport, never moves */}
+      <div className="fixed top-0 left-0 right-0 z-40 bg-masters-dark/90 backdrop-blur-md border-b border-white/10 shadow-xl" style={{paddingTop: "env(safe-area-inset-top)"}}>
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-center" style={{paddingLeft: 'max(1rem, env(safe-area-inset-left))', paddingRight: 'max(1rem, env(safe-area-inset-right))'}}>
+          <div className="flex flex-col items-center">
+            <div className="flex items-center gap-2">
+              <img src="/favicon.svg" alt="logo" className="w-7 h-7" />
+              <span className="font-masters-script text-base text-white leading-none tracking-widest whitespace-nowrap">THE GREEN JACKET POOL</span>
+            </div>
+            <p className="text-masters-gold text-xs tracking-[0.2em] uppercase leading-none mt-1" style={{fontWeight:200}}>2026 EDITION</p>
+          </div>
+        </div>
+      </div>
 
       {/* Pull-to-refresh indicator */}
       <div className="overflow-hidden transition-all duration-200 ease-out flex items-end justify-center"
@@ -84,19 +97,6 @@ function Layout({ children }) {
             ${refreshing ? 'border-t-transparent animate-spin' : ''}`}
             style={{ opacity: Math.min(pullY / pullThreshold, 1),
               transform: `rotate(${pullY * 3}deg)` }} />
-        </div>
-      </div>
-
-      {/* Header */}
-      <div className="sticky top-0 z-40 bg-masters-dark/90 backdrop-blur-md border-b border-white/10 shadow-xl">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-center" style={{paddingLeft: 'max(1rem, env(safe-area-inset-left))', paddingRight: 'max(1rem, env(safe-area-inset-right))'}}>
-          <div className="flex flex-col items-center">
-            <div className="flex items-center gap-2">
-              <img src="/favicon.svg" alt="logo" className="w-7 h-7" />
-              <span className="font-masters-script text-base text-white leading-none tracking-widest whitespace-nowrap">THE GREEN JACKET POOL</span>
-            </div>
-            <p className="text-masters-gold text-xs tracking-[0.2em] uppercase leading-none mt-1" style={{fontWeight:200}}>2026 EDITION</p>
-          </div>
         </div>
       </div>
 
