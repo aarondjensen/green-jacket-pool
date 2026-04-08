@@ -1989,6 +1989,8 @@ function GreenJacketsEditor() {
   const [newYear, setNewYear] = useState(new Date().getFullYear())
   const [newEmail, setNewEmail] = useState('')
   const [saving, setSaving] = useState(false)
+  const [editingIdx, setEditingIdx] = useState(null)
+  const [editForm, setEditForm] = useState({ name: '', year: '', email: '' })
 
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'history', 'greenJackets'), snap => {
@@ -2027,6 +2029,24 @@ function GreenJacketsEditor() {
     await persist(updated)
   }
 
+  const startEdit = (idx) => {
+    const w = winners[idx]
+    setEditForm({ name: w.name, year: String(w.year), email: w.email || '' })
+    setEditingIdx(idx)
+  }
+
+  const saveEdit = async () => {
+    if (!editForm.name.trim() || !editForm.year) return
+    const updated = winners.map((w, i) => {
+      if (i !== editingIdx) return w
+      const entry = { name: editForm.name.trim(), year: parseInt(editForm.year) }
+      if (editForm.email.trim()) entry.email = editForm.email.trim().toLowerCase()
+      return entry
+    }).sort((a, b) => b.year - a.year)
+    await persist(updated)
+    setEditingIdx(null)
+  }
+
   return (
     <div className="bg-white rounded-2xl border border-masters-light p-4">
       <div className="flex items-center gap-2 mb-3">
@@ -2040,17 +2060,40 @@ function GreenJacketsEditor() {
           {winners.length > 0 && (
             <div className="space-y-1.5 mb-3">
               {winners.map((w, i) => (
-                <div key={`${w.year}-${w.name}`} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-masters-green/5">
-                  <span className="text-xs font-bold text-masters-dark/40 w-10">{w.year}</span>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-sm font-semibold text-masters-dark truncate block">{w.name}</span>
-                    {w.email && <span className="text-xs text-gray-400 truncate block">{w.email}</span>}
+                editingIdx === i ? (
+                  <div key={`${w.year}-${w.name}-edit`} className="rounded-lg border border-masters-green/30 bg-masters-green/5 p-2.5 space-y-2">
+                    <div className="flex gap-2">
+                      <input value={editForm.name} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
+                        placeholder="Name" className="flex-1 px-2.5 py-1.5 text-sm rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green min-w-0" />
+                      <input type="number" value={editForm.year} onChange={e => setEditForm(f => ({ ...f, year: e.target.value }))}
+                        className="w-16 px-2 py-1.5 text-sm text-center rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green" />
+                    </div>
+                    <div className="flex gap-2">
+                      <input type="email" value={editForm.email} onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))}
+                        onKeyDown={e => e.key === 'Enter' && saveEdit()}
+                        placeholder="Email (optional)" className="flex-1 px-2.5 py-1.5 text-sm rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green min-w-0" />
+                      <button onClick={saveEdit} disabled={saving}
+                        className="px-3 py-1.5 bg-masters-green text-white rounded-lg text-xs font-semibold disabled:opacity-50">Save</button>
+                      <button onClick={() => setEditingIdx(null)}
+                        className="px-2 py-1.5 text-xs text-gray-500 hover:text-gray-700">Cancel</button>
+                    </div>
                   </div>
-                  <button onClick={() => removeWinner(i)}
-                    className="text-gray-300 hover:text-red-500 flex-shrink-0 transition-colors">
-                    <X size={13} />
-                  </button>
-                </div>
+                ) : (
+                  <div key={`${w.year}-${w.name}`} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-masters-green/5">
+                    <span className="text-xs font-bold text-masters-dark/40 w-10">{w.year}</span>
+                    <button onClick={() => startEdit(i)} className="flex-1 min-w-0 text-left hover:bg-masters-green/10 rounded-lg px-1 -mx-1 transition-colors">
+                      <span className="text-sm font-semibold text-masters-dark truncate block">{w.name}</span>
+                      {w.email
+                        ? <span className="text-xs text-gray-400 truncate block">{w.email}</span>
+                        : <span className="text-xs text-gray-300 italic block">tap to add email</span>
+                      }
+                    </button>
+                    <button onClick={() => removeWinner(i)}
+                      className="text-gray-300 hover:text-red-500 flex-shrink-0 transition-colors">
+                      <X size={13} />
+                    </button>
+                  </div>
+                )
               ))}
             </div>
           )}
@@ -2076,7 +2119,7 @@ function GreenJacketsEditor() {
                 value={newEmail}
                 onChange={e => setNewEmail(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && addWinner()}
-                placeholder="Email (optional — helps match across accounts)"
+                placeholder="Email (optional)"
                 className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 min-w-0"
               />
               <button onClick={addWinner} disabled={saving || !newName.trim()}
