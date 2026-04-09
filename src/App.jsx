@@ -206,6 +206,7 @@ function Layout({ children }) {
 function AppRoutes() {
   const { user, loading } = useAuth()
   const [tournamentActive, setTournamentActive] = useState(false)
+  const hasLoadedRef = useRef(false)
 
   const navigate = useNavigate()
 
@@ -213,13 +214,18 @@ function AppRoutes() {
     const unsub = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
       if (snap.exists()) {
         const active = !!snap.data().isActive
+        const wasActive = tournamentActive
         setTournamentActive(active)
-        // When tournament goes live, redirect everyone to leaderboard
-        if (active) navigate('/leaderboard', { replace: true })
+        // Only redirect when tournament first goes live (transition from off to on),
+        // not on every page load/refresh
+        if (active && !wasActive && hasLoadedRef.current) {
+          navigate('/leaderboard', { replace: true })
+        }
+        hasLoadedRef.current = true
       }
     })
     return unsub
-  }, [])
+  }, [tournamentActive])
 
   if (loading) return (
     <div className="min-h-screen augusta-bg flex items-center justify-center">
