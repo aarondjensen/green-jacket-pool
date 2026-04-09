@@ -617,10 +617,25 @@ export default function MyTeams() {
                 rd1: espnScore?.rd1 ?? 0,
                 rd2: espnScore?.rd2 ?? 0,
               }
-            }).sort((a, b) => a.effectiveScore - b.effectiveScore)
+            }).sort((a, b) => {
+              // Primary: best effective score first
+              if (a.effectiveScore !== b.effectiveScore) return a.effectiveScore - b.effectiveScore
+              // Tiebreaker: players who haven't started sort after those who have
+              // (so they get "dropped" first when scores are equal)
+              const aStarted = a.rd1 !== 0 || a.rd2 !== 0 || /^\d+$/.test(a.thru) || a.thru === 'F'
+              const bStarted = b.rd1 !== 0 || b.rd2 !== 0 || /^\d+$/.test(b.thru) || b.thru === 'F'
+              if (aStarted && !bStarted) return -1
+              if (!aStarted && bStarted) return 1
+              // Further tie: higher raw score is worse
+              return (a.score || 0) - (b.score || 0)
+            })
             const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => sum + g.effectiveScore, 0)
             // IDs of players whose scores are dropped (worst scores beyond countingCount)
-            const droppedIds = new Set(golferDetails.slice(countingCount).map(g => g.id))
+            // If all players have identical scores (e.g. everyone at E before tee off), don't dim anyone
+            const allSameScore = golferDetails.length > 0 && golferDetails.every(g => g.effectiveScore === golferDetails[0].effectiveScore)
+            const droppedIds = allSameScore
+              ? new Set()
+              : new Set(golferDetails.slice(countingCount).map(g => g.id))
             const rankInfo = getEntryRank(entry.id)
             const rankNum = rankInfo?.rank ?? null
             const isTie = rankInfo?.isTie ?? false
