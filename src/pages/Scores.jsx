@@ -226,6 +226,17 @@ export default function Scores() {
   const [filter, setFilter] = useState('all')
   const [expandedId, setExpandedId] = useState(null)
   const [eventId, setEventId] = useState(null)
+  const [sortCol, setSortCol] = useState('tot')  // 'rd1','rd2','rd3','rd4','tot'
+  const [sortDir, setSortDir] = useState('asc')   // 'asc' = lowest first (best)
+
+  const handleSort = (col) => {
+    if (sortCol === col) {
+      setSortDir(d => d === 'asc' ? 'desc' : 'asc')
+    } else {
+      setSortCol(col)
+      setSortDir('asc') // default to best/lowest first
+    }
+  }
 
   useEffect(() => {
     const u1 = onSnapshot(collection(db, 'golferScores'), snap => {
@@ -345,14 +356,19 @@ export default function Scores() {
       }
       return players.sort((a, b) => parseTeeTime(a.teeTime1) - parseTeeTime(b.teeTime1))
     }
+
+    const key = sortCol === 'tot' ? 'totalScore' : sortCol  // rd1, rd2, rd3, rd4, or totalScore
+    const dir = sortDir === 'asc' ? 1 : -1
+
     return players.sort((a, b) => {
       const aCut = a.isCut || a.isWD
       const bCut = b.isCut || b.isWD
+      // MC/WD always sink to bottom regardless of sort
       if (aCut && !bCut) return 1
       if (!aCut && bCut) return -1
-      return (a.totalScore ?? 0) - (b.totalScore ?? 0)
+      return ((a[key] ?? 0) - (b[key] ?? 0)) * dir
     })
-  }, [enriched, search, filter])
+  }, [enriched, search, filter, sortCol, sortDir])
 
   const activeCount = rawScores.filter(s => !s.isCut && !s.isWD).length
   const cutCount = rawScores.filter(s => s.isCut || s.isWD).length
@@ -396,11 +412,25 @@ export default function Scores() {
                 className="flex-1 min-w-0 bg-transparent border-b border-white/30 text-white placeholder-white/30 focus:outline-none focus:border-masters-gold/70 text-xs py-0.5" />
             )}
           </span>
-          <span className="text-center">R1</span>
-          <span className="text-center">R2</span>
-          {hasRd3 && <span className={`text-center ${worstScores.rd3 !== null ? 'text-orange-400' : ''}`}>R3</span>}
-          {hasRd4 && <span className={`text-center ${worstScores.rd4 !== null ? 'text-orange-400' : ''}`}>R4</span>}
-          <span className="text-right">TOT</span>
+          {['rd1','rd2','rd3','rd4'].map((col, i) => {
+            const label = `R${i+1}`
+            const isRd3 = col === 'rd3'
+            const isRd4 = col === 'rd4'
+            if (isRd3 && !hasRd3) return null
+            if (isRd4 && !hasRd4) return null
+            const isWorst = (isRd3 && worstScores.rd3 !== null) || (isRd4 && worstScores.rd4 !== null)
+            const isActiveSort = sortCol === col
+            return (
+              <button key={col} onClick={() => handleSort(col)}
+                className={`text-center transition-colors ${isActiveSort ? 'text-masters-gold' : isWorst ? 'text-orange-400' : 'text-white/60 hover:text-white/80'}`}>
+                {label}{isActiveSort ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
+              </button>
+            )
+          })}
+          <button onClick={() => handleSort('tot')}
+            className={`text-right transition-colors ${sortCol === 'tot' ? 'text-masters-gold' : 'text-white/60 hover:text-white/80'}`}>
+            TOT{sortCol === 'tot' ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
+          </button>
         </div>
 
         {sorted.length === 0 ? (
