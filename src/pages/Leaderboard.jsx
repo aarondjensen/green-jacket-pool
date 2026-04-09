@@ -113,8 +113,14 @@ export default function Leaderboard() {
   const rankedEntries = useMemo(() => {
     const computed = entries.map(entry => {
       const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, espnIdMap, countingCount, worstRoundScores, mcPenaltyRule)
-      return { ...entry, score, players }
-    }).sort((a, b) => a.score - b.score)
+      const anyStarted = players.some(p => p.hasStarted || /^\d+$/.test(p.thru) || p.thru === 'F' || p.rd1 !== 0 || p.rd2 !== 0)
+      return { ...entry, score, players, anyStarted }
+    }).sort((a, b) => {
+      if (a.score !== b.score) return a.score - b.score
+      // Same score — teams with players who've teed off sort above those who haven't
+      if (a.anyStarted !== b.anyStarted) return a.anyStarted ? -1 : 1
+      return 0
+    })
 
     // Assign ranks handling ties
     let rank = 1

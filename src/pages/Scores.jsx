@@ -18,7 +18,19 @@ const fmtTotal = (s) => {
   return n > 0 ? `+${n}` : `${n}`
 }
 
-const roundColor = (val, isWorst) => {
+// Returns true when fmtRoundCell would show a tee time string instead of a score
+const isTeeTimeCell = (val, isActiveRound, thru, isMC, roundTeeTime) => {
+  if (!isActiveRound) return false // non-active rounds always show the score
+  if (isMC) return false
+  if (val !== 0) return false
+  // val is 0 for the active round — same logic as fmtRoundCell
+  if (!thru || thru === '-' || thru === '0' || thru === 0) return !!roundTeeTime
+  if (/^\d+$/.test(thru) && parseInt(thru) > 0) return false // mid-round at even
+  return true // tee time or 'F' with tee time
+}
+
+const roundColor = (val, isWorst, teeTime = false) => {
+  if (teeTime) return 'text-gray-300'
   if (isWorst) return 'text-orange-500 font-bold'
   if (val === null || val === undefined) return 'text-gray-300'
   if (val < 0) return 'text-red-500 font-semibold'
@@ -425,8 +437,8 @@ export default function Scores() {
                     : <div className="w-6 h-6 rounded-full bg-gray-100" />}
                 </div>
                 <span className="text-sm text-masters-dark font-medium truncate pr-1">{lastName(s.fullName)}</span>
-                <span className={`text-xs text-center whitespace-nowrap ${roundColor(s.rd1, false)}`}>{fmtRoundCell(s.rd1, activeRound === 1, s.thru, isMC, s.teeTime1)}</span>
-                <span className={`text-xs text-center whitespace-nowrap ${rd2Started ? roundColor(s.rd2, false) : ''}`}>{rd2Started || activeRound === 2 ? fmtRoundCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2) : '—'}</span>
+                <span className={`text-xs text-center whitespace-nowrap ${roundColor(s.rd1, false, isTeeTimeCell(s.rd1, activeRound === 1, s.thru, isMC, s.teeTime1))}`}>{fmtRoundCell(s.rd1, activeRound === 1, s.thru, isMC, s.teeTime1)}</span>
+                <span className={`text-xs text-center whitespace-nowrap ${rd2Started ? roundColor(s.rd2, false, isTeeTimeCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2)) : ''}`}>{rd2Started || activeRound === 2 ? fmtRoundCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2) : '—'}</span>
                 {hasRd3 && (
                   <span className={`text-xs text-center whitespace-nowrap ${isWorstR3 ? '' : rd3Started ? roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false) : ''}`}>
                     {isWorstR3
