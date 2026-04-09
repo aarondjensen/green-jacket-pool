@@ -619,6 +619,8 @@ export default function MyTeams() {
               }
             }).sort((a, b) => a.effectiveScore - b.effectiveScore)
             const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => sum + g.effectiveScore, 0)
+            // IDs of players whose scores are dropped (worst scores beyond countingCount)
+            const droppedIds = new Set(golferDetails.slice(countingCount).map(g => g.id))
             const rankInfo = getEntryRank(entry.id)
             const rankNum = rankInfo?.rank ?? null
             const isTie = rankInfo?.isTie ?? false
@@ -720,12 +722,12 @@ export default function MyTeams() {
                         : /^\d+$/.test(g.thru) ? `Thru ${g.thru}`
                         : g.thru && g.thru !== '-' ? g.thru : ''
                       return (
-                        <div key={g.id} className={`flex flex-col items-center gap-0.5 ${isActive && i >= countingCount ? 'opacity-35' : ''}`}>
+                        <div key={g.id} className={`flex flex-col items-center gap-0.5 ${isActive && droppedIds.has(g.id) ? 'opacity-35' : ''}`}>
                           {g.headshot
                             ? <img src={g.headshot} alt={g.name}
-                                className={`w-12 h-12 rounded-full object-cover border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
+                                className={`w-12 h-12 rounded-full object-cover border-2 ${isActive && !droppedIds.has(g.id) ? 'border-masters-green/30' : 'border-gray-200'}`}
                                 onError={e => e.target.style.display='none'} />
-                            : <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-xs border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
+                            : <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-xs border-2 ${isActive && !droppedIds.has(g.id) ? 'border-masters-green/30' : 'border-gray-200'}`}
                                 style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(g.name?.charCodeAt(0)||0)%4]}}>
                                 {g.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
                               </div>
