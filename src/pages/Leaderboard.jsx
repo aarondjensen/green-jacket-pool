@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { db, doc, collection, onSnapshot, setDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
-import { Search, Star, Clock, Users, ChevronDown } from 'lucide-react'
+import { Search, Star, Clock, Users, ChevronDown, ArrowUp } from 'lucide-react'
 import {
   normalizeName, buildScoreMap, buildEspnIdMap, findScore,
   computeWorstRoundScores, computeTeamScore,
@@ -59,6 +59,22 @@ export default function Leaderboard() {
   const [showSearch, setShowSearch] = useState(false)
   const [loading, setLoading] = useState(true)
   const [settingsLoaded, setSettingsLoaded] = useState(false)
+  const [showBackToTop, setShowBackToTop] = useState(false)
+  const leaderboardRef = useRef(null)
+
+  // Track scroll position of the scrollable content container
+  useEffect(() => {
+    const el = leaderboardRef.current?.closest('.overflow-y-auto')
+    if (!el) return
+    const onScroll = () => setShowBackToTop(el.scrollTop > 600)
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [loading])
+
+  const scrollToTop = useCallback(() => {
+    const el = leaderboardRef.current?.closest('.overflow-y-auto')
+    if (el) el.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
 
   // Realtime listeners
   useEffect(() => {
@@ -203,7 +219,7 @@ export default function Leaderboard() {
   )
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div ref={leaderboardRef} className="max-w-2xl mx-auto">
 
 
       {/* Empty state */}
@@ -443,6 +459,14 @@ export default function Leaderboard() {
         </>
       )}
 
+      {/* Back to top */}
+      {showBackToTop && (
+        <button onClick={scrollToTop}
+          className="fixed bottom-24 right-4 z-30 w-10 h-10 rounded-full bg-masters-dark/80 backdrop-blur-sm border border-white/10 shadow-lg flex items-center justify-center text-white/60 hover:text-white transition-all"
+          style={{ animation: 'fadeInDown 0.2s ease-out' }}>
+          <ArrowUp size={18} />
+        </button>
+      )}
 
     </div>
   )
