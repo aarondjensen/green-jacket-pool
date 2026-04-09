@@ -289,8 +289,15 @@ export default function Leaderboard() {
                   const expandId = inFavSection ? `fav_${entry.id}` : entry.id
                   const isExpanded = expandedEntryId === expandId
                   const allPlayers = (entry.players || []).slice(0, countingCount)
-                  // Sort: best score (lowest) to worst score (highest)
-                  const counting = [...allPlayers].sort((a, b) => a.effectiveScore - b.effectiveScore)
+                  // Sort: best score first, but when tied (e.g. all E in R1),
+                  // players who have teed off sort before those who haven't
+                  const counting = [...allPlayers].sort((a, b) => {
+                    if (a.effectiveScore !== b.effectiveScore) return a.effectiveScore - b.effectiveScore
+                    const aStarted = a.hasStarted || /^\d+$/.test(a.thru) || a.thru === 'F' || a.rd1 !== 0 || a.rd2 !== 0
+                    const bStarted = b.hasStarted || /^\d+$/.test(b.thru) || b.thru === 'F' || b.rd1 !== 0 || b.rd2 !== 0
+                    if (aStarted !== bStarted) return aStarted ? -1 : 1
+                    return 0
+                  })
                   const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
                   const rankLabel = tieCount > 1 ? `T${rankNum}` : `${rankNum}`
                   const isFirst = rankNum === 1
