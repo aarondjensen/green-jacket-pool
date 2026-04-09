@@ -221,10 +221,21 @@ export default function Stats() {
       return ranked.map(golfer => ({ groupName: g.name, golfer }))
     }).filter(g => g.golfer) : []
 
-    return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, mostBalancedGroup, leastBalancedGroup, sm }
+    // Most picked golfer(s) per group — the "chalk" roster
+    const favoritesRoster = groups.flatMap(g => {
+      const picksAllowed = g.picksPerGroup || 1
+      const ranked = (g.golfers||[])
+        .map(gl => ({ ...gl, picks: pickCounts[gl.id]||0, score: lookup(gl.name, sm) }))
+        .filter(gl => gl.picks > 0)
+        .sort((a,b) => b.picks - a.picks)
+        .slice(0, picksAllowed)
+      return ranked.map(golfer => ({ groupName: g.name, golfer }))
+    }).filter(g => g.golfer)
+
+    return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, favoritesRoster, mostBalancedGroup, leastBalancedGroup, sm }
   }, [scoreMap, allGolfers, pickCounts, totalEntries, groups, entries, countingCount, mcPenaltyRule, worstRoundScores, isActive])
 
-  const { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, mostBalancedGroup, leastBalancedGroup, sm } = derived
+  const { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, favoritesRoster, mostBalancedGroup, leastBalancedGroup, sm } = derived
 
   const myEntries = useMemo(() => user ? entries.filter(e => e.userId === user.uid) : [], [user, entries])
   const myEntry = myEntries[0] || null
@@ -575,6 +586,51 @@ export default function Stats() {
           </div>
         </SectionCard>
       )}
+
+      {/* Favorites Roster — most picked per group */}
+      {favoritesRoster.length > 0 && (() => {
+        const sorted = [...favoritesRoster].sort((a, b) => {
+          const aScore = a.golfer.score?.totalScore ?? 0
+          const bScore = b.golfer.score?.totalScore ?? 0
+          return aScore - bScore
+        })
+        const countingIds = new Set(sorted.slice(0, countingCount).map(x => x.golfer.id))
+        const total = sorted.slice(0, countingCount).reduce((sum, {golfer}) => sum + (golfer.score?.totalScore ?? 0), 0)
+        const totalPicks = favoritesRoster.length
+        const cols = totalPicks <= 4 ? totalPicks : totalPicks <= 8 ? 4 : 5
+        return (
+          <SectionCard title="Favorites Roster" right={isActive ? <span className={`text-lg font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span> : null}>
+            <div className="px-3 pt-2.5 pb-3">
+              <div className="grid gap-x-2 gap-y-3" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
+                {favoritesRoster.map(({ golfer, groupName }) => {
+                  const s = golfer.score
+                  const isCounting = countingIds.has(golfer.id)
+                  return (
+                    <div key={golfer.id} className={`flex flex-col items-center text-center gap-0.5 transition-opacity ${isCounting ? 'opacity-100' : 'opacity-30'}`}>
+                      <span className="text-masters-dark/40 font-bold uppercase tracking-wider truncate w-full leading-none" style={{fontSize:'8px'}}>{groupName}</span>
+                      <Avatar headshot={golfer.headshot} name={golfer.name} size="lg" />
+                      <span className="text-xs text-masters-dark/70 font-semibold truncate w-full leading-tight">
+                        {golfer.name.split(' ').pop()}
+                      </span>
+                      <span className="text-xs text-gray-400 leading-none">{golfer.pct}%</span>
+                      {isActive && s && (
+                        <span className={`text-xs font-bold leading-none ${
+                          s.isCut || s.isWD ? 'text-gray-400'
+                          : s.totalScore < 0 ? 'text-red-400/80'
+                          : s.totalScore > 0 ? 'text-gray-800'
+                          : 'text-masters-dark/50'
+                        }`}>
+                          {s.isCut ? `MC (${fmtScore(mcEffectiveScore(s))})` : s.isWD ? `WD (${fmtScore(mcEffectiveScore(s))})` : fmtScore(s.totalScore)}
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </SectionCard>
+        )
+      })()}
 
       {/* Optimal Roster */}
       {optimalRoster.length > 0 && (() => {
