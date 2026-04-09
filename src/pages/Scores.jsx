@@ -223,7 +223,16 @@ export default function Scores() {
   const [entries, setEntries] = useState([])
   const [search, setSearch] = useState('')
   const [showSearch, setShowSearch] = useState(false)
-  const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState(() => {
+    try { return sessionStorage.getItem('scores_filter') || 'all' } catch { return 'all' }
+  })
+  const updateFilter = (fn) => {
+    setFilter(prev => {
+      const next = typeof fn === 'function' ? fn(prev) : fn
+      try { sessionStorage.setItem('scores_filter', next) } catch {}
+      return next
+    })
+  }
   const [expandedId, setExpandedId] = useState(null)
   const [eventId, setEventId] = useState(null)
   const [sortCol, setSortCol] = useState('tot')  // 'rd1','rd2','rd3','rd4','tot'
@@ -398,22 +407,25 @@ export default function Scores() {
 
   return (
     <div className="max-w-2xl mx-auto">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
+      <div className="mb-4">
+        <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl text-white">Scores</h2>
-          <p className="text-white/40 text-xs mt-0.5">
-            {filter === 'myteam' ? `${sorted.length} shown · ` : ''}{rawScores.length} players · {activeCount} active · {cutCount} cut
-          </p>
+          {user && myTeamCount > 0 && (
+            <button onClick={() => updateFilter(f => f === 'myteam' ? 'all' : 'myteam')}
+              className="flex items-center gap-2 text-xs font-semibold text-white/60 transition-colors">
+              <span>My Players</span>
+              <div className={`w-9 h-5 rounded-full flex items-center transition-colors px-0.5 ${filter === 'myteam' ? 'bg-masters-gold justify-end' : 'bg-white/20 justify-start'}`}>
+                <div className={`w-4 h-4 rounded-full shadow transition-colors ${filter === 'myteam' ? 'bg-white' : 'bg-white/50'}`} />
+              </div>
+            </button>
+          )}
         </div>
-        {user && myTeamCount > 0 && (
-          <button onClick={() => setFilter(f => f === 'myteam' ? 'all' : 'myteam')}
-            className="flex items-center gap-2 text-xs font-semibold text-white/60 transition-colors">
-            <span>My Players</span>
-            <div className={`w-9 h-5 rounded-full flex items-center transition-colors px-0.5 ${filter === 'myteam' ? 'bg-masters-gold justify-end' : 'bg-white/20 justify-start'}`}>
-              <div className={`w-4 h-4 rounded-full shadow transition-colors ${filter === 'myteam' ? 'bg-white' : 'bg-white/50'}`} />
-            </div>
-          </button>
-        )}
+        <div className="flex items-center justify-between mt-0.5">
+          <p className="text-white/40 text-xs">{rawScores.length} players · {activeCount} active · {cutCount} cut</p>
+          {filter === 'myteam' && (
+            <p className="text-white/40 text-xs">{sorted.length} shown</p>
+          )}
+        </div>
       </div>
 
       <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
