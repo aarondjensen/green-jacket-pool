@@ -612,7 +612,6 @@ export default function Stats() {
                       <span className="text-xs text-masters-dark/70 font-semibold truncate w-full leading-tight">
                         {golfer.name.split(' ').pop()}
                       </span>
-                      <span className="text-xs text-gray-400 leading-none">{golfer.pct}%</span>
                       {isActive && s && (
                         <span className={`text-xs font-bold leading-none ${
                           s.isCut || s.isWD ? 'text-gray-400'
