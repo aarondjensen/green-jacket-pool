@@ -401,7 +401,9 @@ export default function Scores() {
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h2 className="font-display text-2xl text-white">Scores</h2>
-          <p className="text-white/40 text-xs mt-0.5">{rawScores.length} players · {activeCount} active · {cutCount} cut</p>
+          <p className="text-white/40 text-xs mt-0.5">
+            {filter === 'myteam' ? `${sorted.length} shown · ` : ''}{rawScores.length} players · {activeCount} active · {cutCount} cut
+          </p>
         </div>
         {user && myTeamCount > 0 && (
           <button onClick={() => setFilter(f => f === 'myteam' ? 'all' : 'myteam')}
@@ -413,9 +415,6 @@ export default function Scores() {
           </button>
         )}
       </div>
-      {filter === 'myteam' && (
-        <p className="text-right text-white/30 text-xs mb-1">{sorted.length} players shown</p>
-      )}
 
       <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
         {/* Column headers */}
