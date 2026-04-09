@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { db, collection, doc, onSnapshot, updateDoc, setDoc, deleteDoc, serverTimestamp, getDocs, writeBatch } from '../lib/firebase'
+import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
 
@@ -40,10 +40,8 @@ function GroupsTab() {
   const [editingGroupGolfers, setEditingGroupGolfers] = useState(null)
   const [showGroupSearch, setShowGroupSearch] = useState(null)
 
-  // espnPlayers = full Firestore player cache (headshots/IDs from all past events)
-  // field = players specifically in the current tournament field (fetched or pasted)
-  const [espnPlayers, setEspnPlayers] = useState([])
-  const [field, setField] = useState([])
+  // Player database — loaded from Firestore cache on mount
+  const [espnField, setEspnField] = useState([])
   const [espnLoading, setEspnLoading] = useState(false)
   const [espnError, setEspnError] = useState('')
   const [fieldSearch, setFieldSearch] = useState({})
@@ -91,7 +89,7 @@ function GroupsTab() {
         }
 
         if (players.length > 0) {
-          setEspnPlayers(players.sort((a, b) => a.name.localeCompare(b.name)))
+          setEspnField(players.sort((a, b) => a.name.localeCompare(b.name)))
         }
       } catch (e) { /* no cache yet */ }
     }
@@ -149,13 +147,7 @@ function GroupsTab() {
         }))
         .filter(p => p.name)
         .sort((a, b) => a.name.localeCompare(b.name))
-      setField(players)
-      // Also merge into espnPlayers cache for headshot lookups
-      setEspnPlayers(prev => {
-        const existing = new Map(prev.map(p => [p.name, p]))
-        players.forEach(p => existing.set(p.name, p))
-        return [...existing.values()].sort((a, b) => a.name.localeCompare(b.name))
-      })
+      setEspnField(players)
       // Persist to players collection — headshots cached forever
       await savePlayersToDb(players)
     } catch (err) {
@@ -180,10 +172,10 @@ function GroupsTab() {
     const unique = [...new Set(lines)]
     // Merge with existing cached players to pick up headshots
     const merged = unique.map((name, i) => {
-      const cached = espnPlayers.find(p => p.name.toLowerCase() === name.toLowerCase())
+      const cached = espnField.find(p => p.name.toLowerCase() === name.toLowerCase())
       return cached || { name, espnId: `manual_${i}`, headshot: '' }
     })
-    setField(merged)
+    setEspnField(merged)
     setPasteText('')
     setShowPaste(false)
     setEspnError(merged.some(p => !p.headshot) ? 'Use "Fetch Headshots" below to load photos' : '')
@@ -255,7 +247,7 @@ function GroupsTab() {
 
   const totalGolfers = groups.reduce((sum, g) => sum + (g.golfers?.length || 0), 0)
   const totalPicks = groups.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0)
-  const unassigned = field.filter(p => !assignedNames.has(p.name))
+  const unassigned = espnField.filter(p => !assignedNames.has(p.name))
 
   if (loading) return <div className="flex items-center justify-center h-32"><div className="w-8 h-8 border-4 border-masters-green border-t-transparent rounded-full animate-spin" /></div>
 
@@ -280,7 +272,7 @@ function GroupsTab() {
         {groups.map((group, idx) => {
           const isExpanded = expandedGroup === group.id
           const search = fieldSearch[group.id] || ''
-          const filteredField = field.filter(p =>
+          const filteredField = espnField.filter(p =>
             !assignedNames.has(p.name) &&
             p.name.toLowerCase().includes(search.toLowerCase())
           )
@@ -420,7 +412,7 @@ function GroupsTab() {
                   </div>
 
                   {/* Add from ESPN field — shows in edit mode (always), when + is tapped, or when expanded */}
-                  {(showGroupSearch === group.id || editingGroupGolfers === group.id || (isExpanded && field.length > 0 && editingGroupGolfers !== group.id)) && field.length > 0 ? (
+                  {(showGroupSearch === group.id || editingGroupGolfers === group.id || (isExpanded && espnField.length > 0 && editingGroupGolfers !== group.id)) && espnField.length > 0 ? (
                     <div>
                       <p className="text-xs font-semibold text-gray-500 mb-1.5">Add from field ({unassigned.length} available)</p>
                       <div className="relative mb-2">
@@ -457,7 +449,7 @@ function GroupsTab() {
                         )}
                       </div>
                     </div>
-                  ) : showGroupSearch === group.id && field.length === 0 ? (
+                  ) : showGroupSearch === group.id && espnField.length === 0 ? (
                     <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-xl">
                       <p className="text-xs text-amber-600 font-medium">Load the field using the Player Database section at the bottom of this tab, then tap + to add players.</p>
                     </div>
@@ -480,9 +472,9 @@ function GroupsTab() {
         <div className="flex items-center justify-between mb-1">
           <p className="text-sm font-semibold text-masters-dark">Player Database</p>
           {fieldSaveStatus === 'saving' && <span className="text-xs text-gray-400">Saving to database…</span>}
-          {fieldSaveStatus === 'saved' && <span className="text-xs text-masters-green">✓ {espnPlayers.length} players cached</span>}
-          {fieldSaveStatus === '' && field.length > 0 && (
-            <span className="text-xs text-gray-400">{field.length} in field · {unassigned.length} unassigned</span>
+          {fieldSaveStatus === 'saved' && <span className="text-xs text-masters-green">✓ {espnField.length} players cached</span>}
+          {fieldSaveStatus === '' && espnField.length > 0 && (
+            <span className="text-xs text-gray-400">{espnField.length} players · {unassigned.length} unassigned</span>
           )}
         </div>
 
@@ -493,7 +485,7 @@ function GroupsTab() {
             <p className="text-xs text-blue-600 mb-2">Once ESPN posts the field, fetch it and sync IDs so live scoring works. This updates group golfer IDs and all entry picks to use real ESPN IDs.</p>
             <div className="flex gap-2">
               <select id="sync-ids-event"
-                defaultValue={tournamentEventId || '401811941'}
+                defaultValue={tournamentEventId || '401811942'}
                 className="flex-1 px-3 py-2 text-sm rounded-xl border border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white">
                 {PGA_EVENTS_2026.map(e => (
                   <option key={e.id} value={e.id}>{e.name}</option>
@@ -627,7 +619,7 @@ function GroupsTab() {
         <div className="flex gap-2 mb-3">
           <select
             id="groups-event-id"
-            defaultValue={tournamentEventId || '401811941'}
+            defaultValue={tournamentEventId || '401811940'}
             className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50">
             {PGA_EVENTS_2026.map(e => (
               <option key={e.id} value={e.id}>
@@ -667,7 +659,7 @@ function GroupsTab() {
         {espnError && <p className="text-xs text-red-500 mt-2">{espnError}</p>}
 
         {/* Fetch headshots from a completed ESPN event */}
-        {field.length > 0 && field.some(p => !p.headshot || p.espnId?.startsWith('manual_')) && (
+        {espnField.length > 0 && espnField.some(p => !p.headshot || p.espnId?.startsWith('manual_')) && (
           <div className="mt-3 border border-masters-green/30 rounded-xl p-3 bg-masters-green/5">
             <p className="text-xs font-semibold text-masters-dark mb-2">Fetch headshots from a completed event</p>
             <div className="flex gap-2">
@@ -709,7 +701,7 @@ function GroupsTab() {
 
                     // Match against current field — exact name first, then last-name match
                     let newMatches = 0
-                    const updated = field.map(p => {
+                    const updated = espnField.map(p => {
                       if (p.headshot && !p.espnId?.startsWith('manual_')) return p
                       const key = normalize(p.name)
                       // Exact match
@@ -726,12 +718,7 @@ function GroupsTab() {
                       return p
                     })
 
-                    setField(updated)
-                    setEspnPlayers(prev => {
-                      const existing = new Map(prev.map(p => [p.name, p]))
-                      updated.forEach(p => existing.set(p.name, p))
-                      return [...existing.values()].sort((a, b) => a.name.localeCompare(b.name))
-                    })
+                    setEspnField(updated)
                     await savePlayersToDb(updated.filter(p => p.espnId && !p.espnId.startsWith('manual_')))
 
                     // Update golfers already in groups
@@ -761,36 +748,26 @@ function GroupsTab() {
               </button>
             </div>
             <p className="text-xs text-gray-400 mt-1.5">
-              {field.filter(p => !p.headshot || p.espnId?.startsWith('manual_')).length} players missing headshots · fetch from multiple events to cover more players
+              {espnField.filter(p => !p.headshot || p.espnId?.startsWith('manual_')).length} players missing headshots · fetch from multiple events to cover more players
             </p>
           </div>
         )}
       </div>
 
       {/* Golfers synced to groups */}
-      {field.length > 0 && (
+      {espnField.length > 0 && (
         <div className="bg-white rounded-2xl border border-masters-light overflow-hidden mt-4">
-          <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between gap-2">
-            <p className="font-semibold text-sm text-masters-dark flex-shrink-0">{field.length} golfers in field</p>
-            <div className="flex items-center gap-2">
-              <button onClick={() => setFieldSearch(prev => ({ ...prev, _unassigned: !prev._unassigned }))}
-                className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors flex-shrink-0 ${fieldSearch._unassigned ? 'bg-orange-500 text-white border-orange-500' : 'bg-gray-50 border-gray-200 text-gray-500 hover:border-orange-300 hover:text-orange-500'}`}>
-                Unassigned ({unassigned.length})
-              </button>
-              <div className="relative">
-                <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
-                <input placeholder="Search..." onChange={e => setFieldSearch(prev => ({ ...prev, _all: e.target.value }))}
-                  className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-32" />
-              </div>
+          <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between">
+            <p className="font-semibold text-sm text-masters-dark">{espnField.length} golfers in player database</p>
+            <div className="relative">
+              <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
+              <input placeholder="Search..." onChange={e => setFieldSearch(prev => ({ ...prev, _all: e.target.value }))}
+                className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-32" />
             </div>
           </div>
           <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
-            {field
-              .filter(p => {
-                if (fieldSearch._unassigned && assignedNames.has(p.name)) return false
-                if (fieldSearch._all && !p.name.toLowerCase().includes((fieldSearch._all||'').toLowerCase())) return false
-                return true
-              })
+            {espnField
+              .filter(p => !(fieldSearch._all) || p.name.toLowerCase().includes((fieldSearch._all||'').toLowerCase()))
               .slice(0, 60)
               .map(p => (
                 <div key={p.name} className="flex items-center px-4 py-2 gap-2">
@@ -890,7 +867,8 @@ function LeaderboardTab() {
 
 // Known PGA Tour events — only up to The Masters (our tournament)
 const PGA_EVENTS_2026 = [
-  { id: '401811941', name: 'The Masters',                    dates: 'Apr 9–12' },
+  { id: '401811940', name: 'Valero Texas Open',              dates: 'Apr 2–5' },
+  { id: '401811942', name: 'The Masters',                    dates: 'Apr 10–13' },
 ]
 
 // ─── SCORES TAB ───────────────────────────────────────────────────────────────
@@ -901,7 +879,7 @@ function ScoresTab() {
   const [search, setSearch] = useState('')
 
   // Settings persisted to Firestore
-  const [espnEventId, setEspnEventId] = useState('401811941')
+  const [espnEventId, setEspnEventId] = useState('401811940')
   const [settingsSaving, setSettingsSaving] = useState(false)
 
 
@@ -1204,25 +1182,17 @@ function ScoresTab() {
 function EditProfileModal({ profile, onSave, onClose }) {
   const [firstName, setFirstName] = useState(profile.firstName || '')
   const [lastName, setLastName] = useState(profile.lastName || '')
-  const [email, setEmail] = useState(profile.email || '')
   const [saving, setSaving] = useState(false)
 
   const save = async () => {
     if (!firstName.trim() && !lastName.trim()) return
     setSaving(true)
-    try {
-      const data = {
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-      }
-      if (email.trim()) data.email = email.trim()
-      await setDoc(doc(db, 'profiles', profile.id), data, { merge: true })
-      onClose()
-    } catch (err) {
-      console.error('Profile save failed:', err)
-      alert('Save failed: ' + err.message)
-    }
+    await setDoc(doc(db, 'profiles', profile.id), {
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+    }, { merge: true })
     setSaving(false)
+    onClose()
   }
 
   return (
@@ -1232,7 +1202,7 @@ function EditProfileModal({ profile, onSave, onClose }) {
           <h3 className="font-bold text-masters-dark text-base">Edit Profile</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1"><X size={18} /></button>
         </div>
-        <p className="text-xs text-gray-400 mb-4 truncate">{profile.id?.slice(0, 12)}…</p>
+        <p className="text-xs text-gray-400 mb-4 truncate">{profile.email}</p>
         <div className="space-y-3 mb-5">
           <div>
             <label className="text-xs font-semibold text-gray-500 block mb-1">First Name</label>
@@ -1250,16 +1220,6 @@ function EditProfileModal({ profile, onSave, onClose }) {
               onChange={e => setLastName(e.target.value)}
               className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
               placeholder="Last name"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-gray-500 block mb-1">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-masters-green"
-              placeholder="user@email.com"
               onKeyDown={e => e.key === 'Enter' && save()}
             />
           </div>
@@ -1288,37 +1248,17 @@ const PAYMENT_METHODS = [
 ]
 
 // Compact payment chip — tapping cycles through states, long-press menu via state
-function PaymentChip({ entryId, paymentType, hasPaid, paidAt, onSet, onDateChange }) {
+function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
   const [open, setOpen] = useState(false)
-  const [editingDate, setEditingDate] = useState(false)
 
   const current = PAYMENT_METHODS.find(m => m.value === paymentType)
 
-  // Format paidAt ISO string to YYYY-MM-DD for input[type=date]
-  const dateValue = paidAt ? new Date(paidAt).toISOString().split('T')[0] : ''
-
   return (
     <div className="relative flex items-center gap-1.5 flex-shrink-0">
-      {hasPaid && paidAt && !editingDate && (
-        <button onClick={() => setEditingDate(true)}
-          className="text-xs text-gray-400 font-medium hover:text-masters-green transition-colors">
+      {hasPaid && paidAt && (
+        <span className="text-xs text-gray-400 font-medium">
           {new Date(paidAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' })}
-        </button>
-      )}
-      {editingDate && (
-        <input
-          type="date"
-          defaultValue={dateValue}
-          autoFocus
-          onChange={e => {
-            if (e.target.value) {
-              const newDate = new Date(e.target.value + 'T12:00:00').toISOString()
-              onDateChange(newDate)
-            }
-          }}
-          onBlur={() => setEditingDate(false)}
-          className="text-xs border border-gray-200 rounded-lg px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-masters-green w-28"
-        />
+        </span>
       )}
       <button
         onClick={() => setOpen(o => !o)}
@@ -1356,60 +1296,42 @@ function PaymentsTab({ profiles, entries }) {
   const [search, setSearch] = useState('')
   const [unpaidFilter, setUnpaidFilter] = useState(true)
   const [editingProfile, setEditingProfile] = useState(null)
-  const [sortBy, setSortBy] = useState('newest') // 'newest', 'oldest', 'lastName'
-  const [editingNote, setEditingNote] = useState(null) // entry.id being edited
-  const [noteText, setNoteText] = useState('')
+  const [emailCopied, setEmailCopied] = useState(false)
+  const paid = profiles.filter(p => p.hasPaid).length
+  const unpaidCount = profiles.length - paid
 
-  const profileMap = {}
-  profiles.forEach(p => { profileMap[p.id] = p })
+  const copyEmails = () => {
+    const emails = profiles.map(p => p.email).filter(Boolean)
+    if (emails.length === 0) return
+    navigator.clipboard.writeText(emails.join(', '))
+    setEmailCopied(true)
+    setTimeout(() => setEmailCopied(false), 2000)
+  }
 
-  const paid = entries.filter(e => e.hasPaid).length
-  const unpaidCount = entries.length - paid
-
-  const filtered = entries.filter(e => {
-    if (unpaidFilter && e.hasPaid) return false
-    const prof = profileMap[e.userId] || {}
+  const filtered = profiles.filter(p => {
+    if (unpaidFilter && p.hasPaid) return false
     const q = search.toLowerCase()
-    return !q || prof.firstName?.toLowerCase().includes(q) || prof.lastName?.toLowerCase().includes(q) || prof.email?.toLowerCase().includes(q) || e.entryName?.toLowerCase().includes(q)
-  }).sort((a, b) => {
-    if (sortBy === 'lastName') {
-      const aLast = (profileMap[a.userId]?.lastName || '').toLowerCase()
-      const bLast = (profileMap[b.userId]?.lastName || '').toLowerCase()
-      return aLast.localeCompare(bLast) || (a.entryNumber || 0) - (b.entryNumber || 0)
-    }
-    // Sort by entry timestamp
-    const aTime = a.createdAt?.toDate?.() || a.createdAt?.seconds ? new Date(a.createdAt.seconds * 1000) : new Date(a.createdAt || 0)
-    const bTime = b.createdAt?.toDate?.() || b.createdAt?.seconds ? new Date(b.createdAt.seconds * 1000) : new Date(b.createdAt || 0)
-    return sortBy === 'oldest' ? aTime - bTime : bTime - aTime
+    return !q || p.firstName?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q) || p.email?.toLowerCase().includes(q)
   })
 
-  const setPaymentMethod = async (entryId, method) => {
+  const togglePastWinner = async (profileId, isPastWinner) => {
+    await setDoc(doc(db, 'profiles', profileId), { isPastWinner }, { merge: true })
+  }
+
+  const togglePaid = async (profileId, hasPaid) => {
+    await updateDoc(doc(db, 'profiles', profileId), {
+      hasPaid,
+      paidAt: hasPaid ? new Date().toISOString() : null
+    })
+  }
+
+  const setPaymentMethod = async (profileId, method) => {
     const hasPaid = method !== ''
-    try {
-      await setDoc(doc(db, 'entries', entryId), {
-        paymentType: method,
-        hasPaid,
-        paidAt: hasPaid ? (new Date().toISOString()) : null
-      }, { merge: true })
-    } catch (err) {
-      alert('Payment update failed: ' + err.message)
-    }
-  }
-
-  const updatePaymentDate = async (entryId, newDate) => {
-    try {
-      await setDoc(doc(db, 'entries', entryId), { paidAt: newDate }, { merge: true })
-    } catch (err) {
-      alert('Date update failed: ' + err.message)
-    }
-  }
-
-  const savePaymentNote = async (entryId, note) => {
-    try {
-      await setDoc(doc(db, 'entries', entryId), { paymentNote: note }, { merge: true })
-    } catch (err) {
-      alert('Note save failed: ' + err.message)
-    }
+    await setDoc(doc(db, 'profiles', profileId), {
+      paymentType: method,
+      hasPaid,
+      paidAt: hasPaid ? (new Date().toISOString()) : null
+    }, { merge: true })
   }
 
   return (
@@ -1424,8 +1346,10 @@ function PaymentsTab({ profiles, entries }) {
       <div className="bg-white rounded-xl border border-masters-light p-3 mb-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-bold text-masters-dark">{paid}/{entries.length} paid</span>
-            <span className="text-xs text-gray-400">{entries.length > 0 ? Math.round((paid/entries.length)*100) : 0}%</span>
+            <span className="text-sm font-bold text-masters-dark">{paid}/{profiles.length} paid</span>
+            <span className="text-xs text-gray-400">{profiles.length > 0 ? Math.round((paid/profiles.length)*100) : 0}%</span>
+            <span className="text-xs text-gray-300">·</span>
+            <span className="text-xs text-gray-400">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>
           </div>
           {/* Toggle slider */}
           <button onClick={() => setUnpaidFilter(f => !f)}
@@ -1440,103 +1364,69 @@ function PaymentsTab({ profiles, entries }) {
         </div>
         <div className="w-full bg-gray-100 rounded-full h-2">
           <div className="bg-masters-green h-2 rounded-full transition-all"
-            style={{width: `${entries.length > 0 ? (paid/entries.length)*100 : 0}%`}} />
+            style={{width: `${profiles.length > 0 ? (paid/profiles.length)*100 : 0}%`}} />
         </div>
+        <button onClick={copyEmails}
+          className="mt-2 w-full text-xs font-semibold py-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-masters-green transition-colors">
+          {emailCopied ? '✓ Copied!' : `Copy All Emails (${profiles.filter(p => p.email).length})`}
+        </button>
       </div>
-      <div className="relative mb-3">
+      <div className="relative mb-4">
         <Search size={14} className="absolute left-3 top-3 text-gray-400" />
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, team..."
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search entrants..."
           className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
       </div>
-      <div className="flex gap-1.5 mb-3">
-        {[
-          { key: 'newest', label: 'Newest' },
-          { key: 'oldest', label: 'Oldest' },
-          { key: 'lastName', label: 'Last Name' },
-        ].map(opt => (
-          <button key={opt.key} onClick={() => setSortBy(opt.key)}
-            className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors ${sortBy === opt.key ? 'bg-masters-green text-white border-masters-green' : 'bg-white border-gray-200 text-gray-500 hover:border-masters-green/40'}`}>
-            {opt.label}
-          </button>
-        ))}
-      </div>
       <div className="space-y-2">
-        {filtered.map(entry => {
-          const prof = profileMap[entry.userId] || {}
-          const hasProfile = prof.firstName || prof.lastName
-          const isEditingNote = editingNote === entry.id
+        {filtered.map(p => {
+          const teamCount = entries.filter(e => e.userId === p.id).length
           return (
-          <div key={entry.id} className={`rounded-xl border ${entry.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-            <div className="flex items-center gap-2.5 px-3 py-2.5">
-              {/* Name + team */}
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {hasProfile
-                    ? <div className="flex items-center gap-1.5 min-w-0">
-                        <p className="font-semibold text-sm text-gray-800 truncate">{prof.firstName} {prof.lastName}</p>
-                        <button onClick={() => setEditingProfile({ id: entry.userId, firstName: prof.firstName || '', lastName: prof.lastName || '', email: prof.email })}
-                          className="text-gray-300 hover:text-masters-green flex-shrink-0"><Edit2 size={12} /></button>
-                      </div>
-                    : <button onClick={() => setEditingProfile({ id: entry.userId, firstName: '', lastName: '', email: prof.email || '' })}
-                        className="flex items-center gap-1 text-sm text-orange-400 font-medium truncate hover:text-orange-600">
-                        <AlertTriangle size={13} className="flex-shrink-0" />
-                        <span className="truncate">{prof.email || 'No name/email'}</span>
-                      </button>
-                  }
-                </div>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  {entry.entryName && (
-                    <p className="text-xs text-gray-400 truncate">{entry.entryName}</p>
-                  )}
-                  {/* Note indicator / toggle */}
-                  <button onClick={() => {
-                      if (isEditingNote) { setEditingNote(null) }
-                      else { setEditingNote(entry.id); setNoteText(entry.paymentNote || '') }
-                    }}
-                    className={`flex-shrink-0 transition-colors ${entry.paymentNote ? 'text-masters-green' : 'text-gray-300 hover:text-gray-500'}`}
-                    title={entry.paymentNote || 'Add note'}>
-                    <Edit2 size={10} />
-                  </button>
-                  {entry.paymentNote && !isEditingNote && (
-                    <p className="text-xs text-masters-green/70 italic truncate">{entry.paymentNote}</p>
-                  )}
-                </div>
-              </div>
-              {/* Date + payment chip */}
-              <PaymentChip
-                entryId={entry.id}
-                paymentType={entry.paymentType}
-                hasPaid={entry.hasPaid}
-                paidAt={entry.paidAt}
-                onSet={val => setPaymentMethod(entry.id, val)}
-                onDateChange={date => updatePaymentDate(entry.id, date)}
-              />
-            </div>
-            {/* Editable note row */}
-            {isEditingNote && (
-              <div className="flex gap-2 px-3 pb-2.5">
-                <input
-                  value={noteText}
-                  onChange={e => setNoteText(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') { savePaymentNote(entry.id, noteText); setEditingNote(null) } }}
-                  autoFocus
-                  placeholder="e.g. Paid by Kurt Jensen, owes $10..."
-                  className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green min-w-0"
-                />
-                <button onClick={() => { savePaymentNote(entry.id, noteText); setEditingNote(null) }}
-                  className="px-2.5 py-1.5 bg-masters-green text-white rounded-lg text-xs font-semibold flex-shrink-0">Save</button>
-                {entry.paymentNote && (
-                  <button onClick={() => { savePaymentNote(entry.id, ''); setEditingNote(null) }}
-                    className="px-2 py-1.5 text-xs text-red-400 hover:text-red-600 flex-shrink-0">Clear</button>
+          <div key={p.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+            {/* Name */}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(p.firstName || p.lastName)
+                  ? <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="font-semibold text-sm text-gray-800 truncate">{p.firstName} {p.lastName}</p>
+                      <button onClick={() => setEditingProfile({ id: p.id, firstName: p.firstName || '', lastName: p.lastName || '', email: p.email })}
+                        className="text-gray-300 hover:text-masters-green flex-shrink-0"><Edit2 size={12} /></button>
+                    </div>
+                  : <button onClick={() => setEditingProfile({ id: p.id, firstName: '', lastName: '', email: p.email })}
+                      className="flex items-center gap-1 text-sm text-orange-400 font-medium truncate hover:text-orange-600">
+                      <AlertTriangle size={13} className="flex-shrink-0" />
+                      <span className="truncate">{p.email || 'No name/email'}</span>
+                    </button>
+                }
+                {teamCount > 0 && (
+                  <span className="text-xs bg-masters-green/10 text-masters-green font-bold px-1.5 py-0.5 rounded-full flex-shrink-0">
+                    {teamCount}
+                  </span>
                 )}
               </div>
-            )}
+              {/* Entry names */}
+              {(() => {
+                const userEntries = entries.filter(e => e.userId === p.id)
+                if (!userEntries.length) return null
+                return (
+                  <p className="text-xs text-gray-400 mt-0.5 truncate">
+                    {userEntries.map(e => e.entryName).filter(Boolean).join(' · ')}
+                  </p>
+                )
+              })()}
+            </div>
+            {/* Date + payment chip */}
+            <PaymentChip
+              profileId={p.id}
+              paymentType={p.paymentType}
+              hasPaid={p.hasPaid}
+              paidAt={p.paidAt}
+              onSet={val => setPaymentMethod(p.id, val)}
+            />
           </div>
           )
         })}
         {filtered.length === 0 && (
           <p className="text-center text-gray-400 py-8 text-sm">
-            {unpaidFilter ? 'Everyone has paid! 🎉' : 'No entries yet'}
+            {unpaidFilter ? 'Everyone has paid! 🎉' : 'No entrants yet'}
           </p>
         )}
       </div>
@@ -1820,30 +1710,10 @@ function RostersTab({ entries, profiles }) {
                 )}
                 {/* Edit roster button */}
                 <button
-                  onClick={() => {
-                    if (confirm(`Edit roster for "${entry.entryName || 'this entry'}"? This will change the user's picks.`)) {
-                      setEditingRoster(entry)
-                    }
-                  }}
+                  onClick={() => setEditingRoster(entry)}
                   className="flex-shrink-0 p-1 text-gray-300 hover:text-masters-green transition-colors ml-auto"
                   title="Edit picks">
                   <Edit2 size={13} />
-                </button>
-                {/* Delete roster button */}
-                <button
-                  onClick={async () => {
-                    const prof = profileMap[entry.userId] || {}
-                    const owner = [prof.firstName, prof.lastName].filter(Boolean).join(' ') || entry.userId?.slice(0,8)
-                    if (!confirm(`Delete "${entry.entryName || 'Unnamed'}" by ${owner}?\n\nThis permanently removes the entry and all picks.`)) return
-                    try {
-                      await deleteDoc(doc(db, 'entries', entry.id))
-                    } catch (err) {
-                      alert('Delete failed: ' + err.message)
-                    }
-                  }}
-                  className="flex-shrink-0 p-1 text-gray-300 hover:text-red-500 transition-colors"
-                  title="Delete entry">
-                  <Trash2 size={13} />
                 </button>
               </div>
               {/* Golfer picks — last names only, withdrawn picks highlighted */}
@@ -1877,25 +1747,29 @@ function PayoutBreakdown({ form, setForm, entries }) {
   const topPercent = parseInt(form.topPercentPaid) || 10
   const prizePool = entryFee * totalEntries
 
+  // numPaidBase = 10% default, but user can add extra spots on top
   const numPaidBase = Math.max(1, Math.ceil(totalEntries * (topPercent / 100)))
 
-  // splits array stores dollar amounts directly
+  // splits array drives how many rows show — starts at numPaidBase entries
   const initSplits = () => {
     const saved = form.payoutSplits
     if (saved && saved.length > 0) return saved
-    // Auto-generate sensible defaults
-    if (prizePool === 0) return Array.from({ length: numPaidBase }, () => 0)
-    if (numPaidBase === 1) return [prizePool]
-    if (numPaidBase === 2) return [Math.round(prizePool * 0.6), Math.round(prizePool * 0.4)]
-    if (numPaidBase === 3) return [Math.round(prizePool * 0.5), Math.round(prizePool * 0.3), Math.round(prizePool * 0.2)]
-    return Array.from({ length: numPaidBase }, () => 0)
+    // Auto-generate sensible defaults based on numPaidBase
+    if (numPaidBase === 1) return [100]
+    if (numPaidBase === 2) return [60, 40]
+    if (numPaidBase === 3) return [50, 30, 20]
+    // For larger fields, spread evenly with top-heavy weighting
+    const total = numPaidBase
+    const base = Array.from({ length: total }, (_, i) => Math.max(1, Math.round((total - i) / ((total * (total + 1)) / 2) * 100)))
+    const sum = base.reduce((s, v) => s + v, 0)
+    base[0] += 100 - sum // fix rounding
+    return base
   }
 
   const [splits, setSplits] = useState(initSplits)
-  const numPaid = splits.length
+  const numPaid = splits.length // actual number of paid spots (can exceed numPaidBase)
 
   const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
-  const remaining = prizePool - splitSum
 
   const addSplit = () => {
     const newSplits = [...splits, 0]
@@ -1964,24 +1838,36 @@ function PayoutBreakdown({ form, setForm, entries }) {
         <div>
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-bold text-gray-500 tracking-wider">Payout Breakdown</p>
-            <p className="text-xs text-gray-400">Enter dollar amounts</p>
+            <p className="text-xs text-gray-400">Edit % or $ — both update together</p>
           </div>
           <div className="space-y-2 mb-3">
-            {splits.map((amount, i) => {
-              const pct = prizePool > 0 ? ((parseFloat(amount) || 0) / prizePool * 100) : 0
+            {splits.map((pct, i) => {
+              const amount = splitSum > 0 ? Math.round(((parseFloat(pct)||0) / splitSum) * prizePool) : 0
               return (
                 <div key={i} className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-masters-dark w-7 flex-shrink-0">{ordinal(i + 1)}</span>
                   <div className="flex-1 bg-gray-100 rounded-full h-2 relative overflow-hidden">
                     <div className="h-2 rounded-full bg-masters-green transition-all"
-                      style={{ width: `${Math.min(pct, 100)}%` }} />
+                      style={{ width: `${splitSum > 0 ? (pct / splitSum) * 100 : 0}%` }} />
                   </div>
+                  <input type="number" value={pct === 0 ? '' : pct} min="0" max="100"
+                    placeholder="0"
+                    onChange={e => updateSplit(i, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                    className="w-12 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
+                  <span className="text-xs text-gray-400 flex-shrink-0">%</span>
+                  <span className="text-xs text-gray-300 flex-shrink-0">/</span>
                   <span className="text-xs text-gray-400 flex-shrink-0">$</span>
                   <input type="number" value={amount === 0 ? '' : amount} min="0"
                     placeholder="0"
-                    onChange={e => updateSplit(i, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-                    className="w-16 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
-                  <span className="text-xs text-gray-300 w-10 text-right flex-shrink-0">{pct > 0 ? `${pct.toFixed(1)}%` : ''}</span>
+                    onChange={e => {
+                      // Convert $ amount back to % and update
+                      const dollarVal = parseFloat(e.target.value) || 0
+                      if (prizePool > 0) {
+                        const newPct = (dollarVal / prizePool) * splitSum
+                        updateSplit(i, Math.round(newPct * 10) / 10)
+                      }
+                    }}
+                    className="w-14 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
                   {splits.length > 1 && (
                     <button onClick={() => removeSplit(i)} className="text-red-300 hover:text-red-500 flex-shrink-0 ml-0.5">
                       <X size={12} />
@@ -1992,9 +1878,9 @@ function PayoutBreakdown({ form, setForm, entries }) {
             })}
           </div>
           <div className="flex items-center justify-between mt-3">
-            <span className={`text-xs font-semibold ${Math.abs(remaining) < 1 ? 'text-masters-green' : 'text-orange-500'}`}>
-              ${splitSum.toLocaleString()} of ${prizePool.toLocaleString()}
-              {remaining > 0 ? ` — $${remaining.toLocaleString()} unallocated` : remaining < 0 ? ` — $${Math.abs(remaining).toLocaleString()} over` : ' ✓'}
+            <span className={`text-xs font-semibold ${Math.abs(splitSum - 100) < 0.5 ? 'text-masters-green' : 'text-orange-500'}`}>
+              Total: {splitSum.toFixed(1)}%
+              {Math.abs(splitSum - 100) > 0.5 ? ' — adjust to reach 100%' : ' ✓'}
             </span>
             <button onClick={addSplit}
               className="flex items-center gap-1 text-xs font-semibold text-masters-green hover:text-masters-dark border border-masters-green/30 hover:border-masters-green px-2.5 py-1.5 rounded-lg transition-colors">
@@ -2005,160 +1891,7 @@ function PayoutBreakdown({ form, setForm, entries }) {
       )}
 
       {prizePool === 0 && (
-        <p className="text-xs text-gray-400 text-center py-2">Enter entry fee to set up payouts</p>
-      )}
-    </div>
-  )
-}
-
-// ─── GREEN JACKETS EDITOR ────────────────────────────────────────────────────
-function GreenJacketsEditor() {
-  const [winners, setWinners] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [newName, setNewName] = useState('')
-  const [newYear, setNewYear] = useState(new Date().getFullYear())
-  const [newEmail, setNewEmail] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [editingIdx, setEditingIdx] = useState(null)
-  const [editForm, setEditForm] = useState({ name: '', year: '', email: '' })
-
-  useEffect(() => {
-    const unsub = onSnapshot(doc(db, 'history', 'greenJackets'), snap => {
-      if (snap.exists()) {
-        setWinners((snap.data().winners || []).sort((a, b) => b.year - a.year))
-      }
-      setLoading(false)
-    })
-    return unsub
-  }, [])
-
-  const persist = async (updated) => {
-    setSaving(true)
-    try {
-      await setDoc(doc(db, 'history', 'greenJackets'), { winners: updated })
-    } catch (err) {
-      alert('Save failed: ' + err.message)
-    }
-    setSaving(false)
-  }
-
-  const addWinner = async () => {
-    if (!newName.trim() || !newYear) return
-    const entry = { name: newName.trim(), year: parseInt(newYear) }
-    if (newEmail.trim()) entry.email = newEmail.trim().toLowerCase()
-    const updated = [...winners, entry].sort((a, b) => b.year - a.year)
-    await persist(updated)
-    setNewName('')
-    setNewEmail('')
-  }
-
-  const removeWinner = async (idx) => {
-    const w = winners[idx]
-    if (!confirm(`Remove ${w.name} (${w.year})?`)) return
-    const updated = winners.filter((_, i) => i !== idx)
-    await persist(updated)
-  }
-
-  const startEdit = (idx) => {
-    const w = winners[idx]
-    setEditForm({ name: w.name, year: String(w.year), email: w.email || '' })
-    setEditingIdx(idx)
-  }
-
-  const saveEdit = async () => {
-    if (!editForm.name.trim() || !editForm.year) return
-    const updated = winners.map((w, i) => {
-      if (i !== editingIdx) return w
-      const entry = { name: editForm.name.trim(), year: parseInt(editForm.year) }
-      if (editForm.email.trim()) entry.email = editForm.email.trim().toLowerCase()
-      return entry
-    }).sort((a, b) => b.year - a.year)
-    await persist(updated)
-    setEditingIdx(null)
-  }
-
-  return (
-    <div className="bg-white rounded-2xl border border-masters-light p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <img src="/favicon-96x96.png" alt="jacket" className="w-5 h-5" />
-        <p className="text-xs font-bold text-gray-500 tracking-wider">Past Champions</p>
-      </div>
-      {loading ? (
-        <div className="flex justify-center py-4"><div className="w-6 h-6 border-2 border-masters-green border-t-transparent rounded-full animate-spin" /></div>
-      ) : (
-        <>
-          {winners.length > 0 && (
-            <div className="space-y-1.5 mb-3">
-              {winners.map((w, i) => (
-                editingIdx === i ? (
-                  <div key={`${w.year}-${w.name}-edit`} className="rounded-lg border border-masters-green/30 bg-masters-green/5 p-2.5 space-y-2">
-                    <div className="flex gap-2">
-                      <input value={editForm.name} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
-                        placeholder="Name" className="flex-1 px-2.5 py-1.5 text-sm rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green min-w-0" />
-                      <input type="number" value={editForm.year} onChange={e => setEditForm(f => ({ ...f, year: e.target.value }))}
-                        className="w-16 px-2 py-1.5 text-sm text-center rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green" />
-                    </div>
-                    <div className="flex gap-2">
-                      <input type="email" value={editForm.email} onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))}
-                        onKeyDown={e => e.key === 'Enter' && saveEdit()}
-                        placeholder="Email (optional)" className="flex-1 px-2.5 py-1.5 text-sm rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green min-w-0" />
-                      <button onClick={saveEdit} disabled={saving}
-                        className="px-3 py-1.5 bg-masters-green text-white rounded-lg text-xs font-semibold disabled:opacity-50">Save</button>
-                      <button onClick={() => setEditingIdx(null)}
-                        className="px-2 py-1.5 text-xs text-gray-500 hover:text-gray-700">Cancel</button>
-                    </div>
-                  </div>
-                ) : (
-                  <div key={`${w.year}-${w.name}`} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-masters-green/5">
-                    <span className="text-xs font-bold text-masters-dark/40 w-10">{w.year}</span>
-                    <button onClick={() => startEdit(i)} className="flex-1 min-w-0 text-left hover:bg-masters-green/10 rounded-lg px-1 -mx-1 transition-colors">
-                      <span className="text-sm font-semibold text-masters-dark truncate block">{w.name}</span>
-                      {w.email
-                        ? <span className="text-xs text-gray-400 truncate block">{w.email}</span>
-                        : <span className="text-xs text-gray-300 italic block">tap to add email</span>
-                      }
-                    </button>
-                    <button onClick={() => removeWinner(i)}
-                      className="text-gray-300 hover:text-red-500 flex-shrink-0 transition-colors">
-                      <X size={13} />
-                    </button>
-                  </div>
-                )
-              ))}
-            </div>
-          )}
-          {winners.length === 0 && <p className="text-xs text-gray-400 mb-3">No past champions added yet</p>}
-          <div className="flex flex-col gap-2">
-            <div className="flex gap-2">
-              <input
-                value={newName}
-                onChange={e => setNewName(e.target.value)}
-                placeholder="Winner name"
-                className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 min-w-0"
-              />
-              <input
-                type="number"
-                value={newYear}
-                onChange={e => setNewYear(e.target.value)}
-                className="w-16 px-2 py-2 text-sm text-center rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50"
-              />
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="email"
-                value={newEmail}
-                onChange={e => setNewEmail(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && addWinner()}
-                placeholder="Email (optional)"
-                className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 min-w-0"
-              />
-              <button onClick={addWinner} disabled={saving || !newName.trim()}
-                className="px-3 py-2 bg-masters-green text-white rounded-xl font-semibold text-sm hover:bg-masters-dark transition-colors disabled:opacity-50 flex-shrink-0">
-                {saving ? '…' : '+ Add'}
-              </button>
-            </div>
-          </div>
-        </>
+        <p className="text-xs text-gray-400 text-center py-2">Enter entry fee to see payout breakdown</p>
       )}
     </div>
   )
@@ -2264,9 +1997,6 @@ function SetupTab({ settings, entries }) {
       {/* Prize pool */}
       <PayoutBreakdown form={form} setForm={setForm} entries={entries} />
 
-      {/* Past champions */}
-      <GreenJacketsEditor />
-
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
         <p className="text-sm font-semibold text-amber-700 mb-1">To grant admin access</p>
         <p className="text-xs text-amber-600">Firebase Console → Firestore → profiles → find your user doc → add field <span className="font-mono bg-amber-100 px-1 rounded">isAdmin: true</span></p>
@@ -2312,13 +2042,13 @@ function ResetTournamentCard() {
       // Clear group data
       await setDoc(doc(db, 'settings', 'groups'), { groups: [] })
 
-      // Clear legacy hasPaid on profiles (payment tracking now lives on entries, which are deleted above)
+      // Reset hasPaid on all profiles
       const profilesSnap = await getDocs(collection(db, 'profiles'))
       batch = writeBatch(db)
       count = 0
       profilesSnap.forEach(d => {
-        if (d.data().hasPaid || d.data().paymentType) {
-          batch.update(d.ref, { hasPaid: false, paymentType: '', paymentMethod: '', paymentDate: null, paidAt: null })
+        if (d.data().hasPaid) {
+          batch.update(d.ref, { hasPaid: false, paymentMethod: '', paymentDate: null })
           count++
         }
       })
