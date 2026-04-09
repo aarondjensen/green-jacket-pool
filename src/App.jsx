@@ -8,7 +8,8 @@ import AdminPanel from './pages/AdminPanel'
 import Stats from './pages/Stats'
 import History from './pages/History'
 import Scores from './pages/Scores'
-import { Trophy, Users, BarChart2, Shield, LogOut, Clock, MoreHorizontal, X, ListOrdered } from 'lucide-react'
+import Payouts from './pages/Payouts'
+import { Trophy, Users, BarChart2, Shield, LogOut, Clock, MoreHorizontal, X, ListOrdered, DollarSign } from 'lucide-react'
 import { db, doc, onSnapshot } from './lib/firebase'
 
 function ProtectedRoute({ children }) {
@@ -159,6 +160,12 @@ function Layout({ children }) {
               <div className="absolute bottom-full right-0 z-50 w-48 mb-2">
                 <div className="bg-masters-dark rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
                   <button
+                    onClick={() => { navigate('/payouts'); setShowMore(false) }}
+                    className={`w-full flex items-center gap-3 px-4 py-3.5 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/payouts' ? 'text-masters-gold' : 'text-white/80'}`}>
+                    <DollarSign size={16} />
+                    <span className="font-semibold text-sm">Payouts</span>
+                  </button>
+                  <button
                     onClick={() => { navigate('/history'); setShowMore(false) }}
                     className={`w-full flex items-center gap-3 px-4 py-3.5 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/history' ? 'text-masters-gold' : 'text-white/80'}`}>
                     <Clock size={16} />
@@ -232,6 +239,7 @@ function AppRoutes() {
       <Route path="/my-teams" element={<ProtectedRoute><Layout><MyTeams /></Layout></ProtectedRoute>} />
       <Route path="/stats" element={<ProtectedRoute><Layout><Stats /></Layout></ProtectedRoute>} />
       <Route path="/history" element={<ProtectedRoute><Layout><History /></Layout></ProtectedRoute>} />
+      <Route path="/payouts" element={<ProtectedRoute><Layout><Payouts /></Layout></ProtectedRoute>} />
       <Route path="/scores" element={<ProtectedRoute><Layout><Scores /></Layout></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute><Layout><AdminPanel /></Layout></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
