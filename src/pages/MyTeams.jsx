@@ -141,28 +141,12 @@ function GolferGroup({ group, selected, onSelect, golferScores, isLocked, forceE
   )
 }
 
-function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, golferScores, isLocked, countingCount, profile, existingEntries }) {
+function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, golferScores, isLocked, countingCount, profile }) {
   const playerLabel = (() => {
     const first = profile?.firstName?.[0] || ''
     const last = profile?.lastName || ''
     return first && last ? `${first}. ${last}` : profile?.firstName || ''
   })()
-  // Build a unique default placeholder that doesn't clash with existing entry names
-  const getPlaceholder = () => {
-    const firstName = profile?.firstName || 'Your'
-    const base = `${firstName}'s Picks`
-    const existingNames = (existingEntries || [])
-      .filter(e => e.id !== entry?.id)
-      .map(e => (e.entryName || '').toLowerCase())
-    if (!existingNames.includes(base.toLowerCase())) return base
-    // Find next available number
-    for (let i = 2; i <= 10; i++) {
-      const candidate = `${base} ${i}`
-      if (!existingNames.includes(candidate.toLowerCase())) return candidate
-    }
-    return `${base} ${entryNumber}`
-  }
-  const placeholder = getPlaceholder()
   const defaultName = () => {
     if (entry?.entryName) return entry.entryName.slice(0, 20)
     return '' // Start empty to encourage custom names
@@ -272,6 +256,8 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
 
   // ── Team name prompt screen (new entries only) ────────────────────────────
   if (namingStep) {
+    const firstName = profile?.firstName || 'Your'
+    const placeholder = `${firstName}'s Picks`
     return (
       <div className="max-w-sm mx-auto pt-4 px-4">
         <div className="text-center mb-8">
@@ -322,7 +308,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
         </div>
       )}
       {/* Sticky team header */}
-      <div id="team-sticky-header" className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
+      <div id="team-sticky-header" className="sticky top-0 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-2">
         {/* Row 1: team name + back button */}
         <div className="flex items-center justify-between mb-2">
           <div className="min-w-0 flex-1">
@@ -582,7 +568,7 @@ export default function MyTeams() {
       <div className="max-w-2xl mx-auto">
         <EntryEditor entry={entry} entryNumber={editing} userId={user.uid} groups={groups}
           onSaved={() => setEditing(null)} onCancel={() => setEditing(null)}
-          golferScores={golferScores} isLocked={isLocked} countingCount={countingCount} profile={profile} existingEntries={entries} />
+          golferScores={golferScores} isLocked={isLocked} countingCount={countingCount} profile={profile} />
       </div>
     )
   }
@@ -596,18 +582,13 @@ export default function MyTeams() {
       )}
       <div className="mb-3 flex items-center gap-2 flex-wrap">
         <h2 className="font-display text-2xl text-white">My Teams</h2>
-        {(() => {
-          const paidCount = entries.filter(e => e.hasPaid).length
-          const totalCount = entries.length
-          if (totalCount === 0) return null
-          if (paidCount === totalCount) {
-            return <span className="flex items-center gap-1.5 bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">✓ Paid</span>
-          }
-          if (paidCount > 0) {
-            return <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">{paidCount}/{totalCount} Paid</span>
-          }
-          return <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">Unpaid</span>
-        })()}
+        {allEntries.length > 0 && (profile?.hasPaid
+          ? <span className="flex items-center gap-1.5 bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">
+              ✓ Paid
+              {profile.paymentType && <span className="font-normal opacity-80">via {profile.paymentType}</span>}
+              {profile.paidAt && <span className="font-normal opacity-60">· {new Date(profile.paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>}
+            </span>
+          : <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">Unpaid</span>)}
         {isLocked && (
           <span className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-2.5 py-1 rounded-full">
             <Lock size={11} className="text-amber-500 flex-shrink-0" />
