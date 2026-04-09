@@ -284,20 +284,17 @@ export default function Stats() {
       const jnParts = jn.split(' ')
       const jnFirst = jnParts[0]
       const jnLast = jnParts[jnParts.length - 1]
-      const jEmail = (jacket.email || '').toLowerCase().trim()
 
       const championEntries = rankedEntries.filter(e => {
         const p = profiles[e.userId]
         if (!p) return false
-        // Match by email first
-        const pEmail = (p.email || '').toLowerCase().trim()
-        if (jEmail && pEmail && jEmail === pEmail) return true
-        // Fall back to name matching
         const fullName = `${p.firstName||''} ${p.lastName||''}`.toLowerCase().trim()
         const firstName = (p.firstName||'').toLowerCase().trim()
         const lastName = (p.lastName||'').toLowerCase().trim()
+        // Require both first AND last name to match — prevents false positives
         return fullName === jn ||
-          (firstName === jnFirst && lastName === jnLast)
+          (firstName === jnFirst && lastName === jnLast) ||
+          (lastName === jnLast && jn.includes(lastName) && lastName.length > 3 && firstName === jnFirst)
       })
       return { ...jacket, entries: championEntries }
     }).filter(champ => champ.entries.length > 0)
@@ -526,8 +523,8 @@ export default function Stats() {
               {isLeastBalanced && <span className="text-xs bg-orange-50 text-orange-500 font-semibold px-1.5 py-0.5 rounded-full">Most top-heavy</span>}
             </div>
             <div className="space-y-1.5">
-              {g.golfers.filter(x => x.picks > 0).slice(0, 5).map(gl => (
-                <div key={gl.id} className="flex items-center gap-2">
+              {g.golfers.map(gl => (
+                <div key={gl.id} className={`flex items-center gap-2 ${gl.picks === 0 ? 'opacity-35' : ''}`}>
                   <span className="text-xs font-medium text-gray-700 flex-1 truncate">{gl.name.split(' ').pop()}</span>
                   <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{gl.pct}%</span>
                   <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
