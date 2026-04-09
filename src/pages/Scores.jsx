@@ -360,12 +360,31 @@ export default function Scores() {
     const key = sortCol === 'tot' ? 'totalScore' : sortCol  // rd1, rd2, rd3, rd4, or totalScore
     const dir = sortDir === 'asc' ? 1 : -1
 
+    // Detect whether a player has started playing (not just waiting with a tee time).
+    // For the active round, a player at even par (rd=0) who hasn't teed off looks the
+    // same as one who's playing — we distinguish via thru (hole number vs tee time).
+    const hasPlayerStarted = (s) => {
+      // If they have any non-zero round score, they've clearly started
+      if (s.rd1 !== 0 || s.rd2 !== 0 || s.rd3 !== 0 || s.rd4 !== 0) return true
+      if (s.isCut || s.isWD) return true
+      // Check thru: a hole number or 'F' means they're playing/finished
+      if (/^\d+$/.test(s.thru) || s.thru === 'F') return true
+      // hasStarted flag from Firestore
+      if (s.hasStarted) return true
+      return false
+    }
+
     return players.sort((a, b) => {
       const aCut = a.isCut || a.isWD
       const bCut = b.isCut || b.isWD
       // MC/WD always sink to bottom regardless of sort
       if (aCut && !bCut) return 1
       if (!aCut && bCut) return -1
+      // Players who've started sort above those who haven't
+      const aStarted = hasPlayerStarted(a)
+      const bStarted = hasPlayerStarted(b)
+      if (aStarted && !bStarted) return -1
+      if (!aStarted && bStarted) return 1
       return ((a[key] ?? 0) - (b[key] ?? 0)) * dir
     })
   }, [enriched, search, filter, sortCol, sortDir])
@@ -394,6 +413,9 @@ export default function Scores() {
           </button>
         )}
       </div>
+      {filter === 'myteam' && (
+        <p className="text-right text-white/30 text-xs mb-1">{sorted.length} players shown</p>
+      )}
 
       <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
         {/* Column headers */}
@@ -503,7 +525,7 @@ export default function Scores() {
         })}
       </div>
 
-      {sorted.length > 0 && (
+      {sorted.length > 0 && filter !== 'myteam' && (
         <p className="text-center text-white/30 text-xs mt-3 pb-2">{sorted.length} players shown</p>
       )}
     </div>
