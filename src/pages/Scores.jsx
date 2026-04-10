@@ -403,12 +403,19 @@ export default function Scores() {
       return h * 60 + min
     }
 
-    // Get the tee time for the current active round
+    // Get the tee time for the current active round, falling back to thru
+    // (between rounds, thru resets to the next round's tee time)
     const getActiveTeeTime = (s) => {
-      if (activeRound === 1) return parseTeeTime(s.teeTime1)
-      if (activeRound === 2) return parseTeeTime(s.teeTime2)
-      if (activeRound === 3) return parseTeeTime(s.teeTime3)
-      return parseTeeTime(s.teeTime4)
+      let tt = 9999
+      if (activeRound === 1) tt = parseTeeTime(s.teeTime1)
+      else if (activeRound === 2) tt = parseTeeTime(s.teeTime2)
+      else if (activeRound === 3) tt = parseTeeTime(s.teeTime3)
+      else tt = parseTeeTime(s.teeTime4)
+      // If no dedicated tee time field, thru often contains it between rounds
+      if (tt === 9999 && s.thru && !/^\d+$/.test(s.thru) && s.thru !== 'F' && s.thru !== '-') {
+        tt = parseTeeTime(s.thru)
+      }
+      return tt
     }
 
     // Is the user sorting by a round column?
