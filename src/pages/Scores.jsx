@@ -420,6 +420,10 @@ export default function Scores() {
 
     // Is the user sorting by a round column?
     const sortingByRound = sortCol !== 'tot'
+    // Which round number is being sorted? e.g. 'rd1' -> 1, 'rd2' -> 2
+    const sortRoundNum = sortingByRound ? parseInt(sortCol.replace('rd', '')) : 0
+    // Is the sorted round a completed/past round (not the active one)?
+    const sortingCompletedRound = sortingByRound && sortRoundNum < activeRound
 
     return players.sort((a, b) => {
       const aCut = a.isCut || a.isWD
@@ -429,7 +433,11 @@ export default function Scores() {
       if (!aCut && bCut) return -1
 
       if (sortingByRound) {
-        // When sorting by a round column: players on the course first, then by score,
+        if (sortingCompletedRound) {
+          // Completed round — everyone has a score, just sort by it
+          return ((a[key] ?? 0) - (b[key] ?? 0)) * dir
+        }
+        // Active round: players on the course first, then by score,
         // then not-started players sorted by tee time
         const aOnCourse = isOnCourse(a)
         const bOnCourse = isOnCourse(b)
