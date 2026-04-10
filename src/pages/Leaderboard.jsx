@@ -459,14 +459,15 @@ export default function Leaderboard() {
         </>
       )}
 
-      {/* Back to top */}
+      {/* Back to top — positioned via sticky so it stays within the scroll container */}
       {showBackToTop && (
-        <button onClick={scrollToTop}
-          className="fixed bottom-24 right-4 z-30 px-3 py-2 rounded-full bg-masters-green/90 backdrop-blur-sm shadow-lg flex items-center gap-1.5 text-white text-xs font-semibold transition-all"
-          style={{ animation: 'fadeInDown 0.2s ease-out' }}>
-          <ArrowUp size={14} />
-          Top
-        </button>
+        <div className="sticky bottom-4 z-30 flex justify-end pr-2 pointer-events-none" style={{marginTop: '-2.5rem'}}>
+          <button onClick={scrollToTop}
+            className="pointer-events-auto px-3 py-2 rounded-full bg-masters-green shadow-lg flex items-center gap-1.5 text-white text-xs font-semibold">
+            <ArrowUp size={14} />
+            Top
+          </button>
+        </div>
       )}
 
     </div>
