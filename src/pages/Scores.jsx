@@ -369,32 +369,84 @@ export default function Scores() {
     const key = sortCol === 'tot' ? 'totalScore' : sortCol  // rd1, rd2, rd3, rd4, or totalScore
     const dir = sortDir === 'asc' ? 1 : -1
 
-    // Detect whether a player has started playing (not just waiting with a tee time).
-    // For the active round, a player at even par (rd=0) who hasn't teed off looks the
-    // same as one who's playing — we distinguish via thru (hole number vs tee time).
-    const hasPlayerStarted = (s) => {
-      // If they have any non-zero round score, they've clearly started
-      if (s.rd1 !== 0 || s.rd2 !== 0 || s.rd3 !== 0 || s.rd4 !== 0) return true
+    // Has this player started the tournament at all? (completed at least 1 hole ever)
+    // Different from "currently on the course" — a player who finished R1 at E and is
+    // waiting for R2 tee time HAS started the tournament.
+    const hasTourneyScore = (s) => {
       if (s.isCut || s.isWD) return true
-      // Check thru: a hole number or 'F' means they're playing/finished
-      if (/^\d+$/.test(s.thru) || s.thru === 'F') return true
-      // hasStarted flag from Firestore
+      if (s.rd1 !== 0 || s.rd2 !== 0 || s.rd3 !== 0 || s.rd4 !== 0) return true
       if (s.hasStarted) return true
+      if (/^\d+$/.test(s.thru) || s.thru === 'F') return true
+      // E at totalScore=0 with a tee time could be "finished R1 at E" or "hasn't teed off".
+      // If anyone in the field has R2 data, then everyone has completed R1.
+      if (s.totalScore === 0 && rd2Started) return true
       return false
     }
+
+    // Is this player currently on the course for the active round?
+    const isOnCourse = (s) => {
+      if (s.isCut || s.isWD) return false
+      if (/^\d+$/.test(s.thru)) return true  // thru is a hole number
+      if (s.thru === 'F') return true         // finished current round
+      return false
+    }
+
+    const parseTeeTime = (t) => {
+      if (!t) return 9999
+      const m = String(t).match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i)
+      if (!m) return 9999
+      let h = parseInt(m[1])
+      const min = parseInt(m[2])
+      const ampm = (m[3] || '').toUpperCase()
+      if (ampm === 'PM' && h < 12) h += 12
+      if (ampm === 'AM' && h === 12) h = 0
+      return h * 60 + min
+    }
+
+    // Get the tee time for the current active round
+    const getActiveTeeTime = (s) => {
+      if (activeRound === 1) return parseTeeTime(s.teeTime1)
+      if (activeRound === 2) return parseTeeTime(s.teeTime2)
+      if (activeRound === 3) return parseTeeTime(s.teeTime3)
+      return parseTeeTime(s.teeTime4)
+    }
+
+    // Is the user sorting by a round column?
+    const sortingByRound = sortCol !== 'tot'
 
     return players.sort((a, b) => {
       const aCut = a.isCut || a.isWD
       const bCut = b.isCut || b.isWD
-      // MC/WD always sink to bottom regardless of sort
+      // MC/WD always sink to bottom
       if (aCut && !bCut) return 1
       if (!aCut && bCut) return -1
-      // Players who've started sort above those who haven't
-      const aStarted = hasPlayerStarted(a)
-      const bStarted = hasPlayerStarted(b)
-      if (aStarted && !bStarted) return -1
-      if (!aStarted && bStarted) return 1
-      return ((a[key] ?? 0) - (b[key] ?? 0)) * dir
+
+      if (sortingByRound) {
+        // When sorting by a round column: players on the course first, then by score,
+        // then not-started players sorted by tee time
+        const aOnCourse = isOnCourse(a)
+        const bOnCourse = isOnCourse(b)
+        if (aOnCourse && !bOnCourse) return -1
+        if (!aOnCourse && bOnCourse) return 1
+        if (!aOnCourse && !bOnCourse) {
+          // Both not on course — sort by tee time
+          return getActiveTeeTime(a) - getActiveTeeTime(b)
+        }
+        // Both on course — sort by round score
+        return ((a[key] ?? 0) - (b[key] ?? 0)) * dir
+      } else {
+        // Sorting by TOT: players with a tournament score sort above those without
+        const aHasScore = hasTourneyScore(a)
+        const bHasScore = hasTourneyScore(b)
+        if (aHasScore && !bHasScore) return -1
+        if (!aHasScore && bHasScore) return 1
+        if (!aHasScore && !bHasScore) {
+          // Neither has started — sort by tee time
+          return getActiveTeeTime(a) - getActiveTeeTime(b)
+        }
+        // Both have scores — sort by totalScore
+        return ((a.totalScore ?? 0) - (b.totalScore ?? 0)) * dir
+      }
     })
   }, [enriched, search, filter, sortCol, sortDir])
 
