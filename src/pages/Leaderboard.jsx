@@ -462,9 +462,10 @@ export default function Leaderboard() {
       {/* Back to top */}
       {showBackToTop && (
         <button onClick={scrollToTop}
-          className="fixed bottom-24 right-4 z-30 w-10 h-10 rounded-full bg-masters-dark/80 backdrop-blur-sm border border-white/10 shadow-lg flex items-center justify-center text-white/60 hover:text-white transition-all"
+          className="fixed bottom-24 right-4 z-30 px-3 py-2 rounded-full bg-masters-green/90 backdrop-blur-sm shadow-lg flex items-center gap-1.5 text-white text-xs font-semibold transition-all"
           style={{ animation: 'fadeInDown 0.2s ease-out' }}>
-          <ArrowUp size={18} />
+          <ArrowUp size={14} />
+          Top
         </button>
       )}
 
