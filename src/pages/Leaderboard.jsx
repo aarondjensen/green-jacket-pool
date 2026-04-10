@@ -120,6 +120,11 @@ export default function Leaderboard() {
 
   const worstRoundScores = useMemo(() => computeWorstRoundScores(syncMeta, rawScores), [syncMeta, rawScores])
 
+  // Has anyone in the field completed a hole? If so, the tournament is underway.
+  const tourneyStarted = useMemo(() => rawScores.some(s =>
+    s.rd1 !== 0 || /^\d+$/.test(s.thru) || s.thru === 'F' || s.isCut || s.isWD
+  ), [rawScores])
+
   const countingCount = settings.countingPlayers || 6
   const mcPenaltyRule = settings.mcPenaltyRule || 'worstPlusOne'
   // Drive prizeCount from the actual number of payout splits configured in admin
@@ -402,14 +407,15 @@ export default function Leaderboard() {
                           {counting.map((p, i) => {
                             const isMC = p.isCut || p.isWD
 
-                            // Score line: show for anyone who has started the tournament
-                            // hasStarted from Firestore is preferred; fall back to round data signals
-                            const started = p.hasStarted
-                              || /^\d+$/.test(p.thru)
-                              || p.rd1 !== 0 || p.rd2 !== 0 || p.rd3 !== 0 || p.rd4 !== 0
-                            const scoreDisplay = isMC
-                              ? fmtScore(p.totalScore)
-                              : started ? fmtScore(p.totalScore) : null
+                            // Score: always show unless the player hasn't teed off for R1.
+                            // A player has NOT started R1 if: totalScore is 0, no round data, and thru is a tee time (not a hole number or 'F').
+                            const notStartedR1 = !isMC
+                              && p.totalScore === 0
+                              && p.rd1 === 0 && p.rd2 === 0 && p.rd3 === 0 && p.rd4 === 0
+                              && !p.hasStarted
+                              && !/^\d+$/.test(p.thru)
+                              && p.thru !== 'F'
+                            const scoreDisplay = notStartedR1 ? null : fmtScore(p.totalScore)
 
                             // Sub-line: MC/WD label, Thru X (in progress), F (finished), tee time, nothing
                             // Strip AM/PM from tee times for compact display
