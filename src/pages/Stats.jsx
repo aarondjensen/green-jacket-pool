@@ -11,6 +11,8 @@ const ordinal = (n) => {
 
 const fmtScore = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'E'; return n > 0 ? `+${n}` : `${n}` }
 const scoreColor = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-600' : 'text-gray-800' }
+// Score color for dark header backgrounds (SectionCard titles)
+const headerScoreColor = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'text-white/70'; return n < 0 ? 'text-red-400' : 'text-white/70' }
 
 // Format golfer score with MC/WD status + effective score in parens
 const fmtGolferScore = (score) => {
@@ -650,7 +652,7 @@ export default function Stats() {
         const totalPicks = favoritesRoster.length
         const cols = totalPicks <= 4 ? totalPicks : totalPicks <= 8 ? 4 : 5
         return (
-          <SectionCard title="Favorites Roster" right={<span className={`text-lg font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span>}>
+          <SectionCard title="Favorites Roster" right={<span className={`text-lg font-bold font-display ${headerScoreColor(total)}`}>{fmtScore(total)}</span>}>
             <div className="px-3 pt-2.5 pb-3">
               <div className="grid gap-x-2 gap-y-3" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
                 {favoritesRoster.map(({ golfer, groupName }) => {
@@ -692,7 +694,7 @@ export default function Stats() {
         const totalPicks = optimalRoster.length
         const cols = totalPicks <= 4 ? totalPicks : totalPicks <= 8 ? 4 : 5
         return (
-          <SectionCard title="Optimal Roster" right={<span className={`text-lg font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span>}>
+          <SectionCard title="Optimal Roster" right={<span className={`text-lg font-bold font-display ${headerScoreColor(total)}`}>{fmtScore(total)}</span>}>
             <div className="px-3 pt-2.5 pb-3">
               <div className="grid gap-x-2 gap-y-3" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
                 {optimalRoster.map(({ golfer, groupName }) => {
