@@ -232,10 +232,39 @@ export default function Stats() {
       return ranked.map(golfer => ({ groupName: g.name, golfer }))
     }).filter(g => g.golfer)
 
-    return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, favoritesRoster, mostBalancedGroup, leastBalancedGroup, sm }
+    // Count how many players made the cut per roster
+    const totalPicksPerRoster = groups.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0)
+    const cutBreakdown = (() => {
+      if (!isActive) return []
+      // Check if any cuts have happened
+      const anyCuts = Object.values(sm).some(s => s.isCut || s.isWD)
+      if (!anyCuts) return []
+
+      const counts = {}
+      for (let i = 0; i <= totalPicksPerRoster; i++) counts[i] = 0
+
+      entries.forEach(e => {
+        const ids = e.golferIds || []
+        let madeCut = 0
+        ids.forEach(id => {
+          const g = allGolfers.find(x => x.id === id)
+          if (!g) return
+          const s = lookup(g.name, sm)
+          if (!s || (!s.isCut && !s.isWD)) madeCut++
+        })
+        const capped = Math.min(madeCut, totalPicksPerRoster)
+        counts[capped] = (counts[capped] || 0) + 1
+      })
+
+      return Object.entries(counts)
+        .map(([made, count]) => ({ made: parseInt(made), count, pct: totalEntries > 0 ? Math.round((count / totalEntries) * 100) : 0 }))
+        .sort((a, b) => b.made - a.made)
+    })()
+
+    return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, favoritesRoster, cutBreakdown, totalPicksPerRoster, mostBalancedGroup, leastBalancedGroup, sm }
   }, [scoreMap, allGolfers, pickCounts, totalEntries, groups, entries, countingCount, mcPenaltyRule, worstRoundScores, isActive])
 
-  const { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, favoritesRoster, mostBalancedGroup, leastBalancedGroup, sm } = derived
+  const { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, favoritesRoster, cutBreakdown, totalPicksPerRoster, mostBalancedGroup, leastBalancedGroup, sm } = derived
 
   const myEntries = useMemo(() => user ? entries.filter(e => e.userId === user.uid) : [], [user, entries])
   const myEntry = myEntries[0] || null
@@ -582,6 +611,26 @@ export default function Stats() {
                 {g.name.split(' ').pop()}
                 <span className={`ml-1 text-xs font-bold ${scoreColor(g.score.totalScore)}`}>{fmtScore(g.score.totalScore)}</span>
               </span>
+            ))}
+          </div>
+        </SectionCard>
+      )}
+
+      {/* Made Cuts */}
+      {cutBreakdown.length > 0 && (
+        <SectionCard title="Made Cuts" icon={Award}>
+          <div className="px-4 py-2.5">
+            {cutBreakdown.map(({ made, count, pct }) => (
+              <div key={made} className={`flex items-center gap-2 py-1.5 ${count === 0 ? 'opacity-30' : ''}`}>
+                <span className="text-xs font-bold text-masters-dark w-10 flex-shrink-0">{made}/{totalPicksPerRoster}</span>
+                <div className="flex-1 bg-gray-200/60 rounded-full h-2.5 overflow-hidden">
+                  <div className="h-2.5 rounded-full bg-masters-green/70 transition-all"
+                    style={{ width: `${pct}%` }} />
+                </div>
+                <span className="text-xs text-gray-500 font-semibold w-14 text-right flex-shrink-0">
+                  {count} ({pct}%)
+                </span>
+              </div>
             ))}
           </div>
         </SectionCard>
