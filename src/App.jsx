@@ -29,6 +29,10 @@ function Layout({ children }) {
   const navigate = useNavigate()
   const [showMore, setShowMore] = useState(false)
 
+  // Detect if running as installed PWA (home screen) vs in-browser
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches
+    || window.navigator.standalone === true
+
   // ── Pull-to-refresh ──────────────────────────────────────────────────────
   const [pullY, setPullY] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
@@ -127,7 +131,8 @@ function Layout({ children }) {
       )}
 
       {/* Bottom nav — part of flex layout, never scrolls */}
-      <div className="flex-shrink-0 bg-masters-dark border-t border-white/10 shadow-lg z-50 relative">
+      <div className="flex-shrink-0 bg-masters-dark border-t border-white/10 shadow-lg z-50 relative"
+        style={{ paddingBottom: isStandalone ? 0 : 'max(env(safe-area-inset-bottom), 1rem)' }}>
         <div className="max-w-2xl mx-auto flex items-end">
           {navItems.map(({ to, label, icon: Icon, isCenter }) => {
             const isActive = !showMore && location.pathname.startsWith(to)
