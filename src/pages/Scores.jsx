@@ -316,7 +316,19 @@ export default function Scores() {
   const rd2Started = activeOnly.some(s => s.rd2 !== 0)
   const rd3Started = activeOnly.some(s => s.rd3 !== 0 || s.rd4 !== 0)
   const rd4Started = activeOnly.some(s => s.rd4 !== 0)
-  const activeRound = rd4Started ? 4 : rd3Started ? 3 : rd2Started ? 2 : 1
+
+  // Detect if a round is fully complete (no one is currently on the course).
+  // Between rounds, thru resets to next round's tee time for everyone — no one has a hole number in thru.
+  const anyoneOnCourse = activeOnly.some(s => /^\d+$/.test(s.thru))
+
+  // If no one is on the course but a round has scores, that round is complete.
+  // Bump activeRound to the next round so fmtRoundCell treats finished rounds as non-active.
+  const activeRound = (() => {
+    if (rd4Started) return anyoneOnCourse ? 4 : 4  // R4 is always the last
+    if (rd3Started) return anyoneOnCourse ? 3 : 4
+    if (rd2Started) return anyoneOnCourse ? 2 : 3
+    return anyoneOnCourse ? 1 : 1  // R1 not yet complete or hasn't started
+  })()
 
   const worstScores = useMemo(() => {
     const fromMeta = {
