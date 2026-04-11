@@ -639,16 +639,18 @@ export default function Stats() {
       {/* Favorites Roster — most picked per group */}
       {favoritesRoster.length > 0 && (() => {
         const sorted = [...favoritesRoster].sort((a, b) => {
-          const aScore = a.golfer.score?.totalScore ?? 0
-          const bScore = b.golfer.score?.totalScore ?? 0
+          const aScore = a.golfer.score ? mcEffectiveScore(a.golfer.score) : 0
+          const bScore = b.golfer.score ? mcEffectiveScore(b.golfer.score) : 0
           return aScore - bScore
         })
         const countingIds = new Set(sorted.slice(0, countingCount).map(x => x.golfer.id))
-        const total = sorted.slice(0, countingCount).reduce((sum, {golfer}) => sum + (golfer.score?.totalScore ?? 0), 0)
+        const total = sorted.slice(0, countingCount).reduce((sum, {golfer}) => {
+          return sum + (golfer.score ? mcEffectiveScore(golfer.score) : 0)
+        }, 0)
         const totalPicks = favoritesRoster.length
         const cols = totalPicks <= 4 ? totalPicks : totalPicks <= 8 ? 4 : 5
         return (
-          <SectionCard title="Favorites Roster" right={isActive ? <span className={`text-lg font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span> : null}>
+          <SectionCard title="Favorites Roster" right={<span className={`text-lg font-bold font-display ${scoreColor(total)}`}>{fmtScore(total)}</span>}>
             <div className="px-3 pt-2.5 pb-3">
               <div className="grid gap-x-2 gap-y-3" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
                 {favoritesRoster.map(({ golfer, groupName }) => {
