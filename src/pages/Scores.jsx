@@ -34,16 +34,14 @@ const roundColor = (val, isWorst, teeTime = false) => {
   if (isWorst) return 'text-orange-500 font-bold'
   if (val === null || val === undefined) return 'text-gray-300'
   if (val < 0) return 'text-red-500 font-semibold'
-  if (val > 0) return 'text-gray-800 font-semibold'
-  return 'text-gray-500'
+  return 'text-gray-800 font-semibold'
 }
 
 const totalColor = (s) => {
   if (!s || s.isCut || s.isWD) return 'text-gray-400 font-semibold'
   const n = Number(s.totalScore)
   if (n < 0) return 'text-red-500 font-bold'
-  if (n > 0) return 'text-gray-800 font-bold'
-  return 'text-gray-600 font-bold'
+  return 'text-gray-800 font-bold'
 }
 
 const lastName = (full) => {
@@ -578,7 +576,7 @@ export default function Scores() {
                 <span className={`text-xs text-center whitespace-nowrap ${roundColor(s.rd1, false, isTeeTimeCell(s.rd1, activeRound === 1, s.thru, isMC, s.teeTime1))}`}>{fmtRoundCell(s.rd1, activeRound === 1, s.thru, isMC, s.teeTime1)}</span>
                 <span className={`text-xs text-center whitespace-nowrap ${rd2Started ? roundColor(s.rd2, false, isTeeTimeCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2)) : ''}`}>{rd2Started || activeRound === 2 ? fmtRoundCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2) : '—'}</span>
                 {hasRd3 && (
-                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR3 ? '' : isMC ? 'text-gray-400' : rd3Started ? roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false) : ''}`}>
+                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR3 ? '' : isMC ? 'text-orange-500 font-bold' : rd3Started ? roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false) : ''}`}>
                     {isWorstR3
                       ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd3)}</span>
                       : isMC && (rd3Started || activeRound >= 3) && mcRoundPenalty('rd3') !== null
@@ -587,7 +585,7 @@ export default function Scores() {
                   </span>
                 )}
                 {hasRd4 && (
-                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR4 ? '' : isMC ? 'text-gray-400' : rd4Started ? roundColor(s.rd4 !== 0 ? s.rd4 : null, false) : ''}`}>
+                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR4 ? '' : isMC ? 'text-orange-500 font-bold' : rd4Started ? roundColor(s.rd4 !== 0 ? s.rd4 : null, false) : ''}`}>
                     {isWorstR4
                       ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd4)}</span>
                       : isMC && (rd4Started || activeRound >= 4) && mcRoundPenalty('rd4') !== null
