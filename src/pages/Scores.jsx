@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { db, collection, onSnapshot, doc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Search, ChevronDown } from 'lucide-react'
-import { fmtRoundCell } from '../lib/golfUtils'
+import { fmtRoundCell, computeWorstRoundScores } from '../lib/golfUtils'
 
 const fmtRound = (val) => {
   if (val === null || val === undefined) return '—'
@@ -235,6 +235,7 @@ export default function Scores() {
   }
   const [expandedId, setExpandedId] = useState(null)
   const [eventId, setEventId] = useState(null)
+  const [mcPenaltyRule, setMcPenaltyRule] = useState('worstPlusOne')
   const [sortCol, setSortCol] = useState('tot')  // 'rd1','rd2','rd3','rd4','tot'
   const [sortDir, setSortDir] = useState('asc')   // 'asc' = lowest first (best)
 
@@ -259,9 +260,12 @@ export default function Scores() {
       }
     })
     const u3 = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
-      if (snap.exists() && snap.data().espnEventId) {
-        // Only use as fallback if syncMeta hasn't provided it yet
-        setEventId(prev => prev || snap.data().espnEventId)
+      if (snap.exists()) {
+        if (snap.data().espnEventId) {
+          // Only use as fallback if syncMeta hasn't provided it yet
+          setEventId(prev => prev || snap.data().espnEventId)
+        }
+        setMcPenaltyRule(snap.data().mcPenaltyRule || 'worstPlusOne')
       }
     })
     const u4 = onSnapshot(collection(db, 'entries'), snap => {
@@ -330,27 +334,19 @@ export default function Scores() {
     return anyoneOnCourse ? 1 : 1  // R1 not yet complete or hasn't started
   })()
 
-  const worstScores = useMemo(() => {
-    const fromMeta = {
-      rd1: syncMeta?.worstRd1 ?? null,
-      rd2: syncMeta?.worstRd2 ?? null,
-      rd3: syncMeta?.worstRd3 ?? null,
-      rd4: syncMeta?.worstRd4 ?? null,
+  const worstScores = useMemo(() => computeWorstRoundScores(syncMeta, rawScores), [syncMeta, rawScores])
+
+  // Compute MC penalty score for a given round — matches mcEffectiveScore in golfUtils
+  const mcRoundPenalty = (rdKey) => {
+    const worst = worstScores[rdKey]
+    if (worst === null) return null
+    switch (mcPenaltyRule) {
+      case 'worstScore': return worst
+      case 'fixed5': return 5
+      case 'fixed10': return 10
+      default: return worst + 1  // worstPlusOne
     }
-    const active = enriched.filter(s => !s.isWD && !s.isCut)
-    const liveWorst = (rdKey, laterKey) => {
-      const played = active.filter(s =>
-        s[rdKey] !== 0 || (laterKey && s[laterKey] !== undefined && s[laterKey] !== 0)
-      )
-      return played.length > 0 ? Math.max(...played.map(s => s[rdKey])) : null
-    }
-    return {
-      rd1: fromMeta.rd1 !== null ? fromMeta.rd1 : liveWorst('rd1', 'rd2'),
-      rd2: fromMeta.rd2 !== null ? fromMeta.rd2 : liveWorst('rd2', 'rd3'),
-      rd3: fromMeta.rd3 !== null ? fromMeta.rd3 : liveWorst('rd3', 'rd4'),
-      rd4: fromMeta.rd4 !== null ? fromMeta.rd4 : liveWorst('rd4', null),
-    }
-  }, [syncMeta, enriched])
+  }
 
   const sorted = useMemo(() => {
     let players = [...enriched]
@@ -582,18 +578,23 @@ export default function Scores() {
                 <span className={`text-xs text-center whitespace-nowrap ${roundColor(s.rd1, false, isTeeTimeCell(s.rd1, activeRound === 1, s.thru, isMC, s.teeTime1))}`}>{fmtRoundCell(s.rd1, activeRound === 1, s.thru, isMC, s.teeTime1)}</span>
                 <span className={`text-xs text-center whitespace-nowrap ${rd2Started ? roundColor(s.rd2, false, isTeeTimeCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2)) : ''}`}>{rd2Started || activeRound === 2 ? fmtRoundCell(s.rd2, activeRound === 2, s.thru, isMC, s.teeTime2) : '—'}</span>
                 {hasRd3 && (
-                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR3 ? '' : rd3Started ? roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false) : ''}`}>
+                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR3 ? '' : isMC ? 'text-gray-400' : rd3Started ? roundColor(!isMC ? s.rd3 : (s.rd3 !== 0 ? s.rd3 : null), false) : ''}`}>
                     {isWorstR3
                       ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd3)}</span>
-                      : rd3Started || activeRound === 3 ? fmtRoundCell(s.rd3, activeRound === 3, s.thru, isMC, s.teeTime3) : '—'}
+                      : isMC && (rd3Started || activeRound >= 3) && mcRoundPenalty('rd3') !== null
+                        ? fmtRound(mcRoundPenalty('rd3'))
+                        : rd3Started || activeRound === 3 ? fmtRoundCell(s.rd3, activeRound === 3, s.thru, isMC, s.teeTime3) : '—'}
                   </span>
                 )}
                 {hasRd4 && (
-                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR4 ? '' : rd4Started ? roundColor(s.rd4 !== 0 ? s.rd4 : null, false) : ''}`}>
+                  <span className={`text-xs text-center whitespace-nowrap ${isWorstR4 ? '' : isMC ? 'text-gray-400' : rd4Started ? roundColor(s.rd4 !== 0 ? s.rd4 : null, false) : ''}`}>
                     {isWorstR4
                       ? <span className="bg-orange-100 text-orange-600 font-bold rounded px-0.5">{fmtRound(s.rd4)}</span>
-                      : isMC ? '—'
-                      : rd4Started || activeRound === 4 ? fmtRoundCell(s.rd4, activeRound === 4, s.thru, isMC, s.teeTime4) : '—'}
+                      : isMC && (rd4Started || activeRound >= 4) && mcRoundPenalty('rd4') !== null
+                        ? fmtRound(mcRoundPenalty('rd4'))
+                        : isMC && (rd3Started || activeRound >= 3) && mcRoundPenalty('rd3') !== null
+                          ? fmtRound(mcRoundPenalty('rd3'))
+                          : rd4Started || activeRound === 4 ? fmtRoundCell(s.rd4, activeRound === 4, s.thru, isMC, s.teeTime4) : '—'}
                   </span>
                 )}
                 <span className={`text-sm text-right ${totalColor(s)}`}>
