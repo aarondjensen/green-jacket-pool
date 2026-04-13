@@ -20,18 +20,22 @@ const computeHolesLeft = (players) => {
     // MC/WD: done, no holes left
     if (p.isCut || p.isWD) return total
 
-    // thru='F' or thru='18' means finished the round
     const thruNum = /^\d+$/.test(p.thru) ? parseInt(p.thru) : null
     const isFinished = p.thru === 'F' || thruNum === 18
 
     if (isFinished) {
-      // Player finished their current round. Use roundsPlayed if available,
-      // otherwise infer from non-zero round scores (minimum 1).
-      const rp = p.roundsPlayed || 0
-      if (rp > 0) return total + Math.max(0, (4 - rp) * 18)
-      const nonZeroRounds = [p.rd1, p.rd2, p.rd3, p.rd4].filter(r => r !== 0).length
-      const inferredRounds = Math.max(nonZeroRounds, 1)
-      return total + Math.max(0, (4 - inferredRounds) * 18)
+      // Player finished their current round. Determine which round.
+      // Best signal: roundsPlayed from Firestore (if written by sync).
+      if (p.roundsPlayed > 0) return total + Math.max(0, (4 - p.roundsPlayed) * 18)
+      // Fallback: check if all 4 round scores sum to totalScore — if so, all
+      // rounds are done. This handles even-par rounds (rd=0) correctly.
+      const rdSum = (p.rd1 || 0) + (p.rd2 || 0) + (p.rd3 || 0) + (p.rd4 || 0)
+      if (rdSum === p.totalScore) return total + 0  // all 4 rounds accounted for
+      // Otherwise estimate: count rounds that have non-zero scores + 1 for the
+      // current even-par round they just finished
+      const nonZero = [p.rd1, p.rd2, p.rd3, p.rd4].filter(r => r !== 0).length
+      const inferred = Math.max(nonZero + 1, 1)  // +1 for the 0-score round
+      return total + Math.max(0, (4 - Math.min(inferred, 4)) * 18)
     }
 
     // Mid-round: thru is a hole number (1-17)
@@ -416,8 +420,14 @@ export default function Leaderboard() {
                               subLabel = p.isCut ? 'MC' : 'WD'
                             } else if (p.thru === 'F' || (/^\d+$/.test(p.thru) && parseInt(p.thru) === 18)) {
                               // Round complete — show "F (round score)"
+                              // Determine current round: use roundsPlayed, or check if
+                              // all 4 round scores sum to totalScore (all rounds done)
                               const rds = [p.rd1, p.rd2, p.rd3, p.rd4]
-                              const rp = p.roundsPlayed || rds.filter(r => r !== 0).length || 1
+                              let rp = p.roundsPlayed || 0
+                              if (rp === 0) {
+                                const rdSum = rds.reduce((s, r) => s + (r || 0), 0)
+                                rp = rdSum === p.totalScore ? 4 : (rds.filter(r => r !== 0).length + 1)
+                              }
                               const roundScore = rds[Math.min(rp, 4) - 1] ?? 0
                               const fmtRound = roundScore === 0 ? 'E' : roundScore > 0 ? `+${roundScore}` : `${roundScore}`
                               subLabel = `F (${fmtRound})`
