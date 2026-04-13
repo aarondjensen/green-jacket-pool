@@ -609,9 +609,9 @@ export default function MyTeams() {
 
   const [deleteTarget, setDeleteTarget] = useState(null) // { id, entryName }
 
-  const handleDelete = (entryId, entryName) => {
+  const handleDelete = (entryId, entryName, hasPaid, paymentType) => {
     if (isLocked) return
-    setDeleteTarget({ id: entryId, entryName })
+    setDeleteTarget({ id: entryId, entryName, hasPaid, paymentType })
   }
 
   const confirmDelete = async () => {
@@ -661,13 +661,22 @@ export default function MyTeams() {
       )}
       <div className="mb-3 flex items-center gap-2 flex-wrap">
         <h2 className="font-display text-2xl text-white">My Teams</h2>
-        {allEntries.length > 0 && (profile?.hasPaid
-          ? <span className="flex items-center gap-1.5 bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">
+        {allEntries.length > 0 && (() => {
+          const paidEntries = entries.filter(e => e.hasPaid)
+          const allPaid = paidEntries.length === entries.length && entries.length > 0
+          const somePaid = paidEntries.length > 0 && !allPaid
+          if (allPaid) return (
+            <span className="flex items-center gap-1.5 bg-masters-green text-white text-xs font-bold px-2.5 py-1 rounded-full">
               ✓ Paid
-              {profile.paymentType && <span className="font-normal opacity-80">via {profile.paymentType}</span>}
-              {profile.paidAt && <span className="font-normal opacity-60">· {new Date(profile.paidAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>}
             </span>
-          : <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">Unpaid</span>)}
+          )
+          if (somePaid) return (
+            <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">
+              {paidEntries.length}/{entries.length} Paid
+            </span>
+          )
+          return <span className="bg-masters-gold/20 text-masters-gold text-xs font-bold px-2.5 py-1 rounded-full border border-masters-gold/40">Unpaid</span>
+        })()}
         {isLocked && (
           <span className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold px-2.5 py-1 rounded-full">
             <Lock size={11} className="text-amber-500 flex-shrink-0" />
@@ -729,7 +738,7 @@ export default function MyTeams() {
                       <button onClick={() => setEditing(num)} className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-masters-green/40 text-masters-green text-xs font-semibold hover:bg-masters-green/5 transition-colors">
                         <Edit3 size={10} /> Edit
                       </button>
-                      <button onClick={() => handleDelete(entry.id, entry.entryName)} className="p-1.5 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
+                      <button onClick={() => handleDelete(entry.id, entry.entryName, entry.hasPaid, entry.paymentType)} className="p-1.5 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
                         <Trash2 size={10} />
                       </button>
                     </div>
@@ -853,12 +862,12 @@ export default function MyTeams() {
                 </div>
               </div>
 
-              {profile?.hasPaid && (
+              {deleteTarget.hasPaid && (
                 <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 mb-3">
                   <AlertCircle size={16} className="text-amber-500 flex-shrink-0" />
                   <div>
-                    <p className="text-sm font-semibold text-amber-700">You've already paid</p>
-                    <p className="text-xs text-amber-600">Your payment of ${settings?.entryFee || '—'} is on record{profile.paymentType ? ` via ${profile.paymentType}` : ''}. Contact the admin for a refund if you delete this entry.</p>
+                    <p className="text-sm font-semibold text-amber-700">This entry is marked as paid</p>
+                    <p className="text-xs text-amber-600">Your payment of ${settings?.entryFee || '—'} is on record{deleteTarget.paymentType ? ` via ${deleteTarget.paymentType}` : ''}. Contact the admin for a refund if you delete this entry.</p>
                   </div>
                 </div>
               )}

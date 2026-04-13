@@ -759,35 +759,6 @@ function GroupsTab() {
       </div>
 
       {/* Golfers synced to groups */}
-      {espnField.length > 0 && (
-        <div className="bg-white rounded-2xl border border-masters-light overflow-hidden mt-4">
-          <div className="px-4 py-3 border-b border-masters-light flex items-center justify-between">
-            <p className="font-semibold text-sm text-masters-dark">{espnField.length} golfers in player database</p>
-            <div className="relative">
-              <Search size={12} className="absolute left-2.5 top-2 text-gray-400" />
-              <input placeholder="Search..." onChange={e => setFieldSearch(prev => ({ ...prev, _all: e.target.value }))}
-                className="pl-7 pr-3 py-1.5 text-xs rounded-lg border border-gray-200 focus:outline-none focus:ring-1 focus:ring-masters-green w-32" />
-            </div>
-          </div>
-          <div className="divide-y divide-gray-50 max-h-64 overflow-y-auto">
-            {espnField
-              .filter(p => !(fieldSearch._all) || p.name.toLowerCase().includes((fieldSearch._all||'').toLowerCase()))
-              .slice(0, 60)
-              .map(p => (
-                <div key={p.name} className="flex items-center px-4 py-2 gap-2">
-                  {p.headshot
-                    ? <img src={p.headshot} alt={p.name} className="w-6 h-6 rounded-full object-cover flex-shrink-0" />
-                    : <div className="w-6 h-6 rounded-full bg-gray-100 flex-shrink-0" />
-                  }
-                  <p className="text-sm text-gray-700 flex-1 truncate">{p.name}</p>
-                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${assignedNames.has(p.name) ? 'bg-masters-green/10 text-masters-green' : 'bg-gray-100 text-gray-400'}`}>
-                    {assignedNames.has(p.name) ? 'Assigned' : 'Unassigned'}
-                  </span>
-                </div>
-              ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }
@@ -871,7 +842,6 @@ function LeaderboardTab() {
 
 // Known PGA Tour events — only up to The Masters (our tournament)
 const PGA_EVENTS_2026 = [
-  { id: '401811940', name: 'Valero Texas Open',              dates: 'Apr 2–5' },
   { id: '401811942', name: 'The Masters',                    dates: 'Apr 10–13' },
 ]
 
@@ -1300,33 +1270,87 @@ function PaymentsTab({ profiles, entries }) {
   const [search, setSearch] = useState('')
   const [unpaidFilter, setUnpaidFilter] = useState(true)
   const [editingProfile, setEditingProfile] = useState(null)
-  const paid = profiles.filter(p => p.hasPaid).length
-  const unpaidCount = profiles.length - paid
+  const [emailCopied, setEmailCopied] = useState(false)
+  const [migrating, setMigrating] = useState(false)
+  const [migrated, setMigrated] = useState(false)
 
-  const filtered = profiles.filter(p => {
-    if (unpaidFilter && p.hasPaid) return false
-    const q = search.toLowerCase()
-    return !q || p.firstName?.toLowerCase().includes(q) || p.lastName?.toLowerCase().includes(q) || p.email?.toLowerCase().includes(q)
+  // Build profile lookup
+  const profMap = {}
+  profiles.forEach(p => { profMap[p.id] = p })
+
+  // Check if migration is needed: any profile has hasPaid but their entries don't
+  const needsMigration = profiles.some(p => p.hasPaid) && entries.length > 0 && !entries.some(e => e.hasPaid)
+
+  const migratePayments = async () => {
+    setMigrating(true)
+    try {
+      const batch = writeBatch(db)
+      let count = 0
+      entries.forEach(e => {
+        const prof = profMap[e.userId]
+        if (prof?.hasPaid) {
+          batch.update(doc(db, 'entries', e.id), {
+            hasPaid: true,
+            paymentType: prof.paymentType || '',
+            paidAt: prof.paidAt || new Date().toISOString(),
+          })
+          count++
+        }
+      })
+      if (count > 0) await batch.commit()
+      setMigrated(true)
+      setTimeout(() => setMigrated(false), 5000)
+    } catch (err) {
+      alert('Migration failed: ' + err.message)
+    }
+    setMigrating(false)
+  }
+
+  // Enrich entries with profile data
+  const enriched = entries.map(e => {
+    const prof = profMap[e.userId] || {}
+    return {
+      ...e,
+      firstName: prof.firstName || '',
+      lastName: prof.lastName || '',
+      email: prof.email || '',
+      isPastWinner: prof.isPastWinner || false,
+    }
+  }).sort((a, b) => {
+    // Unpaid first, then alphabetical by last name
+    if (a.hasPaid !== b.hasPaid) return a.hasPaid ? 1 : -1
+    return (a.lastName || '').localeCompare(b.lastName || '')
   })
+
+  const paid = enriched.filter(e => e.hasPaid).length
+  const unpaidCount = enriched.length - paid
+
+  const filtered = enriched.filter(e => {
+    if (unpaidFilter && e.hasPaid) return false
+    const q = search.toLowerCase()
+    return !q || e.firstName?.toLowerCase().includes(q) || e.lastName?.toLowerCase().includes(q)
+      || e.email?.toLowerCase().includes(q) || e.entryName?.toLowerCase().includes(q)
+  })
+
+  const setPaymentMethod = async (entryId, method) => {
+    const hasPaid = method !== ''
+    await setDoc(doc(db, 'entries', entryId), {
+      paymentType: method,
+      hasPaid,
+      paidAt: hasPaid ? new Date().toISOString() : null
+    }, { merge: true })
+  }
 
   const togglePastWinner = async (profileId, isPastWinner) => {
     await setDoc(doc(db, 'profiles', profileId), { isPastWinner }, { merge: true })
   }
 
-  const togglePaid = async (profileId, hasPaid) => {
-    await updateDoc(doc(db, 'profiles', profileId), {
-      hasPaid,
-      paidAt: hasPaid ? new Date().toISOString() : null
-    })
-  }
-
-  const setPaymentMethod = async (profileId, method) => {
-    const hasPaid = method !== ''
-    await setDoc(doc(db, 'profiles', profileId), {
-      paymentType: method,
-      hasPaid,
-      paidAt: hasPaid ? (new Date().toISOString()) : null
-    }, { merge: true })
+  const copyEmails = () => {
+    const emails = [...new Set(enriched.filter(e => !e.hasPaid).map(e => e.email).filter(Boolean))]
+    if (emails.length === 0) return
+    navigator.clipboard.writeText(emails.join(', '))
+    setEmailCopied(true)
+    setTimeout(() => setEmailCopied(false), 2000)
   }
 
   return (
@@ -1337,14 +1361,29 @@ function PaymentsTab({ profiles, entries }) {
           onClose={() => setEditingProfile(null)}
         />
       )}
+      {/* One-time migration banner: copy profile-level payments to entries */}
+      {needsMigration && !migrated && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4">
+          <p className="text-sm font-semibold text-amber-700 mb-1">Payment data needs migration</p>
+          <p className="text-xs text-amber-600 mb-2">Payments were previously tracked per user. Tap below to copy payment status to each entry.</p>
+          <button onClick={migratePayments} disabled={migrating}
+            className="w-full py-2 rounded-lg font-semibold text-sm border border-amber-300 text-amber-700 hover:bg-amber-100 transition-colors disabled:opacity-50">
+            {migrating ? 'Migrating...' : 'Migrate Payment Data →'}
+          </button>
+        </div>
+      )}
+      {migrated && (
+        <div className="bg-green-50 border border-green-200 rounded-xl p-3 mb-4 flex items-center gap-2">
+          <CheckCircle size={16} className="text-green-500" />
+          <p className="text-sm font-semibold text-green-700">Payment data migrated to entries!</p>
+        </div>
+      )}
       {/* Compact payment summary bar */}
       <div className="bg-white rounded-xl border border-masters-light p-3 mb-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-bold text-masters-dark">{paid}/{profiles.length} paid</span>
-            <span className="text-xs text-gray-400">{profiles.length > 0 ? Math.round((paid/profiles.length)*100) : 0}%</span>
-            <span className="text-xs text-gray-300">·</span>
-            <span className="text-xs text-gray-400">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>
+            <span className="text-sm font-bold text-masters-dark">{paid}/{enriched.length} entries paid</span>
+            <span className="text-xs text-gray-400">{enriched.length > 0 ? Math.round((paid/enriched.length)*100) : 0}%</span>
           </div>
           {/* Toggle slider */}
           <button onClick={() => setUnpaidFilter(f => !f)}
@@ -1359,68 +1398,58 @@ function PaymentsTab({ profiles, entries }) {
         </div>
         <div className="w-full bg-gray-100 rounded-full h-2">
           <div className="bg-masters-green h-2 rounded-full transition-all"
-            style={{width: `${profiles.length > 0 ? (paid/profiles.length)*100 : 0}%`}} />
+            style={{width: `${enriched.length > 0 ? (paid/enriched.length)*100 : 0}%`}} />
         </div>
+        <button onClick={copyEmails}
+          className="mt-2 w-full text-xs font-semibold py-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-masters-green transition-colors">
+          {emailCopied ? '✓ Copied!' : 'Copy Unpaid Emails'}
+        </button>
       </div>
       <div className="relative mb-4">
         <Search size={14} className="absolute left-3 top-3 text-gray-400" />
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search entrants..."
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search entries..."
           className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
       </div>
       <div className="space-y-2">
-        {filtered.map(p => {
-          const teamCount = entries.filter(e => e.userId === p.id).length
+        {filtered.map(e => {
+          const prof = profMap[e.userId]
           return (
-          <div key={p.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-            {/* Name */}
+          <div key={e.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${e.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+            {/* Name + entry */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                {(p.firstName || p.lastName)
+                {(e.firstName || e.lastName)
                   ? <div className="flex items-center gap-1.5 min-w-0">
-                      <p className="font-semibold text-sm text-gray-800 truncate">{p.firstName} {p.lastName}</p>
-                      <button onClick={() => setEditingProfile({ id: p.id, firstName: p.firstName || '', lastName: p.lastName || '', email: p.email })}
+                      <p className="font-semibold text-sm text-gray-800 truncate">{e.firstName} {e.lastName}</p>
+                      <button onClick={() => setEditingProfile({ id: e.userId, firstName: e.firstName || '', lastName: e.lastName || '', email: e.email })}
                         className="text-gray-300 hover:text-masters-green flex-shrink-0"><Edit2 size={12} /></button>
                     </div>
-                  : <button onClick={() => setEditingProfile({ id: p.id, firstName: '', lastName: '', email: p.email })}
+                  : <button onClick={() => setEditingProfile({ id: e.userId, firstName: '', lastName: '', email: e.email })}
                       className="flex items-center gap-1 text-sm text-orange-400 font-medium truncate hover:text-orange-600">
                       <AlertTriangle size={13} className="flex-shrink-0" />
-                      <span className="truncate">{p.email || 'No name/email'}</span>
+                      <span className="truncate">{e.email || 'No name/email'}</span>
                     </button>
                 }
-                {teamCount > 0 && (
-                  <span className="text-xs bg-masters-green/10 text-masters-green font-bold px-1.5 py-0.5 rounded-full flex-shrink-0">
-                    {teamCount}
-                  </span>
-                )}
                 <button
-                  onClick={() => togglePastWinner(p.id, !p.isPastWinner)}
-                  title={p.isPastWinner ? 'Remove past champion' : 'Tag as past champion'}
+                  onClick={() => togglePastWinner(e.userId, !e.isPastWinner)}
+                  title={e.isPastWinner ? 'Remove past champion' : 'Tag as past champion'}
                   className="flex-shrink-0 p-0.5 rounded transition-opacity"
                 >
                   <img src="/favicon-96x96.png" alt="Champion"
                     className="w-4 h-4"
-                    style={{ opacity: p.isPastWinner ? 1 : 0.15, filter: p.isPastWinner ? 'none' : 'grayscale(100%)' }}
+                    style={{ opacity: e.isPastWinner ? 1 : 0.15, filter: e.isPastWinner ? 'none' : 'grayscale(100%)' }}
                   />
                 </button>
               </div>
-              {/* Entry names */}
-              {(() => {
-                const userEntries = entries.filter(e => e.userId === p.id)
-                if (!userEntries.length) return null
-                return (
-                  <p className="text-xs text-gray-400 mt-0.5 truncate">
-                    {userEntries.map(e => e.entryName).filter(Boolean).join(' · ')}
-                  </p>
-                )
-              })()}
+              <p className="text-xs text-gray-400 mt-0.5 truncate">{e.entryName || 'Unnamed team'}</p>
             </div>
-            {/* Date + payment chip */}
+            {/* Payment chip */}
             <PaymentChip
-              profileId={p.id}
-              paymentType={p.paymentType}
-              hasPaid={p.hasPaid}
-              paidAt={p.paidAt}
-              onSet={val => setPaymentMethod(p.id, val)}
+              profileId={e.id}
+              paymentType={e.paymentType}
+              hasPaid={e.hasPaid}
+              paidAt={e.paidAt}
+              onSet={val => setPaymentMethod(e.id, val)}
             />
           </div>
           )
