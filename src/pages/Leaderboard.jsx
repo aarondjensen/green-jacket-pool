@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { db, doc, collection, onSnapshot, setDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
-import { Search, Star, Clock, Users, ChevronDown, ArrowUp } from 'lucide-react'
+import { Search, Star, Clock, Users, ChevronDown } from 'lucide-react'
 import {
   normalizeName, buildScoreMap, buildEspnIdMap, findScore,
   computeWorstRoundScores, computeTeamScore,
@@ -13,6 +13,40 @@ const GreenJacket = () => (
   <img src="/favicon-96x96.png" alt="Past Winner" className="w-4 h-4 flex-shrink-0" />
 )
 
+// Compute total holes remaining for a team's counting players
+const computeHolesLeft = (players) => {
+  if (!players || players.length === 0) return 0
+  return players.reduce((total, p) => {
+    // MC/WD: done, no holes left
+    if (p.isCut || p.isWD) return total
+
+    // Figure out completed full rounds
+    // roundsPlayed = how many rounds ESPN says they've been in (started or finished)
+    // thru = 'F' means finished current round, number = mid-round, tee time/'-' = not started current round
+    const rp = p.roundsPlayed || 0
+
+    if (rp === 0 && !p.hasStarted) {
+      // Tournament hasn't started for this player
+      return total + 72
+    }
+
+    let holesPlayed
+    if (p.thru === 'F') {
+      // Finished their current round: roundsPlayed rounds complete
+      holesPlayed = rp * 18
+    } else if (/^\d+$/.test(p.thru)) {
+      // Mid-round: (roundsPlayed - 1) full rounds + thru holes in current round
+      holesPlayed = (rp - 1) * 18 + parseInt(p.thru)
+    } else {
+      // Tee time or '-': haven't started this round yet
+      // (roundsPlayed - 1) full rounds done if roundsPlayed > 0, else 0
+      holesPlayed = rp > 0 ? (rp - 1) * 18 : 0
+    }
+
+    return total + Math.max(0, 72 - holesPlayed)
+  }, 0)
+}
+
 // "Updated X min ago" helper
 const timeAgo = (timestamp) => {
   if (!timestamp?.toDate) return null
@@ -23,25 +57,7 @@ const timeAgo = (timestamp) => {
   return timestamp.toDate().toLocaleDateString()
 }
 
-// Check if a profile matches any green jacket winner (by email or name)
-const isGreenJacketWinner = (profile, greenJackets) => {
-  if (!profile || !greenJackets.length) return false
-  const email = (profile.email || '').toLowerCase().trim()
-  const fullName = `${profile.firstName || ''} ${profile.lastName || ''}`.toLowerCase().trim()
-  return greenJackets.some(gj => {
-    if (gj.email && email && gj.email.toLowerCase().trim() === email) return true
-    const gjName = (gj.name || '').toLowerCase().trim()
-    if (gjName && fullName && fullName === gjName) return true
-    // First + last match
-    const gjParts = gjName.split(' ')
-    const gjFirst = gjParts[0]
-    const gjLast = gjParts[gjParts.length - 1]
-    const pFirst = (profile.firstName || '').toLowerCase().trim()
-    const pLast = (profile.lastName || '').toLowerCase().trim()
-    if (pFirst && pLast && pFirst === gjFirst && pLast === gjLast) return true
-    return false
-  })
-}
+
 
 // ─── Main Leaderboard ─────────────────────────────────────────────────────────
 export default function Leaderboard() {
@@ -53,28 +69,11 @@ export default function Leaderboard() {
   const [syncMeta, setSyncMeta] = useState(null)
   const [favorites, setFavorites] = useState(new Set())
   const [profileMap, setProfileMap] = useState({})
-  const [greenJackets, setGreenJackets] = useState([])
   const [search, setSearch] = useState('')
   const [expandedEntryId, setExpandedEntryId] = useState(null)
   const [showSearch, setShowSearch] = useState(false)
   const [loading, setLoading] = useState(true)
   const [settingsLoaded, setSettingsLoaded] = useState(false)
-  const [showBackToTop, setShowBackToTop] = useState(false)
-  const leaderboardRef = useRef(null)
-
-  // Track scroll position of the scrollable content container
-  useEffect(() => {
-    const el = leaderboardRef.current?.closest('.overflow-y-auto')
-    if (!el) return
-    const onScroll = () => setShowBackToTop(el.scrollTop > 600)
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => el.removeEventListener('scroll', onScroll)
-  }, [loading])
-
-  const scrollToTop = useCallback(() => {
-    const el = leaderboardRef.current?.closest('.overflow-y-auto')
-    if (el) el.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [])
 
   // Realtime listeners
   useEffect(() => {
@@ -100,10 +99,7 @@ export default function Leaderboard() {
     const unsubSync = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
       if (snap.exists()) setSyncMeta(snap.data())
     })
-    const unsubGJ = onSnapshot(doc(db, 'history', 'greenJackets'), snap => {
-      if (snap.exists()) setGreenJackets(snap.data().winners || [])
-    })
-    return () => { unsubEntries(); unsubScores(); unsubGroups(); unsubSettings(); unsubSync(); unsubProfiles(); unsubGJ() }
+    return () => { unsubEntries(); unsubScores(); unsubGroups(); unsubSettings(); unsubSync(); unsubProfiles() }
   }, [])
 
   useEffect(() => {
@@ -129,14 +125,8 @@ export default function Leaderboard() {
   const rankedEntries = useMemo(() => {
     const computed = entries.map(entry => {
       const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, espnIdMap, countingCount, worstRoundScores, mcPenaltyRule)
-      const anyStarted = players.some(p => p.hasStarted || /^\d+$/.test(p.thru) || p.thru === 'F' || p.rd1 !== 0 || p.rd2 !== 0)
-      return { ...entry, score, players, anyStarted }
-    }).sort((a, b) => {
-      if (a.score !== b.score) return a.score - b.score
-      // Same score — teams with players who've teed off sort above those who haven't
-      if (a.anyStarted !== b.anyStarted) return a.anyStarted ? -1 : 1
-      return 0
-    })
+      return { ...entry, score, players }
+    }).sort((a, b) => a.score - b.score)
 
     // Assign ranks handling ties
     let rank = 1
@@ -219,7 +209,7 @@ export default function Leaderboard() {
   )
 
   return (
-    <div ref={leaderboardRef} className="max-w-2xl mx-auto">
+    <div className="max-w-2xl mx-auto">
 
 
       {/* Empty state */}
@@ -239,11 +229,11 @@ export default function Leaderboard() {
           </div>
         )}
         <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
-          {/* Column headers — Pos | $ | Team | Total */}
+          {/* Column headers — Pos | $ | Team | Total | Holes Left */}
           <div className="grid grid-cols-12 gap-0 bg-masters-dark px-3 py-2.5 text-xs font-bold text-white/60 tracking-widest">
             <div className="col-span-1 text-center flex-shrink-0">Pos</div>
             <div className="col-span-2 text-center flex-shrink-0">$</div>
-            <div className="col-span-6 flex items-center gap-1.5 pl-1 min-w-0">
+            <div className="col-span-5 flex items-center gap-1.5 pl-1 min-w-0">
               {!showSearch && <span>Team</span>}
               <button onClick={() => setShowSearch(s => !s)}
                 className={`flex items-center gap-1 transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/40 hover:text-white/80'}`}>
@@ -255,7 +245,11 @@ export default function Leaderboard() {
                   className="flex-1 min-w-0 bg-transparent border-b border-white/30 text-white placeholder-white/30 focus:outline-none focus:border-masters-gold/70 text-xs py-0.5" />
               )}
             </div>
-            <div className="col-span-3 flex items-center justify-center flex-shrink-0">Total</div>
+            <div className="col-span-2 flex items-center justify-center flex-shrink-0">Total</div>
+            <div className="col-span-2 flex flex-col items-center justify-center flex-shrink-0 leading-none">
+              <span>Holes</span>
+              <span>Left</span>
+            </div>
           </div>
 
           {favEntries.length > 0 && (
@@ -305,15 +299,8 @@ export default function Leaderboard() {
                   const expandId = inFavSection ? `fav_${entry.id}` : entry.id
                   const isExpanded = expandedEntryId === expandId
                   const allPlayers = (entry.players || []).slice(0, countingCount)
-                  // Sort: best score first, but when tied (e.g. all E in R1),
-                  // players who have teed off sort before those who haven't
-                  const counting = [...allPlayers].sort((a, b) => {
-                    if (a.effectiveScore !== b.effectiveScore) return a.effectiveScore - b.effectiveScore
-                    const aStarted = a.hasStarted || /^\d+$/.test(a.thru) || a.thru === 'F' || a.rd1 !== 0 || a.rd2 !== 0
-                    const bStarted = b.hasStarted || /^\d+$/.test(b.thru) || b.thru === 'F' || b.rd1 !== 0 || b.rd2 !== 0
-                    if (aStarted !== bStarted) return aStarted ? -1 : 1
-                    return 0
-                  })
+                  // Sort: best score (lowest) to worst score (highest)
+                  const counting = [...allPlayers].sort((a, b) => a.effectiveScore - b.effectiveScore)
                   const tieCount = rankedEntries.filter(e => parseInt(e.rank) === rankNum).length
                   const rankLabel = tieCount > 1 ? `T${rankNum}` : `${rankNum}`
                   const isFirst = rankNum === 1
@@ -357,7 +344,7 @@ export default function Leaderboard() {
                     </div>
 
                     {/* Team cell */}
-                    <div className="col-span-6 pl-1 flex items-center gap-1.5 min-w-0">
+                    <div className="col-span-5 pl-1 flex items-center gap-1.5 min-w-0">
                       <button onClick={e => { e.stopPropagation(); toggleFavorite(entry.id) }}
                         className={`p-2 -m-1.5 rounded transition-colors flex-shrink-0 ${isFav ? 'text-masters-green' : 'text-masters-dark/20 hover:text-masters-green'}`}>
                         <Star size={14} className={isFav ? 'fill-masters-gold' : ''} />
@@ -365,7 +352,7 @@ export default function Leaderboard() {
                       <div className="flex flex-col min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0">
                           <p className="font-bold text-masters-dark text-sm truncate leading-tight">{entry.entryName}</p>
-                          {isGreenJacketWinner(profileMap[entry.userId], greenJackets) && (
+                          {profileMap[entry.userId]?.isPastWinner && (
                             <span className="flex-shrink-0"><GreenJacket /></span>
                           )}
                         </div>
@@ -382,11 +369,18 @@ export default function Leaderboard() {
                     </div>
 
                     {/* Total cell + expand chevron */}
-                    <div className="col-span-3 flex items-center justify-center flex-shrink-0 gap-0.5">
-                      <span className={`text-base font-bold font-display ${scoreColor(entry.score)}`}>
+                    <div className="col-span-2 flex items-center justify-center flex-shrink-0 gap-0.5">
+                      <span className={`text-sm font-bold font-display ${scoreColor(entry.score)}`}>
                         {fmtScore(entry.score)}
                       </span>
                       <ChevronDown size={12} className={`text-masters-dark/20 transition-transform flex-shrink-0 ${isExpanded ? 'rotate-180' : ''}`} />
+                    </div>
+
+                    {/* Holes Left cell */}
+                    <div className="col-span-2 flex items-center justify-center flex-shrink-0">
+                      <span className="text-xs font-semibold text-masters-dark/40">
+                        {computeHolesLeft(allPlayers)}
+                      </span>
                     </div>
                   </div>
 
@@ -402,10 +396,14 @@ export default function Leaderboard() {
                           {counting.map((p, i) => {
                             const isMC = p.isCut || p.isWD
 
-                            // Always show the tournament score. Even if a player hasn't
-                            // teed off for R1, their score is E (0) which is correct.
-                            // The sub-label below shows tee time/thru status for context.
-                            const scoreDisplay = fmtScore(p.totalScore)
+                            // Score line: show for anyone who has started the tournament
+                            // hasStarted from Firestore is preferred; fall back to round data signals
+                            const started = p.hasStarted
+                              || /^\d+$/.test(p.thru)
+                              || p.rd1 !== 0 || p.rd2 !== 0 || p.rd3 !== 0 || p.rd4 !== 0
+                            const scoreDisplay = isMC
+                              ? fmtScore(p.totalScore)
+                              : started ? fmtScore(p.totalScore) : null
 
                             // Sub-line: MC/WD label, Thru X (in progress), F (finished), tee time, nothing
                             // Strip AM/PM from tee times for compact display
@@ -455,16 +453,6 @@ export default function Leaderboard() {
         </>
       )}
 
-      {/* Back to top — positioned via sticky so it stays within the scroll container */}
-      {showBackToTop && (
-        <div className="sticky bottom-4 z-30 flex justify-end pr-2 pointer-events-none" style={{marginTop: '-2.5rem'}}>
-          <button onClick={scrollToTop}
-            className="pointer-events-auto px-3 py-2 rounded-full bg-masters-green shadow-lg flex items-center gap-1.5 text-white text-xs font-semibold">
-            <ArrowUp size={14} />
-            Top
-          </button>
-        </div>
-      )}
 
     </div>
   )

@@ -209,6 +209,8 @@ export function computeTeamScore(golferIds, groups, scoreMap, espnIdMap, countin
     const effectiveScore = mcEffectiveScore(espnScore, worstRoundScores, mcPenaltyRule)
     const thruVal = espnScore?.thru || '-'
     const hasStarted = !!(espnScore?.hasStarted || (espnScore?.roundsPlayed ?? 0) > 0)
+    const completedRounds = espnScore?.completedRounds ?? (isCut ? 2 : isWD ? Math.max(0, (espnScore?.roundsPlayed ?? 0) - 1) : null)
+    const roundsPlayed = espnScore?.roundsPlayed ?? 0
     return {
       id,
       name: golfer.name,
@@ -219,6 +221,8 @@ export function computeTeamScore(golferIds, groups, scoreMap, espnIdMap, countin
       position: espnScore?.position || '-',
       thru: thruVal,
       hasStarted,
+      completedRounds,
+      roundsPlayed,
       isCut,
       isWD,
       rd1: espnScore?.rd1 ?? 0,

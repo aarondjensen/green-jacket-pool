@@ -1294,26 +1294,10 @@ function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
 
 function PaymentsTab({ profiles, entries }) {
   const [search, setSearch] = useState('')
-  const [unpaidFilter, setUnpaidFilter] = useState(false)
+  const [unpaidFilter, setUnpaidFilter] = useState(true)
   const [editingProfile, setEditingProfile] = useState(null)
-  const [emailCopied, setEmailCopied] = useState(false)
-  const [editingNote, setEditingNote] = useState(null)
-  const [noteText, setNoteText] = useState('')
   const paid = profiles.filter(p => p.hasPaid).length
   const unpaidCount = profiles.length - paid
-
-  const copyEmails = () => {
-    const emails = profiles.map(p => p.email).filter(Boolean)
-    if (emails.length === 0) return
-    navigator.clipboard.writeText(emails.join(', '))
-    setEmailCopied(true)
-    setTimeout(() => setEmailCopied(false), 2000)
-  }
-
-  const saveNote = async (entryId) => {
-    await setDoc(doc(db, 'entries', entryId), { paymentNote: noteText.trim() }, { merge: true })
-    setEditingNote(null)
-  }
 
   const filtered = profiles.filter(p => {
     if (unpaidFilter && p.hasPaid) return false
@@ -1353,7 +1337,7 @@ function PaymentsTab({ profiles, entries }) {
       <div className="bg-white rounded-xl border border-masters-light p-3 mb-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-bold text-masters-dark">{paid}/{profiles.length} users paid</span>
+            <span className="text-sm font-bold text-masters-dark">{paid}/{profiles.length} paid</span>
             <span className="text-xs text-gray-400">{profiles.length > 0 ? Math.round((paid/profiles.length)*100) : 0}%</span>
             <span className="text-xs text-gray-300">·</span>
             <span className="text-xs text-gray-400">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>
@@ -1373,10 +1357,6 @@ function PaymentsTab({ profiles, entries }) {
           <div className="bg-masters-green h-2 rounded-full transition-all"
             style={{width: `${profiles.length > 0 ? (paid/profiles.length)*100 : 0}%`}} />
         </div>
-        <button onClick={copyEmails}
-          className="mt-2 w-full text-xs font-semibold py-1.5 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-masters-green transition-colors">
-          {emailCopied ? '✓ Copied!' : `Copy All Emails (${profiles.filter(p => p.email).length})`}
-        </button>
       </div>
       <div className="relative mb-4">
         <Search size={14} className="absolute left-3 top-3 text-gray-400" />
@@ -1387,80 +1367,57 @@ function PaymentsTab({ profiles, entries }) {
         {filtered.map(p => {
           const teamCount = entries.filter(e => e.userId === p.id).length
           return (
-          <div key={p.id} className={`rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-            <div className="flex items-center gap-2.5 px-3 py-2.5">
-              {/* Name */}
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {(p.firstName || p.lastName)
-                    ? <div className="flex items-center gap-1.5 min-w-0">
-                        <p className="font-semibold text-sm text-gray-800 truncate">{p.firstName} {p.lastName}</p>
-                        <button onClick={() => setEditingProfile({ id: p.id, firstName: p.firstName || '', lastName: p.lastName || '', email: p.email })}
-                          className="text-gray-300 hover:text-masters-green flex-shrink-0"><Edit2 size={12} /></button>
-                      </div>
-                    : <button onClick={() => setEditingProfile({ id: p.id, firstName: '', lastName: '', email: p.email })}
-                        className="flex items-center gap-1 text-sm text-orange-400 font-medium truncate hover:text-orange-600">
-                        <AlertTriangle size={13} className="flex-shrink-0" />
-                        <span className="truncate">{p.email || 'No name/email'}</span>
-                      </button>
-                  }
-                  {teamCount > 0 && (
-                    <span className="text-xs bg-masters-green/10 text-masters-green font-bold px-1.5 py-0.5 rounded-full flex-shrink-0">
-                      {teamCount}
-                    </span>
-                  )}
-                </div>
-                {/* Entry names + existing notes */}
-                <div className="mt-0.5">
-                  {(() => {
-                    const userEntries = entries.filter(e => e.userId === p.id)
-                    if (!userEntries.length) return null
-                    return userEntries.map(e => (
-                      <div key={e.id} className="flex items-center gap-1.5">
-                        <p className="text-xs text-gray-400 truncate">{e.entryName}</p>
-                        {e.paymentNote && editingNote !== e.id && (
-                          <p className="text-xs text-masters-green italic truncate">— {e.paymentNote}</p>
-                        )}
-                        <button onClick={() => {
-                            if (editingNote === e.id) setEditingNote(null)
-                            else { setEditingNote(e.id); setNoteText(e.paymentNote || '') }
-                          }}
-                          className={`flex-shrink-0 transition-colors ${e.paymentNote ? 'text-masters-green' : 'text-gray-300 hover:text-gray-500'}`}>
-                          <Edit2 size={9} />
-                        </button>
-                      </div>
-                    ))
-                  })()}
-                </div>
+          <div key={p.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${p.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+            {/* Name */}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(p.firstName || p.lastName)
+                  ? <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="font-semibold text-sm text-gray-800 truncate">{p.firstName} {p.lastName}</p>
+                      <button onClick={() => setEditingProfile({ id: p.id, firstName: p.firstName || '', lastName: p.lastName || '', email: p.email })}
+                        className="text-gray-300 hover:text-masters-green flex-shrink-0"><Edit2 size={12} /></button>
+                    </div>
+                  : <button onClick={() => setEditingProfile({ id: p.id, firstName: '', lastName: '', email: p.email })}
+                      className="flex items-center gap-1 text-sm text-orange-400 font-medium truncate hover:text-orange-600">
+                      <AlertTriangle size={13} className="flex-shrink-0" />
+                      <span className="truncate">{p.email || 'No name/email'}</span>
+                    </button>
+                }
+                {teamCount > 0 && (
+                  <span className="text-xs bg-masters-green/10 text-masters-green font-bold px-1.5 py-0.5 rounded-full flex-shrink-0">
+                    {teamCount}
+                  </span>
+                )}
+                <button
+                  onClick={() => togglePastWinner(p.id, !p.isPastWinner)}
+                  title={p.isPastWinner ? 'Remove past champion' : 'Tag as past champion'}
+                  className="flex-shrink-0 p-0.5 rounded transition-opacity"
+                >
+                  <img src="/favicon-96x96.png" alt="Champion"
+                    className="w-4 h-4"
+                    style={{ opacity: p.isPastWinner ? 1 : 0.15, filter: p.isPastWinner ? 'none' : 'grayscale(100%)' }}
+                  />
+                </button>
               </div>
-              {/* Date + payment chip */}
-              <PaymentChip
-                profileId={p.id}
-                paymentType={p.paymentType}
-                hasPaid={p.hasPaid}
-                paidAt={p.paidAt}
-                onSet={val => setPaymentMethod(p.id, val)}
-              />
+              {/* Entry names */}
+              {(() => {
+                const userEntries = entries.filter(e => e.userId === p.id)
+                if (!userEntries.length) return null
+                return (
+                  <p className="text-xs text-gray-400 mt-0.5 truncate">
+                    {userEntries.map(e => e.entryName).filter(Boolean).join(' · ')}
+                  </p>
+                )
+              })()}
             </div>
-            {/* Inline note editor — shown for whichever entry is being edited */}
-            {entries.filter(e => e.userId === p.id).some(e => editingNote === e.id) && (() => {
-              const entry = entries.find(e => e.id === editingNote)
-              if (!entry) return null
-              return (
-                <div className="px-3 pb-2.5 flex items-center gap-2">
-                  <input value={noteText} onChange={e => setNoteText(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') saveNote(entry.id) }}
-                    autoFocus placeholder="e.g. Paid by Kurt Jensen"
-                    className="flex-1 text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-masters-green" />
-                  <button onClick={() => saveNote(entry.id)}
-                    className="text-xs font-semibold text-masters-green hover:text-masters-dark px-2 py-1.5">Save</button>
-                  {entry.paymentNote && (
-                    <button onClick={() => { setNoteText(''); saveNote(entry.id) }}
-                      className="text-xs text-red-400 hover:text-red-600 px-1 py-1.5">Clear</button>
-                  )}
-                </div>
-              )
-            })()}
+            {/* Date + payment chip */}
+            <PaymentChip
+              profileId={p.id}
+              paymentType={p.paymentType}
+              hasPaid={p.hasPaid}
+              paidAt={p.paidAt}
+              onSet={val => setPaymentMethod(p.id, val)}
+            />
           </div>
           )
         })}
