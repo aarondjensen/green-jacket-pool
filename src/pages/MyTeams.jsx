@@ -176,6 +176,8 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
   const [namingStep, setNamingStep] = useState(isNewEntry)
   const [editingName, setEditingName] = useState(false)
   const [focusedGroupId, setFocusedGroupId] = useState(null)
+  const [showConfirmation, setShowConfirmation] = useState(false)
+  const [wasComplete, setWasComplete] = useState(false)
 
   const showToast = (msg) => {
     setToast(msg)
@@ -216,6 +218,14 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
     const picked = Array.isArray(s) ? s.length : s ? 1 : 0
     return picked >= required
   })
+
+  // Show confirmation modal when roster transitions from incomplete to complete
+  useEffect(() => {
+    if (complete && !wasComplete && !isLocked) {
+      setShowConfirmation(true)
+    }
+    setWasComplete(complete)
+  }, [complete])
 
   const handleSave = async () => {
     if (!complete) return setError(`Please complete all picks (${totalPicked}/${totalRequired})`)
@@ -308,7 +318,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
         </div>
       )}
       {/* Sticky team header */}
-      <div id="team-sticky-header" className="sticky top-0 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-2">
+      <div id="team-sticky-header" className="sticky top-16 z-30 bg-masters-dark/95 backdrop-blur-md border-b border-white/10 -mx-4 px-4 py-3 mb-4">
         {/* Row 1: team name + back button */}
         <div className="flex items-center justify-between mb-2">
           <div className="min-w-0 flex-1">
@@ -401,6 +411,68 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, go
         </div>
       )}
       {error && <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-3"><AlertCircle size={16} className="text-red-500" /><p className="text-sm text-red-600">{error}</p></div>}
+
+      {/* Roster confirmation modal */}
+      {showConfirmation && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={() => setShowConfirmation(false)}>
+          <div className="w-full max-w-sm" onClick={e => e.stopPropagation()}>
+            <div className="scoreboard rounded-2xl shadow-2xl px-4 pt-4 pb-4 border-2 border-masters-light">
+              {/* Header */}
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <h3 className="font-display text-lg text-masters-dark font-bold truncate">{name || 'My Team'}</h3>
+                  <CheckCircle size={16} className="text-masters-green flex-shrink-0" />
+                </div>
+              </div>
+
+              {/* Golfer grid — 4 columns matching MyTeams card */}
+              <div className="grid grid-cols-4 gap-1.5 mb-4">
+                {groups.flatMap(group => {
+                  const picksAllowed = group.picksPerGroup || 1
+                  const sel = picks[group.id]
+                  const pickedIds = Array.isArray(sel) ? sel : sel ? [sel] : []
+                  return pickedIds.slice(0, picksAllowed).map(id => {
+                    const golfer = group.golfers?.find(g => g.id === id)
+                    if (!golfer) return null
+                    const displayName = golfer.name.split(' ').length > 1
+                      ? `${golfer.name[0]}. ${golfer.name.split(' ').pop()}`
+                      : golfer.name
+                    return (
+                      <div key={id} className="flex flex-col items-center gap-0.5">
+                        {golfer.headshot
+                          ? <img src={golfer.headshot} alt={golfer.name}
+                              className="w-12 h-12 rounded-full object-cover border-2 border-masters-green/30"
+                              onError={e => e.target.style.display='none'} />
+                          : <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-xs border-2 border-masters-green/30"
+                              style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(golfer.name?.charCodeAt(0)||0)%4]}}>
+                              {golfer.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
+                            </div>
+                        }
+                        <span className="text-xs text-gray-700 font-semibold truncate w-full text-center leading-tight">
+                          {displayName}
+                        </span>
+                      </div>
+                    )
+                  }).filter(Boolean)
+                })}
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex gap-2">
+                <button onClick={() => setShowConfirmation(false)}
+                  className="flex-1 py-2.5 rounded-xl font-semibold text-sm border border-gray-300 text-gray-600 hover:bg-gray-50 transition-colors flex items-center justify-center gap-1.5">
+                  <Edit3 size={14} /> Edit
+                </button>
+                <button onClick={() => { setShowConfirmation(false); handleSave() }}
+                  disabled={saving}
+                  className="flex-1 py-2.5 rounded-xl font-semibold text-sm bg-masters-green text-white hover:bg-masters-green/90 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-60">
+                  <Check size={14} /> {saving ? 'Saving...' : 'Submit Entry'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   )
@@ -535,10 +607,17 @@ export default function MyTeams() {
     return map
   }, [settings, allEntries])
 
-  const handleDelete = async (entryId) => {
+  const [deleteTarget, setDeleteTarget] = useState(null) // { id, entryName }
+
+  const handleDelete = (entryId, entryName) => {
     if (isLocked) return
-    if (!confirm('Delete this team?')) return
-    await deleteDoc(doc(db, 'entries', entryId))
+    setDeleteTarget({ id: entryId, entryName })
+  }
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return
+    await deleteDoc(doc(db, 'entries', deleteTarget.id))
+    setDeleteTarget(null)
   }
 
   const handleTouchStart = (e) => setTouchStart(e.touches[0].clientY)
@@ -617,25 +696,8 @@ export default function MyTeams() {
                 rd1: espnScore?.rd1 ?? 0,
                 rd2: espnScore?.rd2 ?? 0,
               }
-            }).sort((a, b) => {
-              // Primary: best effective score first
-              if (a.effectiveScore !== b.effectiveScore) return a.effectiveScore - b.effectiveScore
-              // Tiebreaker: players who haven't started sort after those who have
-              // (so they get "dropped" first when scores are equal)
-              const aStarted = a.rd1 !== 0 || a.rd2 !== 0 || /^\d+$/.test(a.thru) || a.thru === 'F'
-              const bStarted = b.rd1 !== 0 || b.rd2 !== 0 || /^\d+$/.test(b.thru) || b.thru === 'F'
-              if (aStarted && !bStarted) return -1
-              if (!aStarted && bStarted) return 1
-              // Further tie: higher raw score is worse
-              return (a.score || 0) - (b.score || 0)
-            })
+            }).sort((a, b) => a.effectiveScore - b.effectiveScore)
             const countingScore = golferDetails.slice(0, countingCount).reduce((sum, g) => sum + g.effectiveScore, 0)
-            // IDs of players whose scores are dropped (worst scores beyond countingCount)
-            // If all players have identical scores (e.g. everyone at E before tee off), don't dim anyone
-            const allSameScore = golferDetails.length > 0 && golferDetails.every(g => g.effectiveScore === golferDetails[0].effectiveScore)
-            const droppedIds = allSameScore
-              ? new Set()
-              : new Set(golferDetails.slice(countingCount).map(g => g.id))
             const rankInfo = getEntryRank(entry.id)
             const rankNum = rankInfo?.rank ?? null
             const isTie = rankInfo?.isTie ?? false
@@ -667,7 +729,7 @@ export default function MyTeams() {
                       <button onClick={() => setEditing(num)} className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-masters-green/40 text-masters-green text-xs font-semibold hover:bg-masters-green/5 transition-colors">
                         <Edit3 size={10} /> Edit
                       </button>
-                      <button onClick={() => handleDelete(entry.id)} className="p-1.5 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
+                      <button onClick={() => handleDelete(entry.id, entry.entryName)} className="p-1.5 rounded-lg border border-red-200 text-red-400 hover:bg-red-50 transition-colors">
                         <Trash2 size={10} />
                       </button>
                     </div>
@@ -737,12 +799,12 @@ export default function MyTeams() {
                         : /^\d+$/.test(g.thru) ? `Thru ${g.thru}`
                         : g.thru && g.thru !== '-' ? g.thru : ''
                       return (
-                        <div key={g.id} className={`flex flex-col items-center gap-0.5 ${isActive && droppedIds.has(g.id) ? 'opacity-35' : ''}`}>
+                        <div key={g.id} className={`flex flex-col items-center gap-0.5 ${isActive && i >= countingCount ? 'opacity-35' : ''}`}>
                           {g.headshot
                             ? <img src={g.headshot} alt={g.name}
-                                className={`w-12 h-12 rounded-full object-cover border-2 ${isActive && !droppedIds.has(g.id) ? 'border-masters-green/30' : 'border-gray-200'}`}
+                                className={`w-12 h-12 rounded-full object-cover border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
                                 onError={e => e.target.style.display='none'} />
-                            : <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-xs border-2 ${isActive && !droppedIds.has(g.id) ? 'border-masters-green/30' : 'border-gray-200'}`}
+                            : <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-xs border-2 ${i < countingCount ? 'border-masters-green/30' : 'border-gray-200'}`}
                                 style={{backgroundColor: ['#1a5c38','#2d6a4f','#1b4332','#40916c'][(g.name?.charCodeAt(0)||0)%4]}}>
                                 {g.name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase()}
                               </div>
@@ -776,6 +838,48 @@ export default function MyTeams() {
         })}
       </div>
 
+      {/* Delete confirmation modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={() => setDeleteTarget(null)}>
+          <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="p-5">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+                  <Trash2 size={18} className="text-red-500" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-gray-900 text-base">Delete Team?</h3>
+                  <p className="text-sm text-gray-500">{deleteTarget.entryName}</p>
+                </div>
+              </div>
+
+              {profile?.hasPaid && (
+                <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 mb-3">
+                  <AlertCircle size={16} className="text-amber-500 flex-shrink-0" />
+                  <div>
+                    <p className="text-sm font-semibold text-amber-700">You've already paid</p>
+                    <p className="text-xs text-amber-600">Your payment of ${settings?.entryFee || '—'} is on record{profile.paymentType ? ` via ${profile.paymentType}` : ''}. Contact the admin for a refund if you delete this entry.</p>
+                  </div>
+                </div>
+              )}
+
+              <p className="text-sm text-gray-500 mb-4">This will permanently delete your roster and all picks. This cannot be undone.</p>
+            </div>
+            <div className="flex border-t border-gray-100">
+              <button onClick={() => setDeleteTarget(null)}
+                className="flex-1 py-3.5 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors border-r border-gray-100">
+                Cancel
+              </button>
+              <button onClick={confirmDelete}
+                className="flex-1 py-3.5 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors">
+                Delete Team
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   )
 }
+
