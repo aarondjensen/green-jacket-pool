@@ -20,35 +20,34 @@ const computeHolesLeft = (players) => {
     // MC/WD: done, no holes left
     if (p.isCut || p.isWD) return total
 
-    // If player hasn't started at all, full 72 holes remain
-    if (!p.hasStarted && !p.roundsPlayed) return total + 72
+    // thru='F' or thru='18' means finished the round
+    const thruNum = /^\d+$/.test(p.thru) ? parseInt(p.thru) : null
+    const isFinished = p.thru === 'F' || thruNum === 18
 
-    // Finished current round — use roundsPlayed to know how many rounds done.
-    // If roundsPlayed is missing but thru='F' and hasStarted, infer from round
-    // scores: count backward from rd4. Since rd values default to 0 (could be
-    // even par or not played), we use roundsPlayed when available.
-    if (p.thru === 'F') {
+    if (isFinished) {
+      // Player finished their current round. Use roundsPlayed if available,
+      // otherwise infer from non-zero round scores (minimum 1).
       const rp = p.roundsPlayed || 0
       if (rp > 0) return total + Math.max(0, (4 - rp) * 18)
-      // roundsPlayed missing: player finished and hasStarted — count non-zero
-      // round scores as a floor, but if all are 0, assume at least 1 round done.
-      // For a completed tournament this is almost always 4.
       const nonZeroRounds = [p.rd1, p.rd2, p.rd3, p.rd4].filter(r => r !== 0).length
       const inferredRounds = Math.max(nonZeroRounds, 1)
       return total + Math.max(0, (4 - inferredRounds) * 18)
     }
 
-    // Mid-round: thru is a hole number
-    if (/^\d+$/.test(p.thru)) {
+    // Mid-round: thru is a hole number (1-17)
+    if (thruNum !== null) {
       const rp = p.roundsPlayed || 1
-      const holesPlayed = Math.max(0, rp - 1) * 18 + parseInt(p.thru)
+      const holesPlayed = Math.max(0, rp - 1) * 18 + thruNum
       return total + Math.max(0, 72 - holesPlayed)
     }
 
     // Tee time or '-': waiting to start a round
-    const rp = p.roundsPlayed || 0
-    const holesPlayed = rp * 18
-    return total + Math.max(0, 72 - holesPlayed)
+    if (p.roundsPlayed > 0) {
+      return total + Math.max(0, (4 - p.roundsPlayed) * 18)
+    }
+
+    // Nothing indicates they've started — full 72 remain
+    return total + 72
   }, 0)
 }
 
@@ -410,17 +409,23 @@ export default function Leaderboard() {
                               ? fmtScore(p.totalScore)
                               : started ? fmtScore(p.totalScore) : null
 
-                            // Sub-line: MC/WD label, Thru X (in progress), F (finished), tee time, nothing
+                            // Sub-line: MC/WD label, Thru X (in progress), F (round score), tee time, nothing
                             // Strip AM/PM from tee times for compact display
-                            const subLabel = isMC
-                              ? (p.isCut ? 'MC' : 'WD')
-                              : /^\d+$/.test(p.thru)
-                                ? `Thru ${p.thru}`
-                                : p.thru === 'F'
-                                  ? 'F'
-                                  : p.thru && p.thru !== '-'
-                                    ? p.thru.replace(/\s*(AM|PM)/i, '').trim()
-                                    : null
+                            let subLabel = null
+                            if (isMC) {
+                              subLabel = p.isCut ? 'MC' : 'WD'
+                            } else if (p.thru === 'F' || (/^\d+$/.test(p.thru) && parseInt(p.thru) === 18)) {
+                              // Round complete — show "F (round score)"
+                              const rds = [p.rd1, p.rd2, p.rd3, p.rd4]
+                              const rp = p.roundsPlayed || rds.filter(r => r !== 0).length || 1
+                              const roundScore = rds[Math.min(rp, 4) - 1] ?? 0
+                              const fmtRound = roundScore === 0 ? 'E' : roundScore > 0 ? `+${roundScore}` : `${roundScore}`
+                              subLabel = `F (${fmtRound})`
+                            } else if (/^\d+$/.test(p.thru)) {
+                              subLabel = `Thru ${p.thru}`
+                            } else if (p.thru && p.thru !== '-') {
+                              subLabel = p.thru.replace(/\s*(AM|PM)/i, '').trim()
+                            }
 
                             return (
                               <div key={p.id} className={`flex flex-col items-center text-center min-w-0 ${p.penalized ? 'opacity-70' : ''}`} style={{flex:'1 1 0', minWidth:0, maxWidth:`${Math.floor(100/counting.length)}%`}}>
