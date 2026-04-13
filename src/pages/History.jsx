@@ -110,7 +110,7 @@ export default function History() {
     return () => { unsubMeta(); unsubEntries() }
   }, [selectedYear])
 
-  const greenJacketThisYear = greenJackets.find(g => g.year === selectedYear)
+  const greenJacketsThisYear = greenJackets.filter(g => g.year === selectedYear)
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -135,13 +135,17 @@ export default function History() {
       {/* Winner card + entry count */}
       {yearMeta && (
         <div className="mb-4 flex flex-col items-center gap-2">
-          {greenJacketThisYear && (
-            <div className="flex items-center gap-3 bg-masters-gold/10 border border-masters-gold/30 rounded-2xl px-5 py-3">
-              <img src="/favicon-96x96.png" alt="jacket" className="w-10 h-10 flex-shrink-0" />
-              <div>
-                <p className="text-masters-gold font-bold text-base leading-tight">{greenJacketThisYear.name}</p>
-                <p className="text-masters-gold/60 text-xs leading-tight">{selectedYear} Green Jacket</p>
-              </div>
+          {greenJacketsThisYear.length > 0 && (
+            <div className="flex flex-col items-center gap-2">
+              {greenJacketsThisYear.map((gj, i) => (
+                <div key={i} className="flex items-center gap-3 bg-masters-gold/10 border border-masters-gold/30 rounded-2xl px-5 py-3">
+                  <img src="/favicon-96x96.png" alt="jacket" className="w-10 h-10 flex-shrink-0" />
+                  <div>
+                    <p className="text-masters-gold font-bold text-base leading-tight">{gj.name}</p>
+                    <p className="text-masters-gold/60 text-xs leading-tight">{selectedYear} Green Jacket</p>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
           <p className="text-white/40 text-xs">{yearMeta.entryCount} entries</p>
@@ -190,12 +194,16 @@ export default function History() {
             const isTied = String(entry.rank).startsWith('T')
             const rankLabel = rankNum < 999 ? (isTied ? entry.rank : ordinal(rankNum)) : '-'
             const isEven = idx % 2 === 0
-            const gjName = greenJacketThisYear?.name?.toLowerCase() || ''
-            const isGreenJacket = entry.rankNum === 1 && gjName && (
-              entry.teamName?.toLowerCase().includes(gjName) ||
-              entry.playerName?.toLowerCase().includes(gjName) ||
-              gjName.includes(entry.playerName?.toLowerCase() || '')
-            )
+            const isGreenJacket = entry.rankNum === 1 && greenJacketsThisYear.length > 0 && greenJacketsThisYear.some(gj => {
+              const gjName = (gj.name || '').toLowerCase().trim()
+              const gjEmail = (gj.email || '').toLowerCase().trim()
+              const entryName = (entry.playerName || '').toLowerCase().trim()
+              const teamName = (entry.teamName || '').toLowerCase().trim()
+              const entryEmail = (entry.email || '').toLowerCase().trim()
+              if (gjEmail && entryEmail && gjEmail === entryEmail) return true
+              if (gjName && (teamName.includes(gjName) || entryName.includes(gjName) || gjName.includes(entryName))) return true
+              return false
+            })
             const isPrizeMoney = PRIZE_MONEY_YEARS.includes(selectedYear)
 
             return (
