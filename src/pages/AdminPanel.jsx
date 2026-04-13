@@ -1742,35 +1742,104 @@ function RostersTab({ entries, profiles }) {
 
 
 // ─── PAYOUT BREAKDOWN ─────────────────────────────────────────────────────────
+// ── Auto-generate payout structure ────────────────────────────────────────────
+// Rules:
+//   • Paid spots = ceil(entries × topPercent / 100)
+//   • Last spot ≈ 150% of buy-in, rounded to nearest $5
+//   • First place ≈ 26% of pool, rounded to nearest $10
+//   • Middle spots smoothly decrease, each rounded to $5 or $10
+//   • Total must equal prize pool exactly (remainder goes to 1st)
+function generatePayouts(entryFee, totalEntries, topPercent = 10) {
+  const pool = entryFee * totalEntries
+  if (pool <= 0 || totalEntries <= 0) return []
+
+  const numPaid = Math.max(1, Math.ceil(totalEntries * (topPercent / 100)))
+  if (numPaid === 1) return [pool]
+
+  const lastPayout = Math.round((entryFee * 1.5) / 5) * 5 || 5
+  const firstTarget = Math.round((pool * 0.26) / 10) * 10
+
+  if (numPaid === 2) {
+    const second = Math.min(lastPayout, pool - firstTarget)
+    return [pool - second, second]
+  }
+
+  // Build a raw curve from 1st to last using a power curve
+  // Higher exponent = steeper top-heavy distribution
+  const raw = []
+  for (let i = 0; i < numPaid; i++) {
+    // t goes from 0 (first) to 1 (last)
+    const t = i / (numPaid - 1)
+    // Power curve: first gets most, last gets least
+    const weight = Math.pow(1 - t, 1.8)
+    raw.push(weight)
+  }
+
+  // Scale weights so first ≈ firstTarget and last ≈ lastPayout
+  // Solve: firstTarget = raw[0] * scale + offset, lastPayout = raw[last] * scale + offset
+  const rawFirst = raw[0]
+  const rawLast = raw[numPaid - 1]
+  const scale = (firstTarget - lastPayout) / (rawFirst - rawLast)
+  const offset = lastPayout - rawLast * scale
+
+  const unrounded = raw.map(w => w * scale + offset)
+
+  // Round: top 3 spots to nearest $10, rest to nearest $5
+  const rounded = unrounded.map((val, i) => {
+    const unit = i < 3 ? 10 : 5
+    return Math.max(unit, Math.round(val / unit) * unit)
+  })
+
+  // Fix total: adjust 1st place to absorb any difference
+  const currentSum = rounded.reduce((s, v) => s + v, 0)
+  const diff = pool - currentSum
+  rounded[0] += diff
+
+  // If 1st place adjustment made it weird, round it to $10 and spread remainder
+  const r0mod = rounded[0] % 10
+  if (r0mod !== 0) {
+    const adj = r0mod <= 5 ? -r0mod : (10 - r0mod)
+    rounded[0] += adj
+    // Spread the -adj across middle spots
+    let remaining = -adj
+    for (let i = 1; i < rounded.length - 1 && remaining !== 0; i++) {
+      const nudge = remaining > 0 ? 5 : -5
+      if (rounded[i] + nudge >= 5) {
+        rounded[i] += nudge
+        remaining -= nudge
+      }
+    }
+    // If still off, just put it on 1st
+    if (remaining !== 0) rounded[0] += remaining
+  }
+
+  return rounded
+}
+
 function PayoutBreakdown({ form, setForm, entries }) {
   const totalEntries = entries.length
   const entryFee = parseFloat(form.entryFee) || 0
   const topPercent = parseInt(form.topPercentPaid) || 10
   const prizePool = entryFee * totalEntries
 
-  // numPaidBase = 10% default, but user can add extra spots on top
-  const numPaidBase = Math.max(1, Math.ceil(totalEntries * (topPercent / 100)))
-
-  // splits array drives how many rows show — starts at numPaidBase entries
+  // splits are dollar amounts
   const initSplits = () => {
     const saved = form.payoutSplits
     if (saved && saved.length > 0) return saved
-    // Auto-generate sensible defaults based on numPaidBase
-    if (numPaidBase === 1) return [100]
-    if (numPaidBase === 2) return [60, 40]
-    if (numPaidBase === 3) return [50, 30, 20]
-    // For larger fields, spread evenly with top-heavy weighting
-    const total = numPaidBase
-    const base = Array.from({ length: total }, (_, i) => Math.max(1, Math.round((total - i) / ((total * (total + 1)) / 2) * 100)))
-    const sum = base.reduce((s, v) => s + v, 0)
-    base[0] += 100 - sum // fix rounding
-    return base
+    return generatePayouts(entryFee, totalEntries, topPercent)
   }
 
   const [splits, setSplits] = useState(initSplits)
-  const numPaid = splits.length // actual number of paid spots (can exceed numPaidBase)
+  const numPaid = splits.length
 
   const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
+
+  // Auto-regenerate when entries or entry fee changes
+  const autoGenerate = () => {
+    const newSplits = generatePayouts(entryFee, totalEntries, topPercent)
+    setSplits(newSplits)
+    setForm(prev => ({ ...prev, payoutSplits: newSplits }))
+  }
 
   const addSplit = () => {
     const newSplits = [...splits, 0]
@@ -1839,36 +1908,26 @@ function PayoutBreakdown({ form, setForm, entries }) {
         <div>
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-bold text-gray-500 tracking-wider">Payout Breakdown</p>
-            <p className="text-xs text-gray-400">Edit % or $ — both update together</p>
+            <button onClick={autoGenerate}
+              className="flex items-center gap-1 text-xs font-semibold text-blue-500 hover:text-blue-700 transition-colors">
+              <RefreshCw size={11} /> Auto-generate
+            </button>
           </div>
           <div className="space-y-2 mb-3">
-            {splits.map((pct, i) => {
-              const amount = splitSum > 0 ? Math.round(((parseFloat(pct)||0) / splitSum) * prizePool) : 0
+            {splits.map((amount, i) => {
+              const pct = prizePool > 0 ? ((parseFloat(amount)||0) / prizePool * 100) : 0
               return (
                 <div key={i} className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-masters-dark w-7 flex-shrink-0">{ordinal(i + 1)}</span>
                   <div className="flex-1 bg-gray-100 rounded-full h-2 relative overflow-hidden">
                     <div className="h-2 rounded-full bg-masters-green transition-all"
-                      style={{ width: `${splitSum > 0 ? (pct / splitSum) * 100 : 0}%` }} />
+                      style={{ width: `${pct}%` }} />
                   </div>
-                  <input type="number" value={pct === 0 ? '' : pct} min="0" max="100"
+                  <input type="number" value={amount === 0 ? '' : amount} min="0" step="5"
                     placeholder="0"
                     onChange={e => updateSplit(i, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-                    className="w-12 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
-                  <span className="text-xs text-gray-400 flex-shrink-0">%</span>
-                  <span className="text-xs text-gray-300 flex-shrink-0">/</span>
-                  <span className="text-xs text-gray-400 flex-shrink-0">$</span>
-                  <input type="number" value={amount === 0 ? '' : amount} min="0"
-                    placeholder="0"
-                    onChange={e => {
-                      // Convert $ amount back to % and update
-                      const dollarVal = parseFloat(e.target.value) || 0
-                      if (prizePool > 0) {
-                        const newPct = (dollarVal / prizePool) * splitSum
-                        updateSplit(i, Math.round(newPct * 10) / 10)
-                      }
-                    }}
                     className="w-14 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
+                  <span className="text-xs text-gray-400 flex-shrink-0 w-10 text-right">{pct.toFixed(1)}%</span>
                   {splits.length > 1 && (
                     <button onClick={() => removeSplit(i)} className="text-red-300 hover:text-red-500 flex-shrink-0 ml-0.5">
                       <X size={12} />
@@ -1879,13 +1938,13 @@ function PayoutBreakdown({ form, setForm, entries }) {
             })}
           </div>
           <div className="flex items-center justify-between mt-3">
-            <span className={`text-xs font-semibold ${Math.abs(splitSum - 100) < 0.5 ? 'text-masters-green' : 'text-orange-500'}`}>
-              Total: {splitSum.toFixed(1)}%
-              {Math.abs(splitSum - 100) > 0.5 ? ' — adjust to reach 100%' : ' ✓'}
+            <span className={`text-xs font-semibold ${splitSum === prizePool ? 'text-masters-green' : 'text-orange-500'}`}>
+              Total: ${splitSum.toLocaleString()}
+              {splitSum !== prizePool ? ` — ${splitSum < prizePool ? 'under' : 'over'} by $${Math.abs(prizePool - splitSum).toLocaleString()}` : ' ✓'}
             </span>
             <button onClick={addSplit}
               className="flex items-center gap-1 text-xs font-semibold text-masters-green hover:text-masters-dark border border-masters-green/30 hover:border-masters-green px-2.5 py-1.5 rounded-lg transition-colors">
-              <Plus size={12} /> Add Paid Spot
+              <Plus size={12} /> Add Spot
             </button>
           </div>
         </div>
