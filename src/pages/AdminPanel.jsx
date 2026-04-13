@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react'
-import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch } from '../lib/firebase'
+import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch, getDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
-import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
+import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp, Archive } from 'lucide-react'
+import {
+  normalizeName as golfNormalize, buildScoreMap, buildEspnIdMap,
+  computeWorstRoundScores, computeTeamScore
+} from '../lib/golfUtils'
 
 // Initials avatar for players without headshots
 const InitialsAvatar = ({ name, size = 'sm' }) => {
@@ -1895,7 +1899,7 @@ function PayoutBreakdown({ form, setForm, entries }) {
 }
 
 // ─── SETTINGS TAB ─────────────────────────────────────────────────────────────
-function SetupTab({ settings, entries }) {
+function SetupTab({ settings, entries, profiles }) {
   const [form, setForm] = useState({
     isActive: false,
     isLocked: false,
@@ -2005,7 +2009,169 @@ function SetupTab({ settings, entries }) {
       </button>
 
       {/* Reset for new tournament */}
+      <ArchiveTournamentCard settings={settings} entries={entries} profiles={profiles} />
       <ResetTournamentCard />
+    </div>
+  )
+}
+
+function ArchiveTournamentCard({ settings, entries, profiles }) {
+  const [archiving, setArchiving] = useState(false)
+  const [done, setDone] = useState(false)
+  const [year, setYear] = useState(new Date().getFullYear())
+
+  const handleArchive = async () => {
+    if (!entries.length) return alert('No entries to archive.')
+    if (!confirm(`Archive ${entries.length} entries to History → ${year}?\n\nThis saves a snapshot of the current leaderboard, picks, scores, and payouts. It does NOT clear current data — use "Reset for New Tournament" afterward.`)) return
+
+    setArchiving(true)
+    try {
+      // Load all data needed for score computation
+      const scoresSnap = await getDocs(collection(db, 'golferScores'))
+      const rawScores = scoresSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      const scoreMap = buildScoreMap(rawScores)
+      const espnIdMap = buildEspnIdMap(rawScores)
+
+      const syncSnap = await getDoc(doc(db, 'settings', 'syncMeta'))
+      const syncMeta = syncSnap.exists() ? syncSnap.data() : {}
+      const worstRoundScores = computeWorstRoundScores(syncMeta, rawScores)
+
+      const groupsSnap = await getDoc(doc(db, 'settings', 'groups'))
+      const groups = groupsSnap.exists() ? groupsSnap.data().groups || [] : []
+
+      const countingCount = settings.countingPlayers || 6
+      const mcPenaltyRule = settings.mcPenaltyRule || 'worstPlusOne'
+
+      // Compute ranked leaderboard
+      const computed = entries.map(entry => {
+        const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, espnIdMap, countingCount, worstRoundScores, mcPenaltyRule)
+        return { ...entry, score, players }
+      }).sort((a, b) => a.score - b.score)
+
+      let rank = 1
+      const ranked = computed.map((e, i) => {
+        if (i > 0 && e.score !== computed[i - 1].score) rank = i + 1
+        return { ...e, rank }
+      })
+
+      // Compute payouts
+      const splits = settings.payoutSplits || []
+      const entryFee = parseFloat(settings.entryFee) || 0
+      const prizePool = entryFee * entries.length
+      const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
+      const looksLikeDollars = prizePool > 0 && Math.abs(splitSum - prizePool) < prizePool * 0.5 && splitSum > 200
+      const baseAmounts = {}
+      splits.forEach((val, i) => {
+        const v = parseFloat(val) || 0
+        baseAmounts[i + 1] = looksLikeDollars ? v : splitSum > 0 ? (v / splitSum) * prizePool : 0
+      })
+      const rankGroups = {}
+      ranked.forEach(e => {
+        if (!rankGroups[e.rank]) rankGroups[e.rank] = 0
+        rankGroups[e.rank]++
+      })
+      const payoutByRank = {}
+      Object.entries(rankGroups).forEach(([r, tieCount]) => {
+        const rk = parseInt(r)
+        if (tieCount === 1) {
+          if (baseAmounts[rk]) payoutByRank[rk] = Math.round(baseAmounts[rk])
+        } else {
+          let combined = 0
+          for (let i = 0; i < tieCount; i++) combined += baseAmounts[rk + i] || 0
+          payoutByRank[rk] = Math.round(combined / tieCount)
+        }
+      })
+
+      // Build profile lookup
+      const profMap = {}
+      profiles.forEach(p => { profMap[p.id] = p })
+
+      // Write year metadata
+      await setDoc(doc(db, 'history', String(year)), {
+        year,
+        entryCount: entries.length,
+        entryFee,
+        prizePool,
+        countingPlayers: countingCount,
+        archivedAt: serverTimestamp(),
+      })
+
+      // Write entries in batches
+      let batch = writeBatch(db)
+      let batchCount = 0
+      for (const entry of ranked) {
+        const prof = profMap[entry.userId]
+        const playerName = prof ? `${prof.firstName || ''} ${prof.lastName || ''}`.trim() : ''
+        const tieCount = ranked.filter(e => e.rank === entry.rank).length
+        const rankLabel = tieCount > 1 ? `T${entry.rank}` : String(entry.rank)
+
+        // Build picks as golfer names (for historical display)
+        const picks = (entry.players || []).map(p => p.name)
+
+        const historyEntry = {
+          rank: rankLabel,
+          rankNum: entry.rank,
+          teamName: entry.entryName || '',
+          playerName,
+          email: prof?.email || '',
+          userId: entry.userId || '',
+          total: entry.score,
+          payout: payoutByRank[entry.rank] || 0,
+          picks,
+          golferIds: entry.golferIds || [],
+        }
+
+        const entryRef = doc(collection(db, 'history', String(year), 'entries'))
+        batch.set(entryRef, historyEntry)
+        batchCount++
+
+        if (batchCount >= 450) {
+          await batch.commit()
+          batch = writeBatch(db)
+          batchCount = 0
+        }
+      }
+      if (batchCount > 0) await batch.commit()
+
+      // Update greenJackets with winner(s)
+      const winners = ranked.filter(e => e.rank === 1)
+      if (winners.length > 0) {
+        const gjSnap = await getDoc(doc(db, 'history', 'greenJackets'))
+        const existingWinners = gjSnap.exists() ? gjSnap.data().winners || [] : []
+        // Remove any existing entry for this year, then add new
+        const filtered = existingWinners.filter(w => w.year !== year)
+        for (const w of winners) {
+          const prof = profMap[w.userId]
+          const name = prof ? `${prof.firstName || ''} ${prof.lastName || ''}`.trim() : w.entryName
+          filtered.push({ year, name, email: prof?.email || '', entryName: w.entryName, score: w.score })
+        }
+        filtered.sort((a, b) => b.year - a.year)
+        await setDoc(doc(db, 'history', 'greenJackets'), { winners: filtered })
+      }
+
+      setDone(true)
+      setTimeout(() => setDone(false), 5000)
+    } catch (err) {
+      alert('Archive failed: ' + err.message)
+      console.error(err)
+    }
+    setArchiving(false)
+  }
+
+  return (
+    <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4">
+      <p className="text-sm font-semibold text-blue-700 mb-1">Archive Tournament to History</p>
+      <p className="text-xs text-blue-500 mb-3">Saves a snapshot of the leaderboard, picks, scores, and payouts. Run this before resetting.</p>
+      <div className="flex items-center gap-2 mb-3">
+        <label className="text-xs font-medium text-blue-600">Year:</label>
+        <input type="number" value={year} onChange={e => setYear(parseInt(e.target.value) || new Date().getFullYear())}
+          className="w-20 px-2 py-1 text-sm border border-blue-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-400" />
+        <span className="text-xs text-blue-400">{entries.length} entries</span>
+      </div>
+      <button onClick={handleArchive} disabled={archiving}
+        className="w-full py-2.5 rounded-xl font-semibold text-sm border border-blue-300 text-blue-600 hover:bg-blue-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+        {done ? <><CheckCircle size={15} className="text-green-500" /> Archived to {year}!</> : archiving ? 'Archiving...' : <><Archive size={15} /> Archive to History</>}
+      </button>
     </div>
   )
 }
@@ -2176,7 +2342,7 @@ export default function AdminPanel() {
       </div>
 
       {activeTab === 'Groups' && <GroupsTab />}
-      {activeTab === 'Setup' && <SetupTab settings={settings} entries={entries} />}
+      {activeTab === 'Setup' && <SetupTab settings={settings} entries={entries} profiles={profiles} />}
       {activeTab === 'Payments' && <PaymentsTab profiles={profiles.filter(p => entries.some(e => e.userId === p.id))} entries={entries} />}
       {activeTab === 'Rosters' && <RostersTab entries={entries} profiles={profiles} />}
     </div>
