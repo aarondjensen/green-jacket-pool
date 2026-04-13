@@ -266,7 +266,10 @@ export const LoginPage = () => {
 
 // ── Register Page ─────────────────────────────────────────────────────────────
 export const RegisterPage = () => {
-  const [step, setStep] = useState('main')
+  const [step, setStep] = useState('code') // 'code' → 'main' → 'sent'
+  const [inviteCode, setInviteCode] = useState('')
+  const [codeError, setCodeError] = useState('')
+  const [codeLoading, setCodeLoading] = useState(false)
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -274,6 +277,28 @@ export const RegisterPage = () => {
   const navigate = useNavigate()
 
   const handleChange = (field) => (e) => setForm(prev => ({ ...prev, [field]: e.target.value }))
+
+  const handleCodeSubmit = async (e) => {
+    e.preventDefault()
+    setCodeError('')
+    setCodeLoading(true)
+    try {
+      const { getDoc, doc, db } = await import('../lib/firebase')
+      const snap = await getDoc(doc(db, 'settings', 'tournament'))
+      const storedCode = snap.exists() ? snap.data().inviteCode : null
+      if (!storedCode) {
+        // No code configured — allow entry
+        setStep('main')
+      } else if (inviteCode.trim().toLowerCase() === storedCode.trim().toLowerCase()) {
+        setStep('main')
+      } else {
+        setCodeError('Invalid invite code. Ask the pool admin for the code.')
+      }
+    } catch (err) {
+      setCodeError('Unable to verify code. Try again.')
+    }
+    setCodeLoading(false)
+  }
 
   const handleGoogle = async () => {
     setError(''); setLoading(true)
@@ -295,7 +320,29 @@ export const RegisterPage = () => {
     <div className="min-h-screen augusta-bg flex flex-col items-center justify-center p-4">
       {pendingSocialUser && <NameCollectionModal onSubmit={async (f, l) => { await completeSocialProfile(f, l); navigate('/') }} />}
       <AuthCard>
-        {step === 'main' ? (
+        {step === 'code' ? (
+          <>
+            <h2 className="font-display text-xl text-white mb-1 text-center">Join the Pool</h2>
+            <p className="text-white/40 text-xs text-center mb-5">Enter the invite code to create your account</p>
+            <form onSubmit={handleCodeSubmit} className="space-y-3">
+              <div>
+                <label className={labelClass}>Invite Code</label>
+                <input type="text" value={inviteCode} onChange={e => setInviteCode(e.target.value)}
+                  className={inputClass} placeholder="Enter code" required autoFocus autoComplete="off" />
+              </div>
+              {codeError && <p className="text-red-400 text-sm bg-red-400/10 rounded-lg px-3 py-2">{codeError}</p>}
+              <button type="submit" disabled={codeLoading}
+                className="w-full bg-masters-gold text-masters-dark py-3 rounded-xl font-bold text-sm uppercase tracking-wider hover:bg-masters-gold-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
+                {codeLoading ? 'Verifying...' : <><ChevronRight size={15} /><span>Continue</span></>}
+              </button>
+            </form>
+            <div className="mt-5 text-center">
+              <p className="text-sm text-white/40">Already have an account?{' '}
+                <button onClick={() => navigate('/login')} className="text-masters-gold font-semibold hover:underline">Sign In</button>
+              </p>
+            </div>
+          </>
+        ) : step === 'main' ? (
           <>
             <h2 className="font-display text-xl text-white mb-1 text-center">Join the Pool</h2>
             <p className="text-white/40 text-xs text-center mb-5">Create your account to enter</p>

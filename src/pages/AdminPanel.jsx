@@ -1998,6 +1998,19 @@ function SetupTab({ settings, entries, profiles }) {
       {/* Prize pool */}
       <PayoutBreakdown form={form} setForm={setForm} entries={entries} />
 
+      {/* Invite code */}
+      <div className="bg-white rounded-2xl border border-masters-light p-4">
+        <p className="text-xs font-bold text-gray-500 tracking-wider mb-3">Registration</p>
+        <div>
+          <label className="text-xs text-gray-500 mb-1 block">Invite Code (required to join)</label>
+          <input type="text" value={form.inviteCode || ''} 
+            onChange={e => setForm(prev => ({ ...prev, inviteCode: e.target.value }))}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm"
+            placeholder="e.g. masters2027" />
+          <p className="text-xs text-gray-400 mt-1">New users must enter this code to register. Leave blank to allow open registration.</p>
+        </div>
+      </div>
+
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
         <p className="text-sm font-semibold text-amber-700 mb-1">To grant admin access</p>
         <p className="text-xs text-amber-600">Firebase Console → Firestore → profiles → find your user doc → add field <span className="font-mono bg-amber-100 px-1 rounded">isAdmin: true</span></p>
