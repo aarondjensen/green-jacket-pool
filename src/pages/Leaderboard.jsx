@@ -20,29 +20,34 @@ const computeHolesLeft = (players) => {
     // MC/WD: done, no holes left
     if (p.isCut || p.isWD) return total
 
-    // Figure out completed full rounds
-    // roundsPlayed = how many rounds ESPN says they've been in (started or finished)
-    // thru = 'F' means finished current round, number = mid-round, tee time/'-' = not started current round
-    const rp = p.roundsPlayed || 0
+    // If player hasn't started at all, full 72 holes remain
+    if (!p.hasStarted && !p.roundsPlayed) return total + 72
 
-    if (rp === 0 && !p.hasStarted) {
-      // Tournament hasn't started for this player
-      return total + 72
-    }
-
-    let holesPlayed
+    // Finished current round — use roundsPlayed to know how many rounds done.
+    // If roundsPlayed is missing but thru='F' and hasStarted, infer from round
+    // scores: count backward from rd4. Since rd values default to 0 (could be
+    // even par or not played), we use roundsPlayed when available.
     if (p.thru === 'F') {
-      // Finished their current round: roundsPlayed rounds complete
-      holesPlayed = rp * 18
-    } else if (/^\d+$/.test(p.thru)) {
-      // Mid-round: (roundsPlayed - 1) full rounds + thru holes in current round
-      holesPlayed = (rp - 1) * 18 + parseInt(p.thru)
-    } else {
-      // Tee time or '-': haven't started this round yet
-      // (roundsPlayed - 1) full rounds done if roundsPlayed > 0, else 0
-      holesPlayed = rp > 0 ? (rp - 1) * 18 : 0
+      const rp = p.roundsPlayed || 0
+      if (rp > 0) return total + Math.max(0, (4 - rp) * 18)
+      // roundsPlayed missing: player finished and hasStarted — count non-zero
+      // round scores as a floor, but if all are 0, assume at least 1 round done.
+      // For a completed tournament this is almost always 4.
+      const nonZeroRounds = [p.rd1, p.rd2, p.rd3, p.rd4].filter(r => r !== 0).length
+      const inferredRounds = Math.max(nonZeroRounds, 1)
+      return total + Math.max(0, (4 - inferredRounds) * 18)
     }
 
+    // Mid-round: thru is a hole number
+    if (/^\d+$/.test(p.thru)) {
+      const rp = p.roundsPlayed || 1
+      const holesPlayed = Math.max(0, rp - 1) * 18 + parseInt(p.thru)
+      return total + Math.max(0, 72 - holesPlayed)
+    }
+
+    // Tee time or '-': waiting to start a round
+    const rp = p.roundsPlayed || 0
+    const holesPlayed = rp * 18
     return total + Math.max(0, 72 - holesPlayed)
   }, 0)
 }
