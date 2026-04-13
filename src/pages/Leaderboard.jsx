@@ -13,9 +13,19 @@ const GreenJacket = () => (
   <img src="/favicon-96x96.png" alt="Past Winner" className="w-4 h-4 flex-shrink-0" />
 )
 
-// Compute total holes remaining for a team's counting players
-const computeHolesLeft = (players) => {
+// Compute total holes remaining for a team's counting players.
+// Uses syncMeta.worstRd1-4 to know which tournament round is current.
+const computeHolesLeft = (players, syncMeta) => {
   if (!players || players.length === 0) return 0
+
+  // Tournament round context: how many rounds have started so far?
+  // worstRdN is written by sync once that round has scores → it's started.
+  const tournamentRound =
+    (syncMeta?.worstRd4 != null ? 4 :
+     syncMeta?.worstRd3 != null ? 3 :
+     syncMeta?.worstRd2 != null ? 2 :
+     syncMeta?.worstRd1 != null ? 1 : 0)
+
   return players.reduce((total, p) => {
     // MC/WD: done, no holes left
     if (p.isCut || p.isWD) return total
@@ -23,31 +33,28 @@ const computeHolesLeft = (players) => {
     const thruNum = /^\d+$/.test(p.thru) ? parseInt(p.thru) : null
     const isFinished = p.thru === 'F' || thruNum === 18
 
+    // Determine which round this player is in.
+    // Prefer roundsPlayed from Firestore; fall back to tournamentRound.
+    const rp = p.roundsPlayed || tournamentRound
+
     if (isFinished) {
-      // Player finished their current round. Determine which round.
-      // Best signal: roundsPlayed from Firestore (if written by sync).
-      if (p.roundsPlayed > 0) return total + Math.max(0, (4 - p.roundsPlayed) * 18)
-      // Fallback: check if all 4 round scores sum to totalScore — if so, all
-      // rounds are done. This handles even-par rounds (rd=0) correctly.
-      const rdSum = (p.rd1 || 0) + (p.rd2 || 0) + (p.rd3 || 0) + (p.rd4 || 0)
-      if (rdSum === p.totalScore) return total + 0  // all 4 rounds accounted for
-      // Otherwise estimate: count rounds that have non-zero scores + 1 for the
-      // current even-par round they just finished
-      const nonZero = [p.rd1, p.rd2, p.rd3, p.rd4].filter(r => r !== 0).length
-      const inferred = Math.max(nonZero + 1, 1)  // +1 for the 0-score round
-      return total + Math.max(0, (4 - Math.min(inferred, 4)) * 18)
+      // Player finished their current round
+      if (rp > 0) return total + Math.max(0, (4 - rp) * 18)
+      return total + 72 // no round info at all — shouldn't happen
     }
 
     // Mid-round: thru is a hole number (1-17)
     if (thruNum !== null) {
-      const rp = p.roundsPlayed || 1
-      const holesPlayed = Math.max(0, rp - 1) * 18 + thruNum
+      const currentRound = rp || 1
+      const holesPlayed = Math.max(0, currentRound - 1) * 18 + thruNum
       return total + Math.max(0, 72 - holesPlayed)
     }
 
-    // Tee time or '-': waiting to start a round
-    if (p.roundsPlayed > 0) {
-      return total + Math.max(0, (4 - p.roundsPlayed) * 18)
+    // Tee time or '-': waiting to start their next round.
+    // They've completed (tournamentRound - 1) rounds if the current round
+    // hasn't started for them yet.
+    if (rp > 0) {
+      return total + Math.max(0, (4 - (rp - 1)) * 18)
     }
 
     // Nothing indicates they've started — full 72 remain
@@ -184,6 +191,15 @@ export default function Leaderboard() {
     })
     return map
   }, [settings, entries.length, rankedEntries])
+
+  // Tournament is final when every entry has 0 holes left and there are entries
+  const isTournamentFinal = useMemo(() => {
+    if (rankedEntries.length === 0) return false
+    return rankedEntries.every(e => {
+      const players = (e.players || []).slice(0, countingCount)
+      return computeHolesLeft(players, syncMeta) === 0
+    })
+  }, [rankedEntries, countingCount, syncMeta])
 
   const toggleFavorite = async (entryId) => {
     if (!user) return
@@ -360,7 +376,7 @@ export default function Leaderboard() {
                       <div className="flex flex-col min-w-0 flex-1">
                         <div className="flex items-center gap-1 min-w-0">
                           <p className="font-bold text-masters-dark text-sm truncate leading-tight">{entry.entryName}</p>
-                          {profileMap[entry.userId]?.isPastWinner && (
+                          {(profileMap[entry.userId]?.isPastWinner || (isTournamentFinal && rankNum === 1)) && (
                             <span className="flex-shrink-0"><GreenJacket /></span>
                           )}
                         </div>
@@ -387,7 +403,7 @@ export default function Leaderboard() {
                     {/* Holes Left cell */}
                     <div className="col-span-2 flex items-center justify-center flex-shrink-0">
                       <span className="text-xs font-semibold text-masters-dark/40">
-                        {computeHolesLeft(allPlayers)}
+                        {computeHolesLeft(allPlayers, syncMeta)}
                       </span>
                     </div>
                   </div>
@@ -420,14 +436,12 @@ export default function Leaderboard() {
                               subLabel = p.isCut ? 'MC' : 'WD'
                             } else if (p.thru === 'F' || (/^\d+$/.test(p.thru) && parseInt(p.thru) === 18)) {
                               // Round complete — show "F (round score)"
-                              // Determine current round: use roundsPlayed, or check if
-                              // all 4 round scores sum to totalScore (all rounds done)
                               const rds = [p.rd1, p.rd2, p.rd3, p.rd4]
-                              let rp = p.roundsPlayed || 0
-                              if (rp === 0) {
-                                const rdSum = rds.reduce((s, r) => s + (r || 0), 0)
-                                rp = rdSum === p.totalScore ? 4 : (rds.filter(r => r !== 0).length + 1)
-                              }
+                              const rp = p.roundsPlayed ||
+                                (syncMeta?.worstRd4 != null ? 4 :
+                                 syncMeta?.worstRd3 != null ? 3 :
+                                 syncMeta?.worstRd2 != null ? 2 :
+                                 syncMeta?.worstRd1 != null ? 1 : 1)
                               const roundScore = rds[Math.min(rp, 4) - 1] ?? 0
                               const fmtRound = roundScore === 0 ? 'E' : roundScore > 0 ? `+${roundScore}` : `${roundScore}`
                               subLabel = `F (${fmtRound})`
