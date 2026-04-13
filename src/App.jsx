@@ -8,18 +8,77 @@ import AdminPanel from './pages/AdminPanel'
 import Stats from './pages/Stats'
 import History from './pages/History'
 import Scores from './pages/Scores'
-import Payouts from './pages/Payouts'
-import { Trophy, Users, BarChart2, Shield, LogOut, Clock, MoreHorizontal, X, ListOrdered, DollarSign } from 'lucide-react'
-import { db, doc, onSnapshot } from './lib/firebase'
+import { Trophy, Users, BarChart2, Shield, LogOut, Clock, MoreHorizontal, X, ListOrdered } from 'lucide-react'
+import { db, doc, onSnapshot, setDoc } from './lib/firebase'
+
+// Blocking name collection screen — shown when a user is authenticated
+// but has no first/last name on their profile
+function NameGate({ user }) {
+  const [form, setForm] = useState({ firstName: '', lastName: '' })
+  const [saving, setSaving] = useState(false)
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    const first = form.firstName.trim()
+    const last = form.lastName.trim()
+    if (!first || !last) return
+    setSaving(true)
+    await setDoc(doc(db, 'profiles', user.uid), {
+      firstName: first,
+      lastName: last,
+    }, { merge: true })
+    setSaving(false)
+  }
+
+  return (
+    <div className="min-h-screen augusta-bg flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-sm mx-auto flex flex-col items-center">
+        <div className="flex flex-col items-center mb-6 px-4 text-center">
+          <img src="/favicon.svg" alt="The Green Jacket Pool" className="w-20 h-auto" />
+          <h1 className="font-masters-script text-2xl text-white mt-3 tracking-widest text-center whitespace-nowrap">
+            THE GREEN JACKET POOL
+          </h1>
+        </div>
+        <div className="w-full bg-masters-dark/80 backdrop-blur-md rounded-2xl border border-white/10 shadow-2xl p-6">
+          <h2 className="font-display text-xl text-white mb-1 text-center">Almost there</h2>
+          <p className="text-white/50 text-sm mb-5 text-center">We need your name for the leaderboard and payments.</p>
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-white/60 tracking-wider mb-1.5">First Name</label>
+                <input type="text" value={form.firstName}
+                  onChange={e => setForm(p => ({ ...p, firstName: e.target.value }))}
+                  className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-masters-gold focus:border-transparent text-sm"
+                  placeholder="First" autoFocus required maxLength={20} />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-white/60 tracking-wider mb-1.5">Last Name</label>
+                <input type="text" value={form.lastName}
+                  onChange={e => setForm(p => ({ ...p, lastName: e.target.value }))}
+                  className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-masters-gold focus:border-transparent text-sm"
+                  placeholder="Last" required maxLength={20} />
+              </div>
+            </div>
+            <button type="submit" disabled={saving || !form.firstName.trim() || !form.lastName.trim()}
+              className="w-full bg-masters-gold text-masters-dark py-3 rounded-xl font-bold text-sm hover:bg-masters-gold-dark transition-colors disabled:opacity-60">
+              {saving ? 'Saving...' : 'Continue →'}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function ProtectedRoute({ children }) {
-  const { user, loading } = useAuth()
+  const { user, profile, loading } = useAuth()
   if (loading) return (
     <div className="min-h-screen augusta-bg flex items-center justify-center">
       <div className="w-10 h-10 border-4 border-masters-gold border-t-transparent rounded-full animate-spin" />
     </div>
   )
   if (!user) return <Navigate to="/login" replace />
+  if (!profile?.firstName || !profile?.lastName) return <NameGate user={user} />
   return children
 }
 
@@ -28,10 +87,6 @@ function Layout({ children }) {
   const location = useLocation()
   const navigate = useNavigate()
   const [showMore, setShowMore] = useState(false)
-
-  // Detect if running as installed PWA (home screen) vs in-browser
-  const isStandalone = window.matchMedia('(display-mode: standalone)').matches
-    || window.navigator.standalone === true
 
   // ── Pull-to-refresh ──────────────────────────────────────────────────────
   const [pullY, setPullY] = useState(0)
@@ -131,8 +186,7 @@ function Layout({ children }) {
       )}
 
       {/* Bottom nav — part of flex layout, never scrolls */}
-      <div className="flex-shrink-0 bg-masters-dark border-t border-white/10 shadow-lg z-50 relative"
-        style={{ paddingBottom: isStandalone ? 0 : 'max(env(safe-area-inset-bottom), 1rem)' }}>
+      <div className="flex-shrink-0 bg-masters-dark border-t border-white/10 shadow-lg z-50 relative">
         <div className="max-w-2xl mx-auto flex items-end">
           {navItems.map(({ to, label, icon: Icon, isCenter }) => {
             const isActive = !showMore && location.pathname.startsWith(to)
@@ -164,12 +218,6 @@ function Layout({ children }) {
             {showMore && (
               <div className="absolute bottom-full right-0 z-50 w-48 mb-2">
                 <div className="bg-masters-dark rounded-2xl border border-white/10 shadow-2xl overflow-hidden">
-                  <button
-                    onClick={() => { navigate('/payouts'); setShowMore(false) }}
-                    className={`w-full flex items-center gap-3 px-4 py-3.5 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/payouts' ? 'text-masters-gold' : 'text-white/80'}`}>
-                    <DollarSign size={16} />
-                    <span className="font-semibold text-sm">Payouts</span>
-                  </button>
                   <button
                     onClick={() => { navigate('/history'); setShowMore(false) }}
                     className={`w-full flex items-center gap-3 px-4 py-3.5 border-b border-white/10 hover:bg-white/5 transition-colors ${location.pathname === '/history' ? 'text-masters-gold' : 'text-white/80'}`}>
@@ -211,7 +259,6 @@ function Layout({ children }) {
 function AppRoutes() {
   const { user, loading } = useAuth()
   const [tournamentActive, setTournamentActive] = useState(false)
-  const hasLoadedRef = useRef(false)
 
   const navigate = useNavigate()
 
@@ -219,18 +266,13 @@ function AppRoutes() {
     const unsub = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
       if (snap.exists()) {
         const active = !!snap.data().isActive
-        const wasActive = tournamentActive
         setTournamentActive(active)
-        // Only redirect when tournament first goes live (transition from off to on),
-        // not on every page load/refresh
-        if (active && !wasActive && hasLoadedRef.current) {
-          navigate('/leaderboard', { replace: true })
-        }
-        hasLoadedRef.current = true
+        // When tournament goes live, redirect everyone to leaderboard
+        if (active) navigate('/leaderboard', { replace: true })
       }
     })
     return unsub
-  }, [tournamentActive])
+  }, [])
 
   if (loading) return (
     <div className="min-h-screen augusta-bg flex items-center justify-center">
@@ -250,7 +292,6 @@ function AppRoutes() {
       <Route path="/my-teams" element={<ProtectedRoute><Layout><MyTeams /></Layout></ProtectedRoute>} />
       <Route path="/stats" element={<ProtectedRoute><Layout><Stats /></Layout></ProtectedRoute>} />
       <Route path="/history" element={<ProtectedRoute><Layout><History /></Layout></ProtectedRoute>} />
-      <Route path="/payouts" element={<ProtectedRoute><Layout><Payouts /></Layout></ProtectedRoute>} />
       <Route path="/scores" element={<ProtectedRoute><Layout><Scores /></Layout></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute><Layout><AdminPanel /></Layout></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
