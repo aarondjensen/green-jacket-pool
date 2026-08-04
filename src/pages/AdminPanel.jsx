@@ -2014,6 +2014,21 @@ function SetupTab({ settings, entries, profiles }) {
 
   const save = () => saveNow(form)
 
+  // Score Sync master switch (settings/tournament.liveScoring). This is the ONLY
+  // control that enables the scheduled ESPN sync — the function fails closed, so
+  // if this is off (or unset) it does no work and incurs no Firestore usage.
+  const toggleSync = () => {
+    const turningOn = !form.liveScoring
+    if (turningOn) {
+      if (!confirm('Enable live score syncing?\n\nDuring tournament hours (Thu–Sun, 7:30am–8pm ET) the server polls ESPN every minute and writes scores to the database. Only turn this on for an active tournament — leaving it on in the off-season runs up Firestore usage charges.')) return
+    } else {
+      if (!confirm('Turn off live score syncing?\n\nLive scores will stop updating. Do this once the tournament is over to stop off-season charges.')) return
+    }
+    const next = { ...form, liveScoring: turningOn }
+    setForm(next)
+    saveNow(next)
+  }
+
   const handleToggle = (field, activeColor) => {
     const currentVal = form[field]
     // Turning off a live toggle — confirm first
@@ -2045,6 +2060,31 @@ function SetupTab({ settings, entries, profiles }) {
 
   return (
     <div className="space-y-4">
+      {/* Score Sync master switch — controls the scheduled ESPN sync (billable) */}
+      <div className={`rounded-2xl border p-4 transition-colors ${form.liveScoring ? 'bg-masters-green/5 border-masters-green/40' : 'bg-gray-50 border-gray-200'}`}>
+        <div style={{display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:'12px'}}>
+          <div style={{minWidth:0, flex:1}}>
+            <div className="flex items-center gap-2">
+              <span className={`w-2 h-2 rounded-full flex-shrink-0 ${form.liveScoring ? 'bg-masters-green animate-pulse' : 'bg-gray-300'}`} />
+              <p className="text-sm font-semibold text-gray-800">Score Sync</p>
+            </div>
+            <p className={`text-xs mt-1 font-medium ${form.liveScoring ? 'text-masters-green' : 'text-gray-500'}`}>
+              {form.liveScoring
+                ? 'Live syncing is ON — polling ESPN during tournament hours'
+                : 'Paused — no ESPN polling, no database writes'}
+            </p>
+            <p className="text-xs text-gray-400 mt-1">
+              Turn this ON for an active tournament and OFF once it ends. Leaving it on in the off-season runs up Firestore usage charges.
+            </p>
+          </div>
+          <button onClick={toggleSync}
+            aria-label="Toggle score sync"
+            style={{width:'48px', height:'24px', borderRadius:'9999px', backgroundColor: form.liveScoring ? '#1a5c38' : '#e5e7eb', position:'relative', flexShrink:0, marginTop:'2px', border:'none', cursor:'pointer', transition:'background-color 0.2s'}}>
+            <span style={{position:'absolute', top:'2px', width:'20px', height:'20px', backgroundColor:'white', borderRadius:'9999px', boxShadow:'0 1px 3px rgba(0,0,0,0.2)', transition:'transform 0.2s', transform: form.liveScoring ? 'translateX(26px)' : 'translateX(2px)', display:'block'}} />
+          </button>
+        </div>
+      </div>
+
       {/* Embed Scores section */}
       <ScoresTab />
 
@@ -2400,13 +2440,12 @@ export default function AdminPanel() {
   const handleGoLive = async () => {
     const isLive = settings.isActive && settings.isLocked
     const msg = isLive
-      ? 'Turn off Go Live? This will hide picks/stats and unlock rosters.'
-      : 'Go Live? This will lock rosters, reveal picks/stats to all users, and enable score syncing.'
+      ? 'Turn off Go Live? This will hide picks/stats and unlock rosters. (Score Sync is controlled separately — turn it off in Setup when the tournament ends.)'
+      : 'Go Live? This will lock rosters and reveal picks/stats to all users. (Score Sync is now a separate switch — turn it on in Setup when play begins.)'
     if (!confirm(msg)) return
     await setDoc(doc(db, 'settings', 'tournament'), {
       isActive: !isLive,
       isLocked: !isLive,
-      liveScoring: !isLive,
     }, { merge: true })
   }
 
@@ -2416,7 +2455,7 @@ export default function AdminPanel() {
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl text-white">Admin Panel</h2>
           <div className="flex items-center gap-2.5">
-            {/* Go Live toggle — locks rosters + reveals scores + enables sync */}
+            {/* Go Live toggle — locks rosters + reveals picks/stats (Score Sync is separate) */}
             <button onClick={handleGoLive}
               className="flex items-center gap-2 group">
               <span className={`text-xs font-bold tracking-wider transition-colors ${settings.isActive ? 'text-masters-gold' : 'text-white/50 group-hover:text-white/80'}`}>

@@ -357,9 +357,13 @@ exports.syncScoresScheduled = functions.pubsub
     const hour = etDate.getHours()
     const minute = etDate.getMinutes()
     const day = etDate.getDay() // 0=Sun, 1=Mon, ..., 4=Thu, 5=Fri, 6=Sat
-    // Check liveScoring flag — if disabled, skip sync entirely
+    // Score-sync master switch — must be EXPLICITLY enabled. Fails CLOSED:
+    // if settings/tournament is missing, or liveScoring is not exactly `true`,
+    // skip immediately — no ESPN fetch, no Firestore writes. This is what keeps
+    // the scheduled function from billing you in the off-season. Turn it on via
+    // the "Score Sync" toggle in the Admin panel before a tournament.
     const settingsSnap = await db.collection('settings').doc('tournament').get()
-    if (settingsSnap.exists && settingsSnap.data().liveScoring === false) return null
+    if (!settingsSnap.exists || settingsSnap.data().liveScoring !== true) return null
 
     // Only run Thu(4), Fri(5), Sat(6), Sun(0) between 7:30am and 8pm ET
     const isTournamentDay = [0, 4, 5, 6].includes(day)
