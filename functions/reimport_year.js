@@ -3,8 +3,7 @@
  * Usage: node reimport_year.js 2022
  */
 const admin = require('firebase-admin')
-const serviceAccount = require('./serviceAccountKey.json')
-admin.initializeApp({ credential: admin.credential.cert(serviceAccount) })
+admin.initializeApp({ credential: admin.credential.applicationDefault() })
 const db = admin.firestore()
 
 const year = parseInt(process.argv[2])
