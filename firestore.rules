@@ -8,11 +8,28 @@ service cloud.firestore {
         get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.isAdmin == true;
     }
 
-    // Profiles — anyone authenticated can read all; users write their own; admins write any
+    // Helper: does this update add, remove, or change any of these fields?
+    // Unchanged values are not "affected", so clients may keep echoing them back.
+    function changes(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Profiles — anyone authenticated can read all; users write their own; admins write any.
+    // Admin status and payment state are admin-only; a user must not be able to
+    // grant themselves either by writing their own profile doc.
     match /profiles/{userId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow update: if request.auth != null && (request.auth.uid == userId || isAdmin());
+
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.get('isAdmin', false) == false
+        && request.resource.data.get('hasPaid', false) == false;
+
+      allow update: if isAdmin()
+        || (request.auth != null
+            && request.auth.uid == userId
+            && !changes(['isAdmin', 'hasPaid', 'paidAt', 'paymentMethod',
+                         'paymentDate', 'isPastWinner']));
 
       // Favorites subcollection
       match /favorites/{entryId} {
@@ -20,12 +37,21 @@ service cloud.firestore {
       }
     }
 
-    // Entries — authenticated users read all; users write their own; admins write any
+    // Entries — authenticated users read all; users write their own; admins write any.
+    // Payment state is admin-only, and ownership cannot be reassigned.
     match /entries/{entryId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update: if request.auth != null &&
-        (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.get('hasPaid', false) == false;
+
+      allow update: if isAdmin()
+        || (request.auth != null
+            && resource.data.userId == request.auth.uid
+            && request.resource.data.userId == request.auth.uid
+            && !changes(['hasPaid', 'paidAt', 'paymentMethod', 'paymentDate']));
+
       allow delete: if request.auth != null &&
         (resource.data.userId == request.auth.uid || isAdmin());
     }
