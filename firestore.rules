@@ -2,70 +2,137 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper: check if caller is an admin
+    // ── Helpers ────────────────────────────────────────────────────────────────
+    function signedIn() {
+      return request.auth != null;
+    }
+
     function isAdmin() {
-      return request.auth != null &&
+      return signedIn() &&
         get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.isAdmin == true;
     }
 
-    // Helper: does this update add, remove, or change any of these fields?
+    // Rosters are locked as soon as the admin locks them or the tournament goes live.
+    // This is enforced here, not just in the UI, so picks cannot be edited via devtools.
+    function rostersLocked() {
+      let t = get(/databases/$(database)/documents/settings/tournament).data;
+      return t.get('isLocked', false) == true || t.get('isActive', false) == true;
+    }
+
+    // Does this update add, remove, or change any of these fields?
     // Unchanged values are not "affected", so clients may keep echoing them back.
     function changes(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
-    // Profiles — anyone authenticated can read all; users write their own; admins write any.
-    // Admin status and payment state are admin-only; a user must not be able to
-    // grant themselves either by writing their own profile doc.
-    match /profiles/{userId} {
-      allow read: if request.auth != null;
+    // Invite code gate. If the admin has configured a code in settings/signup,
+    // a new profile must carry the matching code.
+    function inviteCodeOk() {
+      let s = get(/databases/$(database)/documents/settings/signup);
+      return !exists(/databases/$(database)/documents/settings/signup)
+        || s.data.get('inviteCode', '') == ''
+        || lower(request.resource.data.get('inviteCode', '')) == lower(s.data.inviteCode);
+    }
 
-      allow create: if request.auth != null
+    // ── Profiles ───────────────────────────────────────────────────────────────
+    // Anyone signed in can read profiles (names are shown on the leaderboard).
+    // Admin status and payment state are admin-only: a user must not be able to
+    // grant themselves either, at creation or afterwards.
+    match /profiles/{userId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
         && request.auth.uid == userId
         && request.resource.data.get('isAdmin', false) == false
-        && request.resource.data.get('hasPaid', false) == false;
+        && request.resource.data.get('hasPaid', false) == false
+        && request.resource.data.get('isPastWinner', false) == false
+        && request.resource.data.get('paidAt', null) == null
+        && request.resource.data.get('paymentMethod', null) == null
+        && inviteCodeOk();
 
       allow update: if isAdmin()
-        || (request.auth != null
+        || (signedIn()
             && request.auth.uid == userId
             && !changes(['isAdmin', 'hasPaid', 'paidAt', 'paymentMethod',
-                         'paymentDate', 'isPastWinner']));
+                         'paymentDate', 'paymentType', 'isPastWinner']));
 
-      // Favorites subcollection
       match /favorites/{entryId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if signedIn() && request.auth.uid == userId;
       }
     }
 
-    // Entries — authenticated users read all; users write their own; admins write any.
-    // Payment state is admin-only, and ownership cannot be reassigned.
+    // ── Entries ────────────────────────────────────────────────────────────────
+    // Users may only create/modify/delete their own entries, only while rosters are
+    // unlocked, at most two per user (doc id = "<uid>_<1|2>"), and may never touch
+    // payment fields. Admins can do anything (e.g. fix a roster after lock).
     match /entries/{entryId} {
-      allow read: if request.auth != null;
+      allow read: if signedIn();
 
-      allow create: if request.auth != null
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.get('hasPaid', false) == false;
+      allow create: if isAdmin()
+        || (signedIn()
+            && !rostersLocked()
+            && request.resource.data.userId == request.auth.uid
+            && request.resource.data.entryNumber in [1, 2]
+            && entryId == request.auth.uid + '_' + string(request.resource.data.entryNumber)
+            && request.resource.data.get('hasPaid', false) == false
+            && request.resource.data.golferIds is list
+            && request.resource.data.golferIds.size() <= 20
+            && request.resource.data.entryName is string
+            && request.resource.data.entryName.size() <= 40);
 
       allow update: if isAdmin()
-        || (request.auth != null
+        || (signedIn()
+            && !rostersLocked()
             && resource.data.userId == request.auth.uid
             && request.resource.data.userId == request.auth.uid
-            && !changes(['hasPaid', 'paidAt', 'paymentMethod', 'paymentDate']));
+            && request.resource.data.golferIds is list
+            && request.resource.data.golferIds.size() <= 20
+            && request.resource.data.entryName is string
+            && request.resource.data.entryName.size() <= 40
+            && !changes(['hasPaid', 'paidAt', 'paymentMethod', 'paymentDate',
+                         'paymentType', 'entryNumber']));
 
-      allow delete: if request.auth != null &&
-        (resource.data.userId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin()
+        || (signedIn() && !rostersLocked() && resource.data.userId == request.auth.uid);
     }
 
-    // Golfer scores — authenticated users read; only admins write
+    // ── Scores / settings ──────────────────────────────────────────────────────
     match /golferScores/{golferId} {
-      allow read: if request.auth != null;
+      allow read: if signedIn();
       allow write: if isAdmin();
     }
 
-    // Tournament settings — authenticated users read; only admins write
-    match /settings/{doc} {
-      allow read: if request.auth != null;
+    // Public (unauthenticated) read of the invite code is intentional: it's the
+    // registration gate. The same code is enforced on profile creation above.
+    match /settings/signup {
+      allow read: if true;
       allow write: if isAdmin();
+    }
+
+    match /settings/{doc} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ── Collections the app already uses that previously had no rule (= denied) ─
+    match /history/{document=**} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /players/{playerId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /leaderboard/{year} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // Legacy roster imports are admin-only (they contain emails).
+    match /rosters/{email} {
+      allow read, write: if isAdmin();
     }
   }
 }

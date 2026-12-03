@@ -1,76 +1,110 @@
-const functions = require('firebase-functions')
+const functions = require('firebase-functions/v1')
 const admin = require('firebase-admin')
+const { HEADERS, normalizeName, buildSync } = require('./espn')
+const { authorize, cors } = require('./auth')
 
 admin.initializeApp()
 const db = admin.firestore()
 
-// ── CORS headers ───────────────────────────────────────────────────────────────
-const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-}
+const ESPN_LEADERBOARD = 'https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard'
+
 function handleOptions(res) { res.set(cors).status(204).send('') }
 
-const HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
-  'Accept': 'application/json',
+// Wraps an HTTP handler: CORS + OPTIONS + auth + uniform error handling.
+// Internal error details are logged, never returned to the caller.
+function secured(options, handler) {
+  return async (req, res) => {
+    res.set(cors)
+    if (req.method === 'OPTIONS') return handleOptions(res)
+    const caller = await authorize(req, res, options)
+    if (!caller) return
+    try {
+      await handler(req, res, caller)
+    } catch (err) {
+      console.error(`${req.path} error:`, err)
+      res.status(500).json({ success: false, error: 'Internal error' })
+    }
+  }
 }
 
-// ESPN event IDs used for headshot lookups — large-field 2026 events
-const HEADSHOT_EVENT_IDS = [
-  '401811938', // Valspar 2026
-  '401811934', // Arnold Palmer 2026
-  '401811932', // Genesis 2026
-  '401811930', // AT&T Pebble Beach 2026
-  '401811928', // Farmers Insurance 2026
+// ESPN event IDs used for headshot lookups — large-field events. Override by
+// setting `headshotEventIds` (array of strings) on settings/tournament.
+const DEFAULT_HEADSHOT_EVENT_IDS = [
+  '401811938', '401811934', '401811932', '401811930', '401811928',
 ]
 
 // ── Auto-discover current ESPN event ID ───────────────────────────────────────
 async function getCurrentEventId() {
-  // Try today + next 5 days to find a current/upcoming PGA event
   for (let offset = 0; offset <= 5; offset++) {
     const d = new Date()
     d.setDate(d.getDate() + offset)
-    const y = d.getFullYear()
-    const m = String(d.getMonth() + 1).padStart(2, '0')
-    const day = String(d.getDate()).padStart(2, '0')
-    const dateStr = `${y}${m}${day}`
+    const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
     try {
-      const resp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?dates=${dateStr}`, { headers: HEADERS })
+      const resp = await fetch(`${ESPN_LEADERBOARD}?dates=${dateStr}`, { headers: HEADERS })
       if (!resp.ok) continue
       const data = await resp.json()
-      const events = data?.events || []
-      const pga = events.filter(e => e.league?.slug === 'pga' || !e.league)
-      if (pga.length > 0) {
-        const best = pga.find(e => e.status?.type?.state !== 'post') || pga[0]
-        return best.id
-      }
-    } catch (_) { continue }
+      const pga = (data?.events || []).filter(e => e.league?.slug === 'pga' || !e.league)
+      if (pga.length > 0) return (pga.find(e => e.status?.type?.state !== 'post') || pga[0]).id
+    } catch { continue }
   }
   return null
 }
 
-// ── Build headshot map from multiple events ────────────────────────────────────
+// Prefer the admin-configured event; fall back to auto-discovery.
+async function resolveEventId(requested) {
+  if (requested) return String(requested)
+  const snap = await db.collection('settings').doc('tournament').get()
+  const configured = snap.exists ? snap.data().espnEventId : ''
+  return configured ? String(configured) : getCurrentEventId()
+}
+
+async function fetchCompetitors(eventId) {
+  const response = await fetch(`${ESPN_LEADERBOARD}?event=${encodeURIComponent(eventId)}&_=${Date.now()}`, { headers: HEADERS })
+  if (!response.ok) throw new Error(`ESPN API error: ${response.status}`)
+  const json = await response.json()
+  return {
+    competitors: json.events?.[0]?.competitions?.[0]?.competitors || [],
+    tournamentName: json.events?.[0]?.name || '',
+  }
+}
+
+// ── The one sync implementation (HTTP + scheduled both call this) ─────────────
+async function syncFromEspn(eventId) {
+  const { competitors } = await fetchCompetitors(eventId)
+  if (competitors.length === 0) return { updated: 0 }
+
+  const { docs, meta } = buildSync(competitors)
+  const stamp = admin.firestore.FieldValue.serverTimestamp()
+
+  // Firestore batches max out at 500 writes
+  for (let i = 0; i < docs.length; i += 400) {
+    const batch = db.batch()
+    docs.slice(i, i + 400).forEach(({ docId, data }) => {
+      batch.set(db.collection('golferScores').doc(docId), { ...data, updatedAt: stamp }, { merge: true })
+    })
+    await batch.commit()
+  }
+  await db.collection('settings').doc('syncMeta').set({ ...meta, lastSync: stamp, eventId }, { merge: true })
+  return { updated: docs.length }
+}
+
+// ── Headshot helpers (field import) ───────────────────────────────────────────
 async function buildHeadshotMap(eventIds) {
   const map = new Map()
   const results = await Promise.allSettled(
     eventIds.map(id =>
-      fetch(`https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${id}`, { headers: HEADERS })
+      fetch(`${ESPN_LEADERBOARD}?event=${id}`, { headers: HEADERS })
         .then(r => r.ok ? r.json() : null).catch(() => null)
     )
   )
   for (const result of results) {
     if (result.status !== 'fulfilled' || !result.value) continue
-    const competitors = result.value?.events?.[0]?.competitions?.[0]?.competitors || []
-    for (const c of competitors) {
+    for (const c of result.value?.events?.[0]?.competitions?.[0]?.competitors || []) {
       const name = c.athlete?.displayName
       const espnId = c.athlete?.id
       const headshot = c.athlete?.headshot?.href ||
         (espnId ? `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${espnId}.png&w=96&h=70` : '')
-      if (name && espnId && !map.has(normalizeName(name))) {
-        map.set(normalizeName(name), { espnId, name, headshot })
-      }
+      if (name && espnId && !map.has(normalizeName(name))) map.set(normalizeName(name), { espnId, name, headshot })
     }
   }
   return map
@@ -86,515 +120,185 @@ function findInHeadshotMap(map, name) {
   if (lastNameMatches.length === 1) return lastNameMatches[0][1]
   if (lastNameMatches.length > 1 && firstInitial) {
     const match = lastNameMatches.find(([key]) => key.startsWith(firstInitial))
-    if (match) return match[1][1]
+    if (match) return match[1] // [key, value] → value
   }
   return null
 }
 
-// ── Parse ESPN linescore ───────────────────────────────────────────────────────
-function parseLinescoreValue(player, roundIndex, maxScore) {
-  const status = player.status?.displayValue || ''
-  if (['WD', 'DQ'].includes(status)) return maxScore
-  const linescores = player.linescores || []
-  if (linescores.length > roundIndex) {
-    const val = linescores[roundIndex]?.displayValue
-    if (val === 'E' || val === '-') return 0
-    const parsed = parseInt(val)
-    return isNaN(parsed) ? 0 : parsed
+async function headshotEventIds() {
+  const snap = await db.collection('settings').doc('tournament').get()
+  const custom = snap.exists ? snap.data().headshotEventIds : null
+  return Array.isArray(custom) && custom.length ? custom.map(String) : DEFAULT_HEADSHOT_EVENT_IDS
+}
+
+// ── SYNC SCORES (admin) ───────────────────────────────────────────────────────
+exports.syncScores = functions.https.onRequest(secured({ adminOnly: true }, async (req, res) => {
+  const eventId = await resolveEventId(req.query.eventId)
+  if (!eventId) return res.json({ success: false, error: 'Could not determine current event ID' })
+  const { updated } = await syncFromEspn(eventId)
+  if (updated === 0) {
+    return res.json({ success: true, updated: 0, message: 'No scores yet — tournament may not have started', eventId })
   }
-  if (status === 'CUT') return maxScore
-  return 0
-}
+  res.json({ success: true, updated, eventId, timestamp: new Date().toISOString() })
+}))
 
-// Returns the worst (highest) round score for a given round index,
-// only considering non-WD, non-cut players who actually played that round.
-// Returns null if no players have played that round yet.
-function getWorstRoundScore(competitors, roundIndex) {
-  let worst = null
-  competitors.forEach(p => {
-    const status = p.status?.displayValue || ''
-    const isCut = p.status?.type?.name === 'STATUS_CUT' || status === 'CUT'
-    const isWD = ['WD', 'DQ'].includes(status)
-    if (isCut || isWD) return
-    const linescores = p.linescores || []
-    if (linescores.length <= roundIndex) return
-    const dv = linescores[roundIndex]?.displayValue
-    if (!dv || dv === '-') return // round not played yet
-    let score = 0
-    if (dv !== 'E') {
-      const parsed = parseInt(dv)
-      if (isNaN(parsed)) return
-      score = parsed
-    }
-    if (worst === null || score > worst) worst = score
-  })
-  return worst
-}
+// ── GET FIELD (admin) ─────────────────────────────────────────────────────────
+exports.getField = functions.https.onRequest(secured({ adminOnly: true }, async (req, res) => {
+  const eventId = await resolveEventId(req.query.eventId)
+  if (!eventId) return res.json({ success: false, error: 'Could not find current event' })
 
-function getMaxLinescore(competitors, roundIndex) {
-  let max = 0
-  competitors.forEach(p => {
-    const val = parseLinescoreValue(p, roundIndex, 999)
-    if (val !== 999 && val > max) max = val
-  })
-  return max
-}
+  const { competitors, tournamentName } = await fetchCompetitors(eventId)
+  const headshotMap = await buildHeadshotMap(await headshotEventIds())
 
-// ── Get ESPN's actual total score to par ──────────────────────────────────────
-function getEspnTotal(player) {
-  // Try statistics array first (most reliable)
-  const stats = player.statistics || []
-  for (const s of stats) {
-    if (s.name === 'scoreToPar' || s.abbreviation === 'TOT') {
-      const dv = s.displayValue
-      if (dv === 'E') return 0
-      const n = parseInt(dv)
-      if (!isNaN(n)) return n
-    }
+  if (competitors.length > 0) {
+    const players = competitors.map(p => {
+      const name = p.athlete?.displayName || ''
+      const espnId = p.athlete?.id || ''
+      const direct = p.athlete?.headshot?.href
+      const mapped = !direct ? findInHeadshotMap(headshotMap, name) : null
+      const headshot = direct || mapped?.headshot ||
+        (espnId ? `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${espnId}.png&w=96&h=70` : '')
+      return { name, espnId, headshot }
+    }).filter(p => p.name).sort((a, b) => a.name.localeCompare(b.name))
+    return res.json({ success: true, source: 'espn', players, tournament: tournamentName, eventId })
   }
-  // Fall back to status score
-  const score = player.score?.value
-  if (score !== undefined && score !== null) return Number(score)
-  return null
-}
 
-// ── Format ISO tee time string to human-readable local time ───────────────────
-function formatTeeTime(isoStr) {
-  try {
-    const d = new Date(isoStr)
-    if (isNaN(d)) return isoStr
-    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/New_York' })
-  } catch { return isoStr }
-}
-
-// ── Canonical thru/tee-time resolver ──────────────────────────────────────────
-// Returns one of: 'CUT', 'F', '<hole number>', '<tee time string>', or '-'
-// This is the single source of truth for how thru is computed from ESPN data.
-// Used by both syncScores (HTTP) and syncScoresScheduled so they stay in sync.
-function getThru(player, isCut) {
-  if (isCut) return 'CUT'
-  const type = player.status?.type?.name || ''
-  const displayValue = player.status?.displayValue || ''
-  const thru = player.status?.thru
-  if (type === 'STATUS_SCHEDULED') {
-    // displayValue is an ISO timestamp e.g. "2026-04-10T13:05:00Z"
-    return displayValue ? formatTeeTime(displayValue) : '-'
-  }
-  if (type === 'STATUS_ACTIVE' || (thru && thru > 0)) return String(thru)
-  if (['STATUS_FINISHED', 'STATUS_PLAY_COMPLETE', 'STATUS_FINAL'].includes(type) || displayValue === 'F') return 'F'
-  // Fallback: displayValue looks like ISO timestamp
-  if ((!thru || thru === 0) && displayValue && /T\d{2}:\d{2}/.test(displayValue)) return formatTeeTime(displayValue)
-  // Fallback: displayValue looks like a time already
-  if ((!thru || thru === 0) && displayValue && /\d:\d{2}/.test(displayValue)) return displayValue
-  return displayValue || '-'
-}
-
-function normalizeName(name) {
-  return (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss')
-    .replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
-}
-
-// ── SYNC SCORES ────────────────────────────────────────────────────────────────
-exports.syncScores = functions.https.onRequest(async (req, res) => {
-  res.set(cors)
-  if (req.method === 'OPTIONS') return handleOptions(res)
-  try {
-    // Use provided eventId, or auto-discover current event
-    let eventId = req.query.eventId
-    if (!eventId) {
-      eventId = await getCurrentEventId()
-      if (!eventId) return res.json({ success: false, error: 'Could not determine current event ID' })
-    }
-
-    const url = `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`
-    const response = await fetch(url, { headers: HEADERS })
-    if (!response.ok) throw new Error(`ESPN API error: ${response.status}`)
-    const json = await response.json()
-    const competitors = json.events?.[0]?.competitions?.[0]?.competitors || []
-    if (competitors.length === 0) {
-      return res.json({ success: true, updated: 0, message: 'No scores yet — tournament may not have started', eventId })
-    }
-
-    const batch = db.batch()
-    let updated = 0
-
-    competitors.forEach(player => {
-      const fullName = player.athlete?.displayName || ''
-      const lastName = fullName.split(' ').slice(1).join(' ') || fullName
-      const status = player.status?.displayValue || ''
-      const isCut = player.status?.type?.name === 'STATUS_CUT' || status === 'CUT'
-      const isWD = ['WD', 'DQ'].includes(status)
-      const rd1Max = getMaxLinescore(competitors, 0) + 1
-      const rd2Max = getMaxLinescore(competitors, 1) + 1
-      const rd3Max = getMaxLinescore(competitors, 2) + 1
-      const rd4Max = getMaxLinescore(competitors, 3) + 1
-      const rd1 = parseLinescoreValue(player, 0, rd1Max)
-      const rd2 = parseLinescoreValue(player, 1, rd2Max)
-      const rd3 = parseLinescoreValue(player, 2, rd3Max)
-      // Use ESPN's authoritative total (statistics array) rather than summing linescores.
-      // The per-round linescore for the current round can lag or return '-' while the
-      // total score is already updated — back-calculating rd4 from the total is more reliable.
-      const espnTotal = (!isCut && !isWD) ? getEspnTotal(player) : null
-      const rd4Linescore = parseLinescoreValue(player, 3, rd4Max)
-      const rd4 = (espnTotal !== null && espnTotal !== undefined)
-        ? espnTotal - rd1 - rd2 - rd3   // authoritative: back-calculate from total
-        : rd4Linescore                   // fallback for cut/WD players
-      const totalScore = (espnTotal !== null && espnTotal !== undefined)
-        ? espnTotal
-        : rd1 + rd2 + rd3 + rd4
-      const position = isCut ? 'CUT' : (player.status?.position?.displayValue || '-')
-      const thru = getThru(player, isCut)
-      const headshot = player.athlete?.headshot?.href ||
-        `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
-      const docId = normalizeName(fullName).replace(/\s+/g, '_')
-      batch.set(db.collection('golferScores').doc(docId), {
-        fullName, lastName,
-        normalizedLastName: normalizeName(lastName),
-        normalizedFullName: normalizeName(fullName),
-        totalScore, rd1, rd2, rd3, rd4,
-        position, thru, isCut, isWD, headshot,
-        espnId: player.athlete?.id || '',
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      }, { merge: true })
-      updated++
-    })
-    await batch.commit()
-    await db.collection('settings').doc('syncMeta').set({
-      lastSync: admin.firestore.FieldValue.serverTimestamp(),
-      playerCount: updated,
-      eventId,
-      worstRd1: getWorstRoundScore(competitors, 0),
-      worstRd2: getWorstRoundScore(competitors, 1),
-      worstRd3: getWorstRoundScore(competitors, 2),
-      worstRd4: getWorstRoundScore(competitors, 3),
-    }, { merge: true })
-    res.json({ success: true, updated, eventId, timestamp: new Date().toISOString() })
-  } catch (err) {
-    console.error('syncScores error:', err)
-    res.status(500).json({ success: false, error: err.message })
-  }
-})
-
-// ── GET FIELD — auto-discovers event, enriches headshots from multiple events ──
-exports.getField = functions.https.onRequest(async (req, res) => {
-  res.set(cors)
-  if (req.method === 'OPTIONS') return handleOptions(res)
-  try {
-    // Use provided eventId or auto-discover
-    let eventId = req.query.eventId
-    if (!eventId) {
-      eventId = await getCurrentEventId()
-      if (!eventId) return res.json({ success: false, error: 'Could not find current event' })
-    }
-
-    const espnUrl = `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`
-    const espnResp = await fetch(espnUrl, { headers: HEADERS })
-    const espnData = await espnResp.json()
-    const competitors = espnData?.events?.[0]?.competitions?.[0]?.competitors || []
-    const tournamentName = espnData?.events?.[0]?.name || ''
-
-    if (competitors.length > 0) {
-      // Build headshot map from multiple events for better coverage
-      const headshotMap = await buildHeadshotMap(HEADSHOT_EVENT_IDS)
-
-      const players = competitors.map(p => {
-        const name = p.athlete?.displayName || ''
-        // Use current event headshot first, fallback to map lookup, then constructed URL
-        const directHeadshot = p.athlete?.headshot?.href
-        const espnId = p.athlete?.id || ''
-        const mapped = !directHeadshot ? findInHeadshotMap(headshotMap, name) : null
-        const headshot = directHeadshot ||
-          mapped?.headshot ||
-          (espnId ? `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${espnId}.png&w=96&h=70` : '')
-        return { name, espnId, headshot }
+  // Fallback: DataGolf
+  const dgResp = await fetch('https://feeds.datagolf.com/field-updates?tour=pga&file_format=json', { headers: HEADERS })
+  if (dgResp.ok) {
+    const field = (await dgResp.json())?.field || []
+    if (field.length > 0) {
+      const players = field.map(p => {
+        let name = (p.player_name || '').trim()
+        if (name.includes(',')) {
+          const [last, first] = name.split(',')
+          name = `${first?.trim()} ${last?.trim()}`.trim()
+        }
+        const mapped = findInHeadshotMap(headshotMap, name)
+        return { name, espnId: mapped?.espnId || `dg_${p.dg_id}`, headshot: mapped?.headshot || '' }
       }).filter(p => p.name).sort((a, b) => a.name.localeCompare(b.name))
-
-      return res.json({ success: true, source: 'espn', players, tournament: tournamentName, eventId })
+      return res.json({ success: true, source: 'datagolf', players, eventId })
     }
-
-    // Fallback: DataGolf with headshot enrichment
-    const dgResp = await fetch('https://feeds.datagolf.com/field-updates?tour=pga&file_format=json', { headers: HEADERS })
-    if (dgResp.ok) {
-      const dgData = await dgResp.json()
-      const field = dgData?.field || []
-      if (field.length > 0) {
-        const headshotMap = await buildHeadshotMap(HEADSHOT_EVENT_IDS)
-        const players = field.map(p => {
-          const raw = p.player_name || ''
-          let name = raw
-          if (raw.includes(',')) {
-            const parts = raw.split(',')
-            name = `${parts[1]?.trim()} ${parts[0]?.trim()}`
-          }
-          name = name.trim()
-          const mapped = findInHeadshotMap(headshotMap, name)
-          return {
-            name,
-            espnId: mapped?.espnId || `dg_${p.dg_id}`,
-            headshot: mapped?.headshot || '',
-          }
-        }).filter(p => p.name).sort((a, b) => a.name.localeCompare(b.name))
-        return res.json({ success: true, source: 'datagolf', players, eventId })
-      }
-    }
-
-    res.json({ success: false, error: 'No field data available yet. Try again when the field is posted.' })
-  } catch (err) {
-    console.error('getField error:', err)
-    res.status(500).json({ success: false, error: err.message })
   }
-})
+  res.json({ success: false, error: 'No field data available yet. Try again when the field is posted.' })
+}))
 
-// ── SCHEDULED SYNC — every 1 min during tournament hours (Thu-Sun 7:30am-8pm ET) ──
+// ── SCHEDULED SYNC — every minute, Thu–Sun 7:30am–8pm ET, only if enabled ─────
 exports.syncScoresScheduled = functions.pubsub
   .schedule('every 1 minutes')
   .timeZone('America/New_York')
   .onRun(async () => {
-    // Always compute current time in ET explicitly — new Date().getHours() returns UTC
-    const nowET = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })
-    const etDate = new Date(nowET)
-    const hour = etDate.getHours()
-    const minute = etDate.getMinutes()
-    const day = etDate.getDay() // 0=Sun, 1=Mon, ..., 4=Thu, 5=Fri, 6=Sat
-    // Score-sync master switch — must be EXPLICITLY enabled. Fails CLOSED:
-    // if settings/tournament is missing, or liveScoring is not exactly `true`,
-    // skip immediately — no ESPN fetch, no Firestore writes. This is what keeps
-    // the scheduled function from billing you in the off-season. Turn it on via
-    // the "Score Sync" toggle in the Admin panel before a tournament.
+    // Master switch — fails CLOSED (no ESPN fetch, no writes) unless liveScoring === true.
     const settingsSnap = await db.collection('settings').doc('tournament').get()
     if (!settingsSnap.exists || settingsSnap.data().liveScoring !== true) return null
 
-    // Only run Thu(4), Fri(5), Sat(6), Sun(0) between 7:30am and 8pm ET
-    const isTournamentDay = [0, 4, 5, 6].includes(day)
+    // Current time in ET (new Date().getHours() would be UTC)
+    const etDate = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }))
+    const hour = etDate.getHours()
+    const minute = etDate.getMinutes()
+    const isTournamentDay = [0, 4, 5, 6].includes(etDate.getDay()) // Sun, Thu–Sat
     const afterStart = hour > 7 || (hour === 7 && minute >= 30)
-    const beforeEnd = hour < 20
-    if (!isTournamentDay || !afterStart || !beforeEnd) return null
+    if (!isTournamentDay || !afterStart || hour >= 20) return null
+
     try {
-      // Always auto-discover — no hardcoded ID needed
-      const eventId = await getCurrentEventId()
-      if (!eventId) return null
-
-      const url = `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`
-      const response = await fetch(url, { headers: HEADERS })
-      const json = await response.json()
-      const competitors = json.events?.[0]?.competitions?.[0]?.competitors || []
-      if (competitors.length === 0) return null
-
-      const rd1Max = getMaxLinescore(competitors, 0) + 1
-      const rd2Max = getMaxLinescore(competitors, 1) + 1
-      const rd3Max = getMaxLinescore(competitors, 2) + 1
-      const rd4Max = getMaxLinescore(competitors, 3) + 1
-      const batch = db.batch()
-
-      competitors.forEach(player => {
-        const fullName = player.athlete?.displayName || ''
-        const lastName = fullName.split(' ').slice(1).join(' ') || fullName
-        const status = player.status?.displayValue || ''
-        const isCut = player.status?.type?.name === 'STATUS_CUT' || status === 'CUT'
-        const isWD = ['WD', 'DQ'].includes(status)
-        const rd1 = parseLinescoreValue(player, 0, rd1Max)
-        const rd2 = parseLinescoreValue(player, 1, rd2Max)
-        const rd3 = parseLinescoreValue(player, 2, rd3Max)
-        // Use ESPN's authoritative total (statistics array) rather than summing linescores.
-        // The per-round linescore for the current round can lag or return '-' while the
-        // total score is already updated — back-calculating rd4 from the total is more reliable.
-        const espnTotal = (!isCut && !isWD) ? getEspnTotal(player) : null
-        const rd4Linescore = parseLinescoreValue(player, 3, rd4Max)
-        const rd4 = (espnTotal !== null && espnTotal !== undefined)
-          ? espnTotal - rd1 - rd2 - rd3   // authoritative: back-calculate from total
-          : rd4Linescore                         // fallback for cut/WD players
-        const totalScore = (espnTotal !== null && espnTotal !== undefined)
-          ? espnTotal
-          : rd1 + rd2 + rd3 + rd4
-        const headshot = player.athlete?.headshot?.href ||
-          `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
-        const docId = normalizeName(fullName).replace(/\s+/g, '_')
-        batch.set(db.collection('golferScores').doc(docId), {
-          fullName, lastName,
-          normalizedLastName: normalizeName(lastName),
-          normalizedFullName: normalizeName(fullName),
-          totalScore, rd1, rd2, rd3, rd4,
-          isCut, isWD, headshot,
-          position: isCut ? 'CUT' : (player.status?.position?.displayValue || '-'),
-          thru: getThru(player, isCut),
-          espnId: player.athlete?.id || '',
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        }, { merge: true })
-      })
-      await batch.commit()
-      await db.collection('settings').doc('syncMeta').set({
-        lastSync: admin.firestore.FieldValue.serverTimestamp(),
-        playerCount: competitors.length,
-        eventId,
-        worstRd1: getWorstRoundScore(competitors, 0),
-        worstRd2: getWorstRoundScore(competitors, 1),
-        worstRd3: getWorstRoundScore(competitors, 2),
-        worstRd4: getWorstRoundScore(competitors, 3),
-      }, { merge: true })
+      const eventId = await resolveEventId()
+      if (eventId) await syncFromEspn(eventId)
     } catch (err) {
       console.error('Scheduled sync error:', err)
     }
     return null
   })
 
-// ── GET SCORECARD — uses ESPN competitorsummary API (clean JSON, no scraping) ─
-exports.getScorecard = functions.https.onRequest(async (req, res) => {
-  res.set(cors)
-  if (req.method === 'OPTIONS') return handleOptions(res)
+// ── GET SCORECARD (any signed-in user) ────────────────────────────────────────
+exports.getScorecard = functions.https.onRequest(secured({}, async (req, res) => {
   const { espnId, eventId } = req.query
-  if (!espnId || !eventId) return res.status(400).json({ error: 'espnId and eventId required' })
-  try {
-    const url = `https://site.web.api.espn.com/apis/site/v2/sports/golf/pga/leaderboard/${eventId}/competitorsummary/${espnId}?region=us&lang=en`
-    const response = await fetch(url, { headers: HEADERS })
-    if (!response.ok) throw new Error(`ESPN ${response.status}`)
-    const json = await response.json()
-    const rounds = (json.rounds || [])
-      .filter(r => r.linescores && r.linescores.length > 0)
-      .map(r => ({
-        number: r.period,
-        displayValue: r.displayValue,
-        outScore: r.outScore,
-        inScore: r.inScore,
-        totalStrokes: r.value,
-        holes: r.linescores.map((h, i) => ({
-          number: i + 1,
-          par: h.par,
-          score: h.value,
-          scoreType: h.scoreType?.name || 'PAR',
-        }))
-      }))
-    res.json({ rounds })
-  } catch (err) {
-    console.error('getScorecard error:', err.message)
-    res.status(500).json({ error: err.message })
+  if (!/^\d+$/.test(String(espnId || '')) || !/^\d+$/.test(String(eventId || ''))) {
+    return res.status(400).json({ error: 'numeric espnId and eventId required' })
   }
-})
+  const url = `https://site.web.api.espn.com/apis/site/v2/sports/golf/pga/leaderboard/${eventId}/competitorsummary/${espnId}?region=us&lang=en`
+  const response = await fetch(url, { headers: HEADERS })
+  if (!response.ok) throw new Error(`ESPN ${response.status}`)
+  const json = await response.json()
+  const rounds = (json.rounds || [])
+    .filter(r => r.linescores && r.linescores.length > 0)
+    .map(r => ({
+      number: r.period,
+      displayValue: r.displayValue,
+      outScore: r.outScore,
+      inScore: r.inScore,
+      totalStrokes: r.value,
+      holes: r.linescores.map((h, i) => ({
+        number: i + 1, par: h.par, score: h.value, scoreType: h.scoreType?.name || 'PAR',
+      })),
+    }))
+  res.set('Cache-Control', 'private, max-age=30')
+  res.json({ rounds })
+}))
 
-// ── RESET TOURNAMENT — clears all data for new tournament (admin SDK bypasses rules) ──
-exports.resetTournament = functions.https.onRequest(async (req, res) => {
-  res.set(cors)
-  if (req.method === 'OPTIONS') return handleOptions(res)
-  try {
-    const deleteCollection = async (collName) => {
-      const snap = await db.collection(collName).get()
-      if (snap.empty) return
-      // Firestore batch limit is 500
-      const chunks = []
-      const docs = snap.docs
-      for (let i = 0; i < docs.length; i += 400) chunks.push(docs.slice(i, i + 400))
-      for (const chunk of chunks) {
-        const batch = db.batch()
-        chunk.forEach(d => batch.delete(d.ref))
-        await batch.commit()
-      }
+// ── RESET TOURNAMENT (admin) — clears tournament data, keeps profiles/players/history ──
+exports.resetTournament = functions.https.onRequest(secured({ adminOnly: true }, async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'POST required' })
+
+  const commitInChunks = async (docs, apply) => {
+    for (let i = 0; i < docs.length; i += 400) {
+      const batch = db.batch()
+      docs.slice(i, i + 400).forEach(d => apply(batch, d.ref))
+      await batch.commit()
     }
-
-    // Clear all tournament data
-    await deleteCollection('golferScores')
-    await deleteCollection('players')
-    await deleteCollection('entries')
-
-    // Clear groups
-    await db.collection('settings').doc('groups').set({
-      groups: [],
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    })
-
-    // Reset syncMeta
-    await db.collection('settings').doc('syncMeta').set({
-      lastSync: null, playerCount: 0, eventId: '', source: '',
-    })
-
-    // Reset tournament settings — preserve entryFee, payoutSplits, countingPlayers
-    await db.collection('settings').doc('tournament').set({
-      isActive: false,
-      isLocked: false,
-      liveScoring: false,
-      espnEventId: '',
-    }, { merge: true })
-
-    // Reset payment status on all profiles
-    const profilesSnap = await db.collection('profiles').get()
-    if (!profilesSnap.empty) {
-      const chunks = []
-      for (let i = 0; i < profilesSnap.docs.length; i += 400) chunks.push(profilesSnap.docs.slice(i, i + 400))
-      for (const chunk of chunks) {
-        const batch = db.batch()
-        chunk.forEach(d => batch.update(d.ref, { hasPaid: false, paymentType: '', paidAt: null }))
-        await batch.commit()
-      }
-    }
-
-    res.json({ success: true })
-  } catch (err) {
-    console.error('resetTournament error:', err)
-    res.status(500).json({ success: false, error: err.message })
   }
-})
+  const deleteCollection = async (name) => {
+    const snap = await db.collection(name).get()
+    await commitInChunks(snap.docs, (b, ref) => b.delete(ref))
+  }
 
-// ── SCRAPE DATAGOLF FIELD — parses datagolf.com/fields/pga-tour HTML server-side ──
-// Runs server-side to avoid CORS issues and get around the API key requirement.
-// Increased timeout + memory for HTML fetch/parse
-exports.scrapeDatagolfField = functions.runWith({ timeoutSeconds: 120, memory: '512MB' }).https.onRequest(async (req, res) => {
-  res.set(cors)
-  if (req.method === 'OPTIONS') return handleOptions(res)
-  try {
+  await deleteCollection('golferScores')
+  await deleteCollection('entries')
+
+  await db.collection('settings').doc('groups').set({
+    groups: [], updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+  })
+  await db.collection('settings').doc('syncMeta').set({ lastSync: null, playerCount: 0, eventId: '', source: '' })
+  await db.collection('settings').doc('tournament').set({
+    isActive: false, isLocked: false, liveScoring: false, espnEventId: '',
+  }, { merge: true })
+
+  const profiles = await db.collection('profiles').get()
+  await commitInChunks(profiles.docs, (b, ref) => b.update(ref, { hasPaid: false, paymentType: '', paidAt: null }))
+
+  res.json({ success: true })
+}))
+
+// ── SCRAPE DATAGOLF FIELD (admin) ─────────────────────────────────────────────
+exports.scrapeDatagolfField = functions
+  .runWith({ timeoutSeconds: 120, memory: '512MB' })
+  .https.onRequest(secured({ adminOnly: true }, async (req, res) => {
     const resp = await fetch('https://datagolf.com/fields/pga-tour', {
-      headers: {
-        ...HEADERS,
-        'Accept': 'text/html,application/xhtml+xml',
-      }
+      headers: { ...HEADERS, Accept: 'text/html,application/xhtml+xml' },
     })
     if (!resp.ok) throw new Error(`DataGolf returned ${resp.status}`)
     const html = await resp.text()
 
-    // ── Extract tournament name from <title> or <h1> ──
     const titleMatch = html.match(/<title>([^<]+)<\/title>/)
-    // Title format: "Texas Children's Houston Open | Field List & Tee Times | Data Golf"
-    const tournamentName = titleMatch
-      ? titleMatch[1].split('|')[0].trim()
-      : ''
+    const tournamentName = titleMatch ? titleMatch[1].split('|')[0].trim() : ''
 
-    // ── Extract player names from the highlight player <select> dropdown ──
-    // Names appear as: <option value="...">Last, First</option>
-    const optionMatches = [...html.matchAll(/<option[^>]*>([^<]+),\s*([^<]+)<\/option>/g)]
+    const dedupe = (list) => list
+      .filter(p => p.name.length > 3)
+      .filter((p, i, arr) => arr.findIndex(x => x.name === p.name) === i)
+      .sort((a, b) => a.name.localeCompare(b.name))
 
-    let players = []
-    if (optionMatches.length > 0) {
-      players = optionMatches
-        .map(m => {
-          const last = m[1].trim()
-          const first = m[2].trim()
-          if (!last || !first) return null
-          // Convert "Last, First" → "First Last"
-          return { name: `${first} ${last}`, espnId: '', headshot: '' }
-        })
-        .filter(Boolean)
-        .filter(p => p.name.length > 3)
-        // Remove duplicates
-        .filter((p, i, arr) => arr.findIndex(x => x.name === p.name) === i)
-        .sort((a, b) => a.name.localeCompare(b.name))
-    }
+    // "Last, First" options in the highlight-player dropdown
+    let players = dedupe([...html.matchAll(/<option[^>]*>([^<]+),\s*([^<]+)<\/option>/g)]
+      .map(m => ({ name: `${m[2].trim()} ${m[1].trim()}`, espnId: '', headshot: '' })))
 
-    // ── Fallback: parse table rows if dropdown was empty ──
+    // Fallback: table cells
     if (players.length === 0) {
-      // Look for player names in table cells — they appear as plain text
-      const tdMatches = [...html.matchAll(/<td[^>]*class="[^"]*player[^"]*"[^>]*>([^<]+)<\/td>/gi)]
-      players = tdMatches
+      players = dedupe([...html.matchAll(/<td[^>]*class="[^"]*player[^"]*"[^>]*>([^<]+)<\/td>/gi)]
         .map(m => ({ name: m[1].trim(), espnId: '', headshot: '' }))
-        .filter(p => p.name.length > 3 && p.name.includes(' '))
-        .filter((p, i, arr) => arr.findIndex(x => x.name === p.name) === i)
-        .sort((a, b) => a.name.localeCompare(b.name))
+        .filter(p => p.name.includes(' ')))
     }
 
     if (players.length === 0) {
       return res.json({ success: false, error: 'Could not parse field from DataGolf page. Layout may have changed.' })
     }
-
     res.json({ success: true, players, tournamentName, count: players.length })
-  } catch (err) {
-    console.error('scrapeDatagolfField error:', err)
-    res.status(500).json({ success: false, error: err.message })
-  }
-})
+  }))

@@ -1,8 +1,12 @@
 import { useState, useEffect } from 'react'
-import { db, doc, collection, onSnapshot, getDoc, getDocs } from '../lib/firebase'
+import { db, doc, collection, onSnapshot } from '../lib/firebase'
+import { ordinal } from '../lib/golfUtils'
+import { editionYear } from '../lib/edition'
 import { Trophy, ChevronDown, ChevronUp, Search } from 'lucide-react'
 
-const YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016]
+// Newest first, from the upcoming edition back to the first pool in 2016
+const FIRST_YEAR = 2016
+const YEARS = Array.from({ length: editionYear() - FIRST_YEAR + 1 }, (_, i) => editionYear() - i)
 
 const PRIZE_MONEY_YEARS = [2016, 2017, 2018, 2019, 2020, 2021]
 
@@ -13,17 +17,6 @@ const stripSuffix = (s) => (s || '')
   .replace(/\s+\(\d+\)$/, '')       // " (2)"
   .replace(/\s+\d+$/, '')           // " 2"
   .trim()
-
-function findGolferScore(name, scoreMap) {
-  const n = String(name || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim()
-  if (scoreMap[n]) return scoreMap[n]
-  const last = n.split(' ').pop()
-  if (last && last.length > 3 && scoreMap[last]) return scoreMap[last]
-  for (const [k, v] of Object.entries(scoreMap)) {
-    if (k.includes(n) || n.includes(k)) return v
-  }
-  return null
-}
 
 const fmtScore = (s, isPrizeMoney) => {
   const n = Number(s)
@@ -41,43 +34,20 @@ const scoreColor = (s, isPrizeMoney) => {
   return 'text-gray-500'
 }
 
-const ordinal = (n) => {
-  const s = ['th','st','nd','rd'], v = n % 100
-  return n + (s[(v-20)%10] || s[v] || s[0])
-}
-
 function GreenJacketBadge() {
   return <img src="/favicon-96x96.png" alt="Green Jacket" className="w-4 h-4 flex-shrink-0" />
 }
 
 export default function History() {
-  const [selectedYear, setSelectedYear] = useState(2025)
+  // Default to the most recent completed edition (the upcoming one has no results yet)
+  const [selectedYear, setSelectedYear] = useState(YEARS[1] ?? YEARS[0])
   const [yearMeta, setYearMeta] = useState(null)
   const [entries, setEntries] = useState([])
   const [greenJackets, setGreenJackets] = useState([])
   const [loading, setLoading] = useState(true)
   const [expandedId, setExpandedId] = useState(null)
-  const [golferScores, setGolferScores] = useState({})
-  const [settings, setSettings] = useState({})
   const [search, setSearch] = useState('')
   const [showSearch, setShowSearch] = useState(false)
-
-  // Load live scores + settings once
-  useEffect(() => {
-    const u1 = onSnapshot(collection(db, 'golferScores'), snap => {
-      const m = {}
-      snap.forEach(d => {
-        const data = d.data()
-        if (data.normalizedFullName) m[data.normalizedFullName] = data
-        if (data.normalizedLastName) m[data.normalizedLastName] = data
-      })
-      setGolferScores(m)
-    })
-    const u2 = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
-      if (snap.exists()) setSettings(snap.data())
-    })
-    return () => { u1(); u2() }
-  }, [])
 
   // Load green jackets once
   useEffect(() => {
@@ -148,7 +118,7 @@ export default function History() {
               ))}
             </div>
           )}
-          <p className="text-white/40 text-xs">{yearMeta.entryCount} entries</p>
+          <p className="text-white/60 text-xs">{yearMeta.entryCount} entries</p>
         </div>
       )}
 
@@ -159,9 +129,9 @@ export default function History() {
         </div>
       ) : entries.length === 0 ? (
         <div className="text-center py-16">
-          <Trophy size={36} className="mx-auto mb-3 text-white/20" />
-          <p className="text-white/30 font-display text-lg">No data for {selectedYear}</p>
-          <p className="text-white/20 text-sm mt-1">Import the spreadsheet to view historical results</p>
+          <Trophy size={36} className="mx-auto mb-3 text-white/55" />
+          <p className="text-white/55 font-display text-lg">No data for {selectedYear}</p>
+          <p className="text-white/55 text-sm mt-1">Import the spreadsheet to view historical results</p>
         </div>
       ) : (
         <div className="scoreboard rounded-2xl overflow-hidden shadow-2xl border border-masters-board-border">
@@ -172,7 +142,7 @@ export default function History() {
             <div className="col-span-6 flex items-center gap-1.5 pl-1 min-w-0">
               {!showSearch && <span>Team</span>}
               <button onClick={() => setShowSearch(s => !s)}
-                className={`flex items-center gap-1 transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/40 hover:text-white/80'}`}>
+                className={`flex items-center gap-1 transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/60 hover:text-white/80'}`}>
                 <Search size={12} />
               </button>
               {showSearch && (
@@ -236,7 +206,7 @@ export default function History() {
                         {stripSuffix(entry.playerName || entry.teamName)}
                       </p>
                       {entry.teamName && entry.teamName !== entry.playerName && (
-                        <p className="text-xs text-masters-dark/40 truncate leading-tight">
+                        <p className="text-xs text-masters-dark/60 truncate leading-tight">
                           {stripSuffix(entry.teamName)}
                         </p>
                       )}
@@ -258,7 +228,7 @@ export default function History() {
                       const pickList = Array.isArray(entry.picks)
                         ? entry.picks
                         : Object.values(entry.picks || {})
-                      if (!pickList.length) return <p className="text-xs text-masters-dark/30 italic">No pick data available</p>
+                      if (!pickList.length) return <p className="text-xs text-masters-dark/55 italic">No pick data available</p>
                       return (
                         <div className="flex flex-wrap gap-x-3 gap-y-1">
                           {pickList.map((golfer, i) => {
@@ -293,7 +263,7 @@ export default function History() {
                   <GreenJacketBadge />
                   <span className="text-white/80 text-sm font-semibold">{g.name}</span>
                 </div>
-                <span className="text-white/30 text-xs font-bold">{g.year}</span>
+                <span className="text-white/55 text-xs font-bold">{g.year}</span>
               </div>
             ))}
           </div>

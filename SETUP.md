@@ -163,3 +163,17 @@ During tournament:
 - Firebase Spark (free): Firestore 1GB, Auth unlimited, Hosting 10GB/mo
 - Vercel: Free with custom domain
 - Total: $0 for 75 users / 100 lineups
+
+
+---
+
+## Security notes (read before going live)
+
+- **Rotate any service-account key that was ever committed.** Google Cloud Console →
+  IAM & Admin → Service Accounts → Keys → delete the old key. Removing a file from the
+  latest commit does not remove it from git history.
+- Deploy `firestore.rules` (`firebase deploy --only firestore:rules`). Roster locking,
+  entry limits and payment-field protection live there.
+- The invite code is stored in `settings/signup` (set it in Admin → Setup) and is checked
+  by the rules when a new member creates their profile.
+- Cloud Functions require a Firebase ID token — see README.md.

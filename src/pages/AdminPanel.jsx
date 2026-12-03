@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch, getDoc } from '../lib/firebase'
+import { db, collection, doc, onSnapshot, setDoc, serverTimestamp, getDocs, writeBatch, getDoc, deleteField } from '../lib/firebase'
+import { useFeedback } from '../components/Feedback'
 import { useAuth } from '../context/AuthContext'
 import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp, Archive } from 'lucide-react'
 import {
-  normalizeName as golfNormalize, buildScoreMap, buildEspnIdMap,
+  buildScoreMap, buildEspnIdMap,
   computeWorstRoundScores, computeTeamScore
 } from '../lib/golfUtils'
 
@@ -29,6 +30,7 @@ const tabs = ['Groups', 'Setup', 'Payments', 'Rosters']
 
 // ─── GROUPS TAB ───────────────────────────────────────────────────────────────
 function GroupsTab() {
+  const { toast, confirm } = useFeedback()
   const [tournamentEventId, setTournamentEventId] = useState('')
   useEffect(() => {
     const unsub = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
@@ -165,7 +167,7 @@ function GroupsTab() {
     const lines = pasteText
       .split(/[\n,\t]/)
       .map(l => l
-        .replace(/^\d+[\.\)]\s*/, '')
+        .replace(/^\d+[.)]\s*/, '')
         .replace(/\(a\)/gi, '')
         .replace(/\*/g, '')
         .replace(/\s+/g, ' ')
@@ -199,8 +201,8 @@ function GroupsTab() {
     persist(updated)
   }
 
-  const deleteGroup = (groupId) => {
-    if (!confirm('Delete this group and all its golfers?')) return
+  const deleteGroup = async (groupId) => {
+    if (!(await confirm({ title: 'Delete group?', message: 'This deletes the group and all its golfers. Entries that picked them will show a missing pick.', confirmText: 'Delete', danger: true }))) return
     const updated = groups.filter(g => g.id !== groupId)
     setGroups(updated)
     persist(updated)
@@ -226,17 +228,6 @@ function GroupsTab() {
     setFieldSearch(prev => ({ ...prev, [groupId]: '' }))
   }
 
-  const addGolferManual = (groupId, name) => {
-    const trimmed = name.trim()
-    if (!trimmed) return
-    const updated = groups.map(g => {
-      if (g.id !== groupId) return g
-      return { ...g, golfers: [...(g.golfers || []), { id: `${groupId}_${Date.now()}`, name: trimmed }] }
-    })
-    setGroups(updated)
-    persist(updated)
-  }
-
   const removeGolfer = (groupId, golferId) => {
     const updated = groups.map(g => {
       if (g.id !== groupId) return g
@@ -249,8 +240,6 @@ function GroupsTab() {
   // All assigned golfer names across all groups
   const assignedNames = new Set(groups.flatMap(g => (g.golfers || []).map(gl => gl.name)))
 
-  const totalGolfers = groups.reduce((sum, g) => sum + (g.golfers?.length || 0), 0)
-  const totalPicks = groups.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0)
   const unassigned = espnField.filter(p => !assignedNames.has(p.name))
 
   if (loading) return <div className="flex items-center justify-center h-32"><div className="w-8 h-8 border-4 border-masters-green border-t-transparent rounded-full animate-spin" /></div>
@@ -268,12 +257,12 @@ function GroupsTab() {
       <div className="flex flex-col gap-3 mb-4">
         {groups.length === 0 && (
           <div className="text-center py-12 bg-white rounded-2xl border border-masters-light">
-            <p className="text-gray-400 font-medium mb-1">No groups yet</p>
-            <p className="text-xs text-gray-400">Add a group to get started</p>
+            <p className="text-gray-500 font-medium mb-1">No groups yet</p>
+            <p className="text-xs text-gray-500">Add a group to get started</p>
           </div>
         )}
 
-        {groups.map((group, idx) => {
+        {groups.map((group) => {
           const isExpanded = expandedGroup === group.id
           const search = fieldSearch[group.id] || ''
           const filteredField = espnField.filter(p =>
@@ -330,7 +319,7 @@ function GroupsTab() {
                   {/* Current golfers — horizontal scroll */}
                   <div className="mb-3">
                     {(group.golfers || []).length === 0 && (
-                      <p className="text-xs text-gray-400 text-center py-3">No golfers yet</p>
+                      <p className="text-xs text-gray-500 text-center py-3">No golfers yet</p>
                     )}
                     {(group.golfers || []).length > 0 && (
                       <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide pt-2 px-1">
@@ -354,7 +343,7 @@ function GroupsTab() {
                                     const espnUrl = prompt(`Paste ESPN player URL for ${golfer.name}:\n\ne.g. https://www.espn.com/golf/player/_/id/12345/name`)
                                     if (!espnUrl) return
                                     const idMatch = espnUrl.match(/\/id\/(\d+)/)
-                                    if (!idMatch) { alert('Could not find ESPN ID in that URL. Make sure it looks like: espn.com/golf/player/_/id/12345/...'); return }
+                                    if (!idMatch) { toast('Could not find an ESPN ID in that URL. It should look like espn.com/golf/player/_/id/12345/…', 'error'); return }
                                     const newEspnId = idMatch[1]
                                     const newGolferId = `${group.id}_${newEspnId}`
                                     const headshot = `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${newEspnId}.png&w=96&h=70&cb=1`
@@ -379,7 +368,7 @@ function GroupsTab() {
                                     // Update player cache
                                     setDoc(doc(db, 'players', newEspnId), { name: golfer.name, espnId: newEspnId, headshot, updatedAt: serverTimestamp() }, { merge: true })
                                   }}
-                                  className="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-orange-400 text-white rounded-full px-1 py-0 text-center shadow-sm" style={{fontSize: '7px', lineHeight: '14px'}}>
+                                  className="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-orange-400 text-white rounded-full px-1 py-0 text-center shadow-sm" style={{fontSize:'11px', lineHeight: '14px'}}>
                                   fix
                                 </button>
                               )}
@@ -420,7 +409,7 @@ function GroupsTab() {
                     <div>
                       <p className="text-xs font-semibold text-gray-500 mb-1.5">Add from field ({unassigned.length} available)</p>
                       <div className="relative mb-2">
-                        <Search size={12} className="absolute left-2.5 top-2.5 text-gray-400" />
+                        <Search size={12} className="absolute left-2.5 top-2.5 text-gray-500" />
                         <input
                           type="text"
                           value={search}
@@ -431,7 +420,7 @@ function GroupsTab() {
                       </div>
                       <div className="max-h-48 overflow-y-auto rounded-xl border border-gray-200 divide-y divide-gray-50">
                         {filteredField.length === 0 && (
-                          <p className="text-xs text-gray-400 text-center py-3">
+                          <p className="text-xs text-gray-500 text-center py-3">
                             {search ? 'No matches' : 'All players assigned'}
                           </p>
                         )}
@@ -449,7 +438,7 @@ function GroupsTab() {
                           </button>
                         ))}
                         {filteredField.length > 30 && (
-                          <p className="text-xs text-gray-400 text-center py-2">Search to narrow results</p>
+                          <p className="text-xs text-gray-500 text-center py-2">Search to narrow results</p>
                         )}
                       </div>
                     </div>
@@ -475,10 +464,10 @@ function GroupsTab() {
       <div className="bg-white rounded-2xl border border-masters-light p-4">
         <div className="flex items-center justify-between mb-1">
           <p className="text-sm font-semibold text-masters-dark">Player Database</p>
-          {fieldSaveStatus === 'saving' && <span className="text-xs text-gray-400">Saving to database…</span>}
+          {fieldSaveStatus === 'saving' && <span className="text-xs text-gray-500">Saving to database…</span>}
           {fieldSaveStatus === 'saved' && <span className="text-xs text-masters-green">✓ {espnField.length} players cached</span>}
           {fieldSaveStatus === '' && espnField.length > 0 && (
-            <span className="text-xs text-gray-400">{espnField.length} players · {unassigned.length} unassigned</span>
+            <span className="text-xs text-gray-500">{espnField.length} players · {unassigned.length} unassigned</span>
           )}
         </div>
 
@@ -615,7 +604,7 @@ function GroupsTab() {
           </div>
         )}
 
-        <p className="text-xs text-gray-400 mb-3">
+        <p className="text-xs text-gray-500 mb-3">
           Fetching from ESPN saves headshots permanently — groups can be built any time without re-fetching.
         </p>
 
@@ -650,7 +639,7 @@ function GroupsTab() {
         </button>
         {showPaste && (
           <div className="mt-2">
-            <p className="text-xs text-gray-400 mb-1.5">One name per line, or comma/tab separated. Headshots will be pulled from cache where available.</p>
+            <p className="text-xs text-gray-500 mb-1.5">One name per line, or comma/tab separated. Headshots will be pulled from cache where available.</p>
             <textarea value={pasteText} onChange={e => setPasteText(e.target.value)} rows={5}
               className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 font-mono resize-none"
               placeholder="One player per line, or comma separated..." />
@@ -751,7 +740,7 @@ function GroupsTab() {
                 {espnLoading ? 'Loading…' : 'Fetch'}
               </button>
             </div>
-            <p className="text-xs text-gray-400 mt-1.5">
+            <p className="text-xs text-gray-500 mt-1.5">
               {espnField.filter(p => !p.headshot || p.espnId?.startsWith('manual_')).length} players missing headshots · fetch from multiple events to cover more players
             </p>
           </div>
@@ -796,20 +785,20 @@ function LeaderboardTab() {
       </div>
 
       {teams.length === 0 ? (
-        <div className="text-center py-12 text-gray-400">
+        <div className="text-center py-12 text-gray-500">
           <p className="font-medium">No data yet</p>
           <p className="text-xs mt-1">Scores will appear once the Google Sheets script runs</p>
         </div>
       ) : (
         <div className="space-y-2">
-          {teams.slice(0, 10).map((team, i) => (
+          {teams.slice(0, 10).map((team) => (
             <div key={team.teamName} className="bg-white rounded-xl border border-masters-light p-3 flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-masters-green/10 flex items-center justify-center text-xs font-bold text-masters-green flex-shrink-0">
                 {team.rank}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-sm text-gray-800 truncate">{team.teamName}</p>
-                <p className="text-xs text-gray-400">{(team.players || []).slice(0,3).map(p => p.lastName).join(', ')}{team.players?.length > 3 ? '...' : ''}</p>
+                <p className="text-xs text-gray-500">{(team.players || []).slice(0,3).map(p => p.lastName).join(', ')}{team.players?.length > 3 ? '...' : ''}</p>
               </div>
               <div className="text-right">
                 <p className={`font-bold text-sm ${Number(team.score) < 0 ? 'text-red-600' : Number(team.score) > 0 ? 'text-blue-700' : 'text-gray-700'}`}>
@@ -819,7 +808,7 @@ function LeaderboardTab() {
               </div>
             </div>
           ))}
-          {teams.length > 10 && <p className="text-xs text-center text-gray-400 pt-1">+ {teams.length - 10} more teams on leaderboard</p>}
+          {teams.length > 10 && <p className="text-xs text-center text-gray-500 pt-1">+ {teams.length - 10} more teams on leaderboard</p>}
         </div>
       )}
 
@@ -847,10 +836,9 @@ const PGA_EVENTS_2026 = [
 
 // ─── SCORES TAB ───────────────────────────────────────────────────────────────
 function ScoresTab() {
+  const { toast } = useFeedback()
   const [syncing, setSyncing] = useState(false)
   const [syncMeta, setSyncMeta] = useState(null)
-  const [rawScores, setRawScores] = useState([])
-  const [search, setSearch] = useState('')
 
   // Settings persisted to Firestore
   const [espnEventId, setEspnEventId] = useState('401811940')
@@ -861,16 +849,13 @@ function ScoresTab() {
     const unsubMeta = onSnapshot(doc(db, 'settings', 'syncMeta'), snap => {
       if (snap.exists()) setSyncMeta(snap.data())
     })
-    const unsubScores = onSnapshot(collection(db, 'golferScores'), snap => {
-      setRawScores(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.totalScore - b.totalScore))
-    })
     const unsubTournament = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
       if (snap.exists()) {
         const d = snap.data()
         if (d.espnEventId) setEspnEventId(d.espnEventId)
       }
     })
-    return () => { unsubMeta(); unsubScores(); unsubTournament() }
+    return () => { unsubMeta(); unsubTournament() }
   }, [])
 
   const handleEventChange = async (id) => {
@@ -1093,16 +1078,10 @@ function ScoresTab() {
         worstRd1, worstRd2, worstRd3, worstRd4,
       }, { merge: true })
     } catch (err) {
-      alert('Sync failed: ' + err.message)
+      toast('Sync failed: ' + err.message, 'error')
     }
     setSyncing(false)
   }
-
-  const fmtScore = (s) => { const n = Number(s); if (!n) return 'E'; return n > 0 ? `+${n}` : `${n}` }
-  const filtered = rawScores.filter(s => {
-    const q = search.toLowerCase()
-    return !q || s.fullName?.toLowerCase().includes(q)
-  })
 
   return (
     <div className="space-y-4">
@@ -1123,7 +1102,7 @@ function ScoresTab() {
                   <p className={`text-sm font-semibold ${espnEventId === event.id ? 'text-masters-dark' : 'text-gray-600'}`}>
                     {event.name}
                   </p>
-                  <p className="text-xs text-gray-400">{event.dates} · <span className="font-mono">{event.id}</span></p>
+                  <p className="text-xs text-gray-500">{event.dates} · <span className="font-mono">{event.id}</span></p>
                 </div>
               </div>
               {espnEventId === event.id && (
@@ -1137,7 +1116,7 @@ function ScoresTab() {
 
       {/* ── 2. Manual sync + last sync info ── */}
       <div className="bg-white rounded-2xl border border-masters-light px-4 py-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs text-gray-400">
+        <div className="flex items-center gap-2 text-xs text-gray-500">
           <Clock size={12} />
           <span>{syncMeta?.lastSync ? `Last synced: ${syncMeta.lastSync.toDate?.()?.toLocaleTimeString() || '—'}` : 'Never synced'}</span>
         </div>
@@ -1153,7 +1132,7 @@ function ScoresTab() {
 }
 
 // ─── EDIT PROFILE MODAL ───────────────────────────────────────────────────────
-function EditProfileModal({ profile, onSave, onClose }) {
+function EditProfileModal({ profile, onClose }) {
   const [firstName, setFirstName] = useState(profile.firstName || '')
   const [lastName, setLastName] = useState(profile.lastName || '')
   const [saving, setSaving] = useState(false)
@@ -1174,9 +1153,9 @@ function EditProfileModal({ profile, onSave, onClose }) {
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xs p-6">
         <div className="flex items-center justify-between mb-1">
           <h3 className="font-bold text-masters-dark text-base">Edit Profile</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1"><X size={18} /></button>
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-600 p-1"><X size={18} /></button>
         </div>
-        <p className="text-xs text-gray-400 mb-4 truncate">{profile.email}</p>
+        <p className="text-xs text-gray-500 mb-4 truncate">{profile.email}</p>
         <div className="space-y-3 mb-5">
           <div>
             <label className="text-xs font-semibold text-gray-500 block mb-1">First Name</label>
@@ -1222,7 +1201,7 @@ const PAYMENT_METHODS = [
 ]
 
 // Compact payment chip — tapping cycles through states, long-press menu via state
-function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
+function PaymentChip({ paymentType, hasPaid, paidAt, onSet }) {
   const [open, setOpen] = useState(false)
 
   const current = PAYMENT_METHODS.find(m => m.value === paymentType)
@@ -1230,7 +1209,7 @@ function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
   return (
     <div className="relative flex items-center gap-1.5 flex-shrink-0">
       {hasPaid && paidAt && (
-        <span className="text-xs text-gray-400 font-medium">
+        <span className="text-xs text-gray-500 font-medium">
           {new Date(paidAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' })}
         </span>
       )}
@@ -1267,6 +1246,7 @@ function PaymentChip({ profileId, paymentType, hasPaid, paidAt, onSet }) {
 }
 
 function PaymentsTab({ profiles, entries }) {
+  const { toast } = useFeedback()
   const [search, setSearch] = useState('')
   const [unpaidFilter, setUnpaidFilter] = useState(true)
   const [editingProfile, setEditingProfile] = useState(null)
@@ -1301,7 +1281,7 @@ function PaymentsTab({ profiles, entries }) {
       setMigrated(true)
       setTimeout(() => setMigrated(false), 5000)
     } catch (err) {
-      alert('Migration failed: ' + err.message)
+      toast('Migration failed: ' + err.message, 'error')
     }
     setMigrating(false)
   }
@@ -1383,12 +1363,12 @@ function PaymentsTab({ profiles, entries }) {
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-3">
             <span className="text-sm font-bold text-masters-dark">{paid}/{enriched.length} entries paid</span>
-            <span className="text-xs text-gray-400">{enriched.length > 0 ? Math.round((paid/enriched.length)*100) : 0}%</span>
+            <span className="text-xs text-gray-500">{enriched.length > 0 ? Math.round((paid/enriched.length)*100) : 0}%</span>
           </div>
           {/* Toggle slider */}
           <button onClick={() => setUnpaidFilter(f => !f)}
             className="flex items-center gap-2 flex-shrink-0">
-            <span className={`text-xs font-semibold ${unpaidFilter ? 'text-red-500' : 'text-gray-400'}`}>
+            <span className={`text-xs font-semibold ${unpaidFilter ? 'text-red-500' : 'text-gray-500'}`}>
               Unpaid {unpaidFilter && `(${unpaidCount})`}
             </span>
             <div className={`relative w-10 h-5 rounded-full transition-colors ${unpaidFilter ? 'bg-red-500' : 'bg-gray-200'}`}>
@@ -1406,13 +1386,12 @@ function PaymentsTab({ profiles, entries }) {
         </button>
       </div>
       <div className="relative mb-4">
-        <Search size={14} className="absolute left-3 top-3 text-gray-400" />
+        <Search size={14} className="absolute left-3 top-3 text-gray-500" />
         <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search entries..."
           className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
       </div>
       <div className="space-y-2">
         {filtered.map(e => {
-          const prof = profMap[e.userId]
           return (
           <div key={e.id} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border ${e.hasPaid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
             {/* Name + entry */}
@@ -1422,7 +1401,7 @@ function PaymentsTab({ profiles, entries }) {
                   ? <div className="flex items-center gap-1.5 min-w-0">
                       <p className="font-semibold text-sm text-gray-800 truncate">{e.firstName} {e.lastName}</p>
                       <button onClick={() => setEditingProfile({ id: e.userId, firstName: e.firstName || '', lastName: e.lastName || '', email: e.email })}
-                        className="text-gray-300 hover:text-masters-green flex-shrink-0"><Edit2 size={12} /></button>
+                        className="text-gray-400 hover:text-masters-green flex-shrink-0"><Edit2 size={12} /></button>
                     </div>
                   : <button onClick={() => setEditingProfile({ id: e.userId, firstName: '', lastName: '', email: e.email })}
                       className="flex items-center gap-1 text-sm text-orange-400 font-medium truncate hover:text-orange-600">
@@ -1441,7 +1420,7 @@ function PaymentsTab({ profiles, entries }) {
                   />
                 </button>
               </div>
-              <p className="text-xs text-gray-400 mt-0.5 truncate">{e.entryName || 'Unnamed team'}</p>
+              <p className="text-xs text-gray-500 mt-0.5 truncate">{e.entryName || 'Unnamed team'}</p>
             </div>
             {/* Payment chip */}
             <PaymentChip
@@ -1455,7 +1434,7 @@ function PaymentsTab({ profiles, entries }) {
           )
         })}
         {filtered.length === 0 && (
-          <p className="text-center text-gray-400 py-8 text-sm">
+          <p className="text-center text-gray-500 py-8 text-sm">
             {unpaidFilter ? 'Everyone has paid! 🎉' : 'No entrants yet'}
           </p>
         )}
@@ -1466,8 +1445,6 @@ function PaymentsTab({ profiles, entries }) {
 
 // ─── EDIT ROSTER MODAL ────────────────────────────────────────────────────────
 function EditRosterModal({ entry, groups, onClose }) {
-  const allGolfers = groups.flatMap(g => g.golfers || [])
-
   // Build initial picks: map each group to the golfer ID currently selected from it
   const initPicks = () => {
     const p = {}
@@ -1507,9 +1484,9 @@ function EditRosterModal({ entry, groups, onClose }) {
         <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-gray-100 flex-shrink-0">
           <div>
             <h3 className="font-bold text-masters-dark text-base">{entry.entryName}</h3>
-            <p className="text-xs text-gray-400 mt-0.5">Edit roster picks</p>
+            <p className="text-xs text-gray-500 mt-0.5">Edit roster picks</p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1"><X size={18} /></button>
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-600 p-1"><X size={18} /></button>
         </div>
         {/* Group selectors */}
         <div className="overflow-y-auto flex-1 px-5 py-3 space-y-3">
@@ -1579,6 +1556,7 @@ function EditRosterModal({ entry, groups, onClose }) {
 
 // ─── ROSTERS TAB ──────────────────────────────────────────────────────────────
 function RostersTab({ entries, profiles }) {
+  const { toast } = useFeedback()
   const [search, setSearch] = useState('')
   const [editingName, setEditingName] = useState({})
   const [saving, setSaving] = useState(null)
@@ -1657,7 +1635,7 @@ function RostersTab({ entries, profiles }) {
       {/* Toolbar */}
       <div className="flex gap-2 mb-3">
         <div className="relative flex-1">
-          <Search size={14} className="absolute left-3 top-3 text-gray-400" />
+          <Search size={14} className="absolute left-3 top-3 text-gray-500" />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email, or golfer..."
             className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
         </div>
@@ -1679,7 +1657,7 @@ function RostersTab({ entries, profiles }) {
           onClick={() => {
             const incompleteEntries = entries.filter(e => totalRequired > 0 && (e.golferIds || []).length < totalRequired)
             const emails = [...new Set(incompleteEntries.map(e => profileMap[e.userId]?.email).filter(Boolean))]
-            if (emails.length === 0) { alert('No email addresses found for incomplete rosters'); return }
+            if (emails.length === 0) { toast('No email addresses found for incomplete rosters', 'info'); return }
             const subject = encodeURIComponent('Green Jacket Pool — Complete Your Roster')
             const body = encodeURIComponent('Hey!\n\nYour roster for The Green Jacket Pool is incomplete. Head to thegreenjacketpool.com to finish your picks before the tournament starts.\n\nThanks!')
             window.open(`mailto:?bcc=${emails.join(',')}&subject=${subject}&body=${body}`)
@@ -1714,7 +1692,7 @@ function RostersTab({ entries, profiles }) {
                   placeholder="Team name..."
                   className={`text-sm font-bold bg-transparent focus:outline-none focus:border-b focus:border-masters-green min-w-0 truncate w-28 flex-shrink-0 ${affectedEntryIds.has(entry.id) ? 'text-red-700' : isIncomplete ? 'text-orange-700' : 'text-gray-800'}`}
                 />
-                <span className="text-gray-300 flex-shrink-0 text-sm">·</span>
+                <span className="text-gray-400 flex-shrink-0 text-sm">·</span>
                 {userLabel
                   ? <button onClick={() => setEditingProfile({ id: entry.userId, firstName: prof.firstName || '', lastName: prof.lastName || '', email: prof.email })}
                       className="text-xs text-gray-500 truncate flex-1 mt-0.5 text-left hover:text-masters-green flex items-center gap-1">
@@ -1741,7 +1719,7 @@ function RostersTab({ entries, profiles }) {
                 {/* Edit roster button */}
                 <button
                   onClick={() => setEditingRoster(entry)}
-                  className="flex-shrink-0 p-1 text-gray-300 hover:text-masters-green transition-colors ml-auto"
+                  className="flex-shrink-0 p-1 text-gray-400 hover:text-masters-green transition-colors ml-auto"
                   title="Edit picks">
                   <Edit2 size={13} />
                 </button>
@@ -1755,7 +1733,7 @@ function RostersTab({ entries, profiles }) {
                       if (isWD) {
                         return <span key={id} className="text-red-500 font-semibold line-through">{name || id} </span>
                       }
-                      return <span key={id} className="text-gray-400">{name}{' · '}</span>
+                      return <span key={id} className="text-gray-500">{name}{' · '}</span>
                     })}
                   </p>
                 : <p className="text-xs text-orange-400 font-medium">No picks made yet</p>
@@ -1763,7 +1741,7 @@ function RostersTab({ entries, profiles }) {
             </div>
           )
         })}
-        {filtered.length === 0 && <p className="text-center text-gray-400 py-8 text-sm">No entries yet</p>}
+        {filtered.length === 0 && <p className="text-center text-gray-500 py-8 text-sm">No entries yet</p>}
       </div>
     </div>
   )
@@ -1920,15 +1898,15 @@ function PayoutBreakdown({ form, setForm, entries }) {
       <div className="grid grid-cols-3 gap-2 mb-4">
         <div className="bg-masters-green/5 rounded-xl p-2.5 text-center border border-masters-green/10">
           <p className="text-lg font-bold text-masters-green">{totalEntries}</p>
-          <p className="text-xs text-gray-400">Entries</p>
+          <p className="text-xs text-gray-500">Entries</p>
         </div>
         <div className="bg-masters-gold/10 rounded-xl p-2.5 text-center border border-masters-gold/20">
           <p className="text-lg font-bold text-masters-dark">${prizePool.toLocaleString()}</p>
-          <p className="text-xs text-gray-400">Prize Pool</p>
+          <p className="text-xs text-gray-500">Prize Pool</p>
         </div>
         <div className="bg-blue-50 rounded-xl p-2.5 text-center border border-blue-100">
           <p className="text-lg font-bold text-blue-600">{splits.length}</p>
-          <p className="text-xs text-gray-400">Paid spots</p>
+          <p className="text-xs text-gray-500">Paid spots</p>
         </div>
       </div>
 
@@ -1956,7 +1934,7 @@ function PayoutBreakdown({ form, setForm, entries }) {
                     placeholder="0"
                     onChange={e => updateSplit(i, e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
                     className="w-14 text-xs text-center border border-gray-200 rounded-lg py-1 focus:outline-none focus:ring-1 focus:ring-masters-green" />
-                  <span className="text-xs text-gray-400 flex-shrink-0 w-10 text-right">{pct.toFixed(1)}%</span>
+                  <span className="text-xs text-gray-500 flex-shrink-0 w-10 text-right">{pct.toFixed(1)}%</span>
                   {splits.length > 1 && (
                     <button onClick={() => removeSplit(i)} className="text-red-300 hover:text-red-500 flex-shrink-0 ml-0.5">
                       <X size={12} />
@@ -1980,7 +1958,7 @@ function PayoutBreakdown({ form, setForm, entries }) {
       )}
 
       {prizePool === 0 && (
-        <p className="text-xs text-gray-400 text-center py-2">Enter entry fee to see payout breakdown</p>
+        <p className="text-xs text-gray-500 text-center py-2">Enter entry fee to see payout breakdown</p>
       )}
     </div>
   )
@@ -1988,6 +1966,7 @@ function PayoutBreakdown({ form, setForm, entries }) {
 
 // ─── SETTINGS TAB ─────────────────────────────────────────────────────────────
 function SetupTab({ settings, entries, profiles }) {
+  const { toast, confirm } = useFeedback()
   const [form, setForm] = useState({
     isActive: false,
     isLocked: false,
@@ -2004,12 +1983,39 @@ function SetupTab({ settings, entries, profiles }) {
     setForm(prev => ({ ...prev, ...settings }))
   }, [settings])
 
+  // The invite code lives in settings/signup (readable before sign-in, enforced by
+  // the Firestore rules) — never in settings/tournament, which every member can read.
+  const [signupLoaded, setSignupLoaded] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    getDoc(doc(db, 'settings', 'signup')).then(snap => {
+      if (cancelled) return
+      // Fall back to a legacy code still stored on the tournament doc
+      if (snap.exists()) setForm(prev => ({ ...prev, inviteCode: snap.data().inviteCode || '' }))
+      setSignupLoaded(true)
+    }).catch(() => { if (!cancelled) setSignupLoaded(true) })
+    return () => { cancelled = true }
+  }, [])
+
   const saveNow = async (updatedForm) => {
     setSaving(true)
-    await setDoc(doc(db, 'settings', 'tournament'), { ...updatedForm, updatedAt: serverTimestamp() }, { merge: true })
+    try {
+      const { inviteCode, ...rest } = updatedForm
+      await setDoc(doc(db, 'settings', 'tournament'), {
+        ...rest,
+        inviteCode: deleteField(),
+        payoutSplitType: rest.payoutSplitType || 'dollars', // the breakdown editor stores dollar amounts
+        updatedAt: serverTimestamp(),
+      }, { merge: true })
+      if (signupLoaded) {
+        await setDoc(doc(db, 'settings', 'signup'), { inviteCode: (inviteCode || '').trim(), updatedAt: serverTimestamp() }, { merge: true })
+      }
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+    } catch (err) {
+      toast("Couldn't save settings: " + err.message, 'error')
+    }
     setSaving(false)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
   }
 
   const save = () => saveNow(form)
@@ -2017,19 +2023,18 @@ function SetupTab({ settings, entries, profiles }) {
   // Score Sync master switch (settings/tournament.liveScoring). This is the ONLY
   // control that enables the scheduled ESPN sync — the function fails closed, so
   // if this is off (or unset) it does no work and incurs no Firestore usage.
-  const toggleSync = () => {
+  const toggleSync = async () => {
     const turningOn = !form.liveScoring
-    if (turningOn) {
-      if (!confirm('Enable live score syncing?\n\nDuring tournament hours (Thu–Sun, 7:30am–8pm ET) the server polls ESPN every minute and writes scores to the database. Only turn this on for an active tournament — leaving it on in the off-season runs up Firestore usage charges.')) return
-    } else {
-      if (!confirm('Turn off live score syncing?\n\nLive scores will stop updating. Do this once the tournament is over to stop off-season charges.')) return
-    }
+    const ok = await confirm(turningOn
+      ? { title: 'Enable live score syncing?', message: 'During tournament hours (Thu–Sun, 7:30am–8pm ET) the server polls ESPN every minute and writes scores to the database. Only turn this on for an active tournament — leaving it on in the off-season runs up Firestore usage charges.', confirmText: 'Enable' }
+      : { title: 'Turn off live score syncing?', message: 'Live scores will stop updating. Do this once the tournament is over to stop off-season charges.', confirmText: 'Turn off' })
+    if (!ok) return
     const next = { ...form, liveScoring: turningOn }
     setForm(next)
     saveNow(next)
   }
 
-  const handleToggle = (field, activeColor) => {
+  const handleToggle = async (field) => {
     const currentVal = form[field]
     // Turning off a live toggle — confirm first
     if (currentVal) {
@@ -2038,7 +2043,8 @@ function SetupTab({ settings, entries, profiles }) {
         isActive: 'Turn off "Tournament Active"? This will hide picks and stats from all users.',
         isLocked: 'Unlock rosters? This will allow entrants to change their picks again.',
       }
-      if (!confirm(warnings[field] || `Turn off "${labels[field] || field}"?`)) return
+      const ok = await confirm({ title: `Turn off "${labels[field] || field}"?`, message: warnings[field] || '', confirmText: 'Turn off', danger: true })
+      if (!ok) return
     }
     const next = { ...form, [field]: !currentVal }
     setForm(next)
@@ -2049,7 +2055,7 @@ function SetupTab({ settings, entries, profiles }) {
     <div style={{display:'flex', alignItems:'flex-start', justifyContent:'space-between', padding:'12px 0', borderBottom:'1px solid #f9fafb', gap:'12px', width:'100%', boxSizing:'border-box'}}>
       <div style={{minWidth:0, flex:1}}>
         <p className="text-sm font-medium text-gray-700">{label}</p>
-        {desc && <p className="text-xs text-gray-400 mt-0.5">{desc}</p>}
+        {desc && <p className="text-xs text-gray-500 mt-0.5">{desc}</p>}
       </div>
       <button onClick={() => handleToggle(field, activeColor)}
         style={{width:'48px', height:'24px', borderRadius:'9999px', backgroundColor: form[field] ? activeColor : '#e5e7eb', position:'relative', flexShrink:0, marginTop:'2px', border:'none', cursor:'pointer', transition:'background-color 0.2s'}}>
@@ -2073,7 +2079,7 @@ function SetupTab({ settings, entries, profiles }) {
                 ? 'Live syncing is ON — polling ESPN during tournament hours'
                 : 'Paused — no ESPN polling, no database writes'}
             </p>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-gray-500 mt-1">
               Turn this ON for an active tournament and OFF once it ends. Leaving it on in the off-season runs up Firestore usage charges.
             </p>
           </div>
@@ -2097,7 +2103,7 @@ function SetupTab({ settings, entries, profiles }) {
             <input type="number" min="1" max="20" value={form.countingPlayers}
               onChange={e => setForm(prev => ({ ...prev, countingPlayers: parseInt(e.target.value) || 6 }))}
               className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
-            <p className="text-xs text-gray-400 mt-1">e.g. 6 = best 6 of 7, or 7 = best 7 of 8</p>
+            <p className="text-xs text-gray-500 mt-1">e.g. 6 = best 6 of 7, or 7 = best 7 of 8</p>
           </div>
           <div className="pt-2 border-t border-gray-100">
             <label className="text-xs font-semibold text-gray-600 block mb-2">MC / WD / DQ Penalty Rule</label>
@@ -2110,7 +2116,7 @@ function SetupTab({ settings, entries, profiles }) {
               <option value="fixed10">Fixed: +10</option>
               <option value="zero">Score of 0 (even par)</option>
             </select>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-500">
               {{
                 worstPlusOne: 'e.g. if worst finisher is +8, MC golfers score +9',
                 worstScore: 'MC golfers receive the same score as the worst finisher',
@@ -2135,7 +2141,43 @@ function SetupTab({ settings, entries, profiles }) {
             onChange={e => setForm(prev => ({ ...prev, inviteCode: e.target.value }))}
             className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm"
             placeholder="e.g. masters2027" />
-          <p className="text-xs text-gray-400 mt-1">New users must enter this code to register. Leave blank to allow open registration.</p>
+          <p className="text-xs text-gray-500 mt-1">New members enter this code when they first sign in. Leave blank to allow open registration.</p>
+        </div>
+      </div>
+
+      {/* Pool details shown to members */}
+      <div className="bg-white rounded-2xl border border-masters-light p-4 space-y-3">
+        <p className="text-xs font-bold text-gray-500 tracking-wider">Pool Details</p>
+        <div>
+          <label htmlFor="set-edition" className="text-xs text-gray-500 mb-1 block">Edition year (header)</label>
+          <input id="set-edition" type="number" value={form.editionYear || ''} placeholder="Auto"
+            onChange={e => setForm(prev => ({ ...prev, editionYear: e.target.value ? parseInt(e.target.value, 10) : '' }))}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
+          <p className="text-xs text-gray-500 mt-1">Leave blank to roll over automatically each May.</p>
+        </div>
+        <div>
+          <label htmlFor="set-lock" className="text-xs text-gray-500 mb-1 block">Picks lock time (shown to members)</label>
+          <input id="set-lock" type="datetime-local"
+            value={form.lockTime ? new Date(new Date(form.lockTime) - new Date(form.lockTime).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''}
+            onChange={e => setForm(prev => ({ ...prev, lockTime: e.target.value ? new Date(e.target.value).toISOString() : '' }))}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm" />
+          <p className="text-xs text-gray-500 mt-1">Informational — rosters actually lock when you turn on "Lock Rosters" or Go Live.</p>
+        </div>
+        <div>
+          <label htmlFor="set-pay" className="text-xs text-gray-500 mb-1 block">How to pay (shown to unpaid members)</label>
+          <input id="set-pay" type="text" value={form.paymentInstructions || ''} maxLength={200}
+            onChange={e => setForm(prev => ({ ...prev, paymentInstructions: e.target.value }))}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm"
+            placeholder="e.g. Venmo @your-handle or hand cash to Aaron" />
+        </div>
+        <div>
+          <label htmlFor="set-basis" className="text-xs text-gray-500 mb-1 block">Prize pool is based on</label>
+          <select id="set-basis" value={form.prizePoolBasis || 'all'}
+            onChange={e => setForm(prev => ({ ...prev, prizePoolBasis: e.target.value }))}
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green text-sm">
+            <option value="all">All entries</option>
+            <option value="paid">Only entries marked paid</option>
+          </select>
         </div>
       </div>
 
@@ -2151,19 +2193,25 @@ function SetupTab({ settings, entries, profiles }) {
 
       {/* Reset for new tournament */}
       <ArchiveTournamentCard settings={settings} entries={entries} profiles={profiles} />
-      <ResetTournamentCard />
+      <ResetTournamentCard entryCount={entries.length} />
     </div>
   )
 }
 
 function ArchiveTournamentCard({ settings, entries, profiles }) {
+  const { toast, confirm } = useFeedback()
   const [archiving, setArchiving] = useState(false)
   const [done, setDone] = useState(false)
   const [year, setYear] = useState(new Date().getFullYear())
 
   const handleArchive = async () => {
-    if (!entries.length) return alert('No entries to archive.')
-    if (!confirm(`Archive ${entries.length} entries to History → ${year}?\n\nThis saves a snapshot of the current leaderboard, picks, scores, and payouts. It does NOT clear current data — use "Reset for New Tournament" afterward.`)) return
+    if (!entries.length) { toast('No entries to archive.', 'info'); return }
+    const ok = await confirm({
+      title: `Archive to History → ${year}?`,
+      message: `This saves a snapshot of ${entries.length} entries: the current leaderboard, picks, scores and payouts. It does NOT clear current data — use "Reset for New Tournament" afterward.`,
+      confirmText: 'Archive',
+    })
+    if (!ok) return
 
     setArchiving(true)
     try {
@@ -2293,7 +2341,7 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
       setDone(true)
       setTimeout(() => setDone(false), 5000)
     } catch (err) {
-      alert('Archive failed: ' + err.message)
+      toast('Archive failed: ' + err.message, 'error')
       console.error(err)
     }
     setArchiving(false)
@@ -2317,13 +2365,23 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
   )
 }
 
-function ResetTournamentCard() {
+function ResetTournamentCard({ entryCount = 0 }) {
+  const { toast, confirm } = useFeedback()
   const [resetting, setResetting] = useState(false)
   const [done, setDone] = useState(false)
 
   const handleReset = async () => {
-    if (!confirm('Reset for new tournament?\n\nThis will:\n• Clear all golfer scores\n• Clear all entries & picks\n• Clear group data\n• Reset sync metadata\n• Reset tournament settings\n\nProfiles, player database (headshots), history, and payout settings are preserved.')) return
-    if (!confirm('Are you sure? This cannot be undone.')) return
+    // Warn loudly if this year's results haven't been saved to History yet
+    let archived = true
+    try { archived = (await getDoc(doc(db, 'history', String(new Date().getFullYear())))).exists() } catch { /* ignore */ }
+    const ok = await confirm({
+      title: 'Reset for new tournament?',
+      message: `${archived ? '' : `⚠ You have NOT archived ${new Date().getFullYear()} to History yet. Archive first, or this data is gone for good.\n\n`}This will permanently:\n• Delete ${entryCount} entries & picks\n• Clear all golfer scores and group data\n• Reset sync metadata and tournament settings\n• Reset every member's paid status\n\nProfiles, the player database (headshots), history and payout settings are kept.`,
+      confirmText: 'Reset everything',
+      danger: true,
+      requireText: 'RESET',
+    })
+    if (!ok) return
     setResetting(true)
     try {
       // Clear golferScores collection
@@ -2374,7 +2432,7 @@ function ResetTournamentCard() {
       setDone(true)
       setTimeout(() => setDone(false), 4000)
     } catch (err) {
-      alert('Reset failed: ' + err.message)
+      toast('Reset failed: ' + err.message, 'error')
     }
     setResetting(false)
   }
@@ -2392,6 +2450,7 @@ function ResetTournamentCard() {
 
 // ─── MAIN ─────────────────────────────────────────────────────────────────────
 export default function AdminPanel() {
+  const { confirm } = useFeedback()
   const { profile } = useAuth()
   const [activeTab, setActiveTab] = useState('Payments')
   const [entries, setEntries] = useState([])
@@ -2442,7 +2501,9 @@ export default function AdminPanel() {
     const msg = isLive
       ? 'Turn off Go Live? This will hide picks/stats and unlock rosters. (Score Sync is controlled separately — turn it off in Setup when the tournament ends.)'
       : 'Go Live? This will lock rosters and reveal picks/stats to all users. (Score Sync is now a separate switch — turn it on in Setup when play begins.)'
-    if (!confirm(msg)) return
+    const paid = entries.filter(e => e.hasPaid).length
+    const detail = isLive ? '' : `\n\nPre-flight: ${entries.length} entries (${paid} marked paid) · Score Sync is ${settings.liveScoring ? 'ON' : 'OFF'} · ESPN event ${settings.espnEventId || 'NOT SET'}.`
+    if (!(await confirm({ title: isLive ? 'Turn off Go Live?' : 'Go Live?', message: msg + detail, confirmText: isLive ? 'Turn off' : 'Go Live', danger: isLive }))) return
     await setDoc(doc(db, 'settings', 'tournament'), {
       isActive: !isLive,
       isLocked: !isLive,
@@ -2475,7 +2536,7 @@ export default function AdminPanel() {
             className={`flex-1 py-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap px-1
               ${activeTab === tab
                 ? 'bg-masters-green text-white shadow-md'
-                : 'text-white/40 hover:text-white/70'}`}>
+                : 'text-white/60 hover:text-white/70'}`}>
             {tab}
           </button>
         ))}
