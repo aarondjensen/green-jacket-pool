@@ -1,6 +1,6 @@
 const functions = require('firebase-functions')
 const admin = require('firebase-admin')
-const { liveFields, fetchLiveMap } = require('./liveFields')
+const { computeEventScores, fetchLive, normalizeName } = require('./scoring')
 
 admin.initializeApp()
 const db = admin.firestore()
@@ -95,111 +95,9 @@ function findInHeadshotMap(map, name) {
   return null
 }
 
-// ── Parse ESPN linescore ───────────────────────────────────────────────────────
-function parseLinescoreValue(player, roundIndex, maxScore) {
-  const status = player.status?.displayValue || ''
-  if (['WD', 'DQ'].includes(status)) return maxScore
-  const linescores = player.linescores || []
-  if (linescores.length > roundIndex) {
-    const val = linescores[roundIndex]?.displayValue
-    if (val === 'E' || val === '-') return 0
-    const parsed = parseInt(val)
-    return isNaN(parsed) ? 0 : parsed
-  }
-  if (status === 'CUT') return maxScore
-  return 0
-}
-
-// Returns the worst (highest) round score for a given round index,
-// only considering non-WD, non-cut players who actually played that round.
-// Returns null if no players have played that round yet.
-function getWorstRoundScore(competitors, roundIndex) {
-  let worst = null
-  competitors.forEach(p => {
-    const status = p.status?.displayValue || ''
-    const isCut = p.status?.type?.name === 'STATUS_CUT' || status === 'CUT'
-    const isWD = ['WD', 'DQ'].includes(status)
-    if (isCut || isWD) return
-    const linescores = p.linescores || []
-    if (linescores.length <= roundIndex) return
-    const dv = linescores[roundIndex]?.displayValue
-    if (!dv || dv === '-') return // round not played yet
-    let score = 0
-    if (dv !== 'E') {
-      const parsed = parseInt(dv)
-      if (isNaN(parsed)) return
-      score = parsed
-    }
-    if (worst === null || score > worst) worst = score
-  })
-  return worst
-}
-
-function getMaxLinescore(competitors, roundIndex) {
-  let max = 0
-  competitors.forEach(p => {
-    const val = parseLinescoreValue(p, roundIndex, 999)
-    if (val !== 999 && val > max) max = val
-  })
-  return max
-}
-
-// ── Get ESPN's actual total score to par ──────────────────────────────────────
-function getEspnTotal(player) {
-  // Try statistics array first (most reliable)
-  const stats = player.statistics || []
-  for (const s of stats) {
-    if (s.name === 'scoreToPar' || s.abbreviation === 'TOT') {
-      const dv = s.displayValue
-      if (dv === 'E') return 0
-      const n = parseInt(dv)
-      if (!isNaN(n)) return n
-    }
-  }
-  // Fall back to status score
-  const score = player.score?.value
-  if (score !== undefined && score !== null) return Number(score)
-  return null
-}
-
-// ── Format ISO tee time string to human-readable local time ───────────────────
-function formatTeeTime(isoStr) {
-  try {
-    const d = new Date(isoStr)
-    if (isNaN(d)) return isoStr
-    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/New_York' })
-  } catch { return isoStr }
-}
-
-// ── Canonical thru/tee-time resolver ──────────────────────────────────────────
-// Returns one of: 'CUT', 'F', '<hole number>', '<tee time string>', or '-'
-// This is the single source of truth for how thru is computed from ESPN data.
-// Used by both syncScores (HTTP) and syncScoresScheduled so they stay in sync.
-function getThru(player, isCut) {
-  if (isCut) return 'CUT'
-  const type = player.status?.type?.name || ''
-  const displayValue = player.status?.displayValue || ''
-  const thru = player.status?.thru
-  if (type === 'STATUS_SCHEDULED') {
-    // displayValue is an ISO timestamp e.g. "2026-04-10T13:05:00Z"
-    return displayValue ? formatTeeTime(displayValue) : '-'
-  }
-  if (type === 'STATUS_ACTIVE' || (thru && thru > 0)) return String(thru)
-  if (['STATUS_FINISHED', 'STATUS_PLAY_COMPLETE', 'STATUS_FINAL'].includes(type) || displayValue === 'F') return 'F'
-  // Fallback: displayValue looks like ISO timestamp
-  if ((!thru || thru === 0) && displayValue && /T\d{2}:\d{2}/.test(displayValue)) return formatTeeTime(displayValue)
-  // Fallback: displayValue looks like a time already
-  if ((!thru || thru === 0) && displayValue && /\d:\d{2}/.test(displayValue)) return displayValue
-  return displayValue || '-'
-}
-
-function normalizeName(name) {
-  return (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss')
-    .replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
-}
-
-// ── SYNC SCORES ────────────────────────────────────────────────────────────────
+// ── SYNC SCORES ──────────────────────────────────────────────────────────────
+// Score math lives in scoring.js and runs on the shared golf-data /live feed (audited against 92 recorded
+// tournaments: scripts/audit-scoring.js). A /live failure throws before anything is written.
 exports.syncScores = functions.https.onRequest(async (req, res) => {
   res.set(cors)
   if (req.method === 'OPTIONS') return handleOptions(res)
@@ -211,73 +109,23 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
       if (!eventId) return res.json({ success: false, error: 'Could not determine current event ID' })
     }
 
-    const url = `${GOLF_DATA_URL}/api/v1/leaderboard?event=${eventId}&_=${Date.now()}`
-    const response = await fetch(url, { headers: HEADERS })
-    if (!response.ok) throw new Error(`ESPN API error: ${response.status}`)
-    const json = await response.json()
-    const competitors = json.events?.[0]?.competitions?.[0]?.competitors || []
-    if (competitors.length === 0) {
+    const live = await fetchLive(GOLF_DATA_URL, eventId)
+    if (live.players.length === 0) {
       return res.json({ success: true, updated: 0, message: 'No scores yet — tournament may not have started', eventId })
     }
 
+    const { docs, meta } = computeEventScores(live.players)
     const batch = db.batch()
-    let updated = 0
-    const liveMap = await fetchLiveMap(GOLF_DATA_URL, eventId)
-
-    competitors.forEach(player => {
-      const fullName = player.athlete?.displayName || ''
-      const lastName = fullName.split(' ').slice(1).join(' ') || fullName
-      const status = player.status?.displayValue || ''
-      const isCut = player.status?.type?.name === 'STATUS_CUT' || status === 'CUT'
-      const isWD = ['WD', 'DQ'].includes(status)
-      const rd1Max = getMaxLinescore(competitors, 0) + 1
-      const rd2Max = getMaxLinescore(competitors, 1) + 1
-      const rd3Max = getMaxLinescore(competitors, 2) + 1
-      const rd4Max = getMaxLinescore(competitors, 3) + 1
-      const rd1 = parseLinescoreValue(player, 0, rd1Max)
-      const rd2 = parseLinescoreValue(player, 1, rd2Max)
-      const rd3 = parseLinescoreValue(player, 2, rd3Max)
-      // Use ESPN's authoritative total (statistics array) rather than summing linescores.
-      // The per-round linescore for the current round can lag or return '-' while the
-      // total score is already updated — back-calculating rd4 from the total is more reliable.
-      const espnTotal = (!isCut && !isWD) ? getEspnTotal(player) : null
-      const rd4Linescore = parseLinescoreValue(player, 3, rd4Max)
-      const rd4 = (espnTotal !== null && espnTotal !== undefined)
-        ? espnTotal - rd1 - rd2 - rd3   // authoritative: back-calculate from total
-        : rd4Linescore                   // fallback for cut/WD players
-      const totalScore = (espnTotal !== null && espnTotal !== undefined)
-        ? espnTotal
-        : rd1 + rd2 + rd3 + rd4
-      // Position/thru from the shared /live feed; local rules are the fallback. Scoring math above is untouched.
-      const { position, thru } = liveFields(liveMap.get(String(player.athlete?.id)), { isCut, isWD }, {
-        position: player.status?.position?.displayValue || player.status?.position?.displayName || '-',
-        thru: getThru(player, isCut),
-      }, formatTeeTime)
-      const headshot = player.athlete?.headshot?.href ||
-        `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
-      const docId = normalizeName(fullName).replace(/\s+/g, '_')
-      batch.set(db.collection('golferScores').doc(docId), {
-        fullName, lastName,
-        normalizedLastName: normalizeName(lastName),
-        normalizedFullName: normalizeName(fullName),
-        totalScore, rd1, rd2, rd3, rd4,
-        position, thru, isCut, isWD, headshot,
-        espnId: player.athlete?.id || '',
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      }, { merge: true })
-      updated++
-    })
+    for (const { docId, data } of docs) {
+      batch.set(db.collection('golferScores').doc(docId), { ...data, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true })
+    }
     await batch.commit()
     await db.collection('settings').doc('syncMeta').set({
       lastSync: admin.firestore.FieldValue.serverTimestamp(),
-      playerCount: updated,
       eventId,
-      worstRd1: getWorstRoundScore(competitors, 0),
-      worstRd2: getWorstRoundScore(competitors, 1),
-      worstRd3: getWorstRoundScore(competitors, 2),
-      worstRd4: getWorstRoundScore(competitors, 3),
+      ...meta,
     }, { merge: true })
-    res.json({ success: true, updated, eventId, timestamp: new Date().toISOString() })
+    res.json({ success: true, updated: docs.length, eventId, timestamp: new Date().toISOString() })
   } catch (err) {
     console.error('syncScores error:', err)
     res.status(500).json({ success: false, error: err.message })
@@ -383,65 +231,19 @@ exports.syncScoresScheduled = functions.pubsub
       const eventId = await getCurrentEventId()
       if (!eventId) return null
 
-      const url = `${GOLF_DATA_URL}/api/v1/leaderboard?event=${eventId}&_=${Date.now()}`
-      const response = await fetch(url, { headers: HEADERS })
-      const json = await response.json()
-      const competitors = json.events?.[0]?.competitions?.[0]?.competitors || []
-      if (competitors.length === 0) return null
+      const live = await fetchLive(GOLF_DATA_URL, eventId)
+      if (live.players.length === 0) return null
 
-      const rd1Max = getMaxLinescore(competitors, 0) + 1
-      const rd2Max = getMaxLinescore(competitors, 1) + 1
-      const rd3Max = getMaxLinescore(competitors, 2) + 1
-      const rd4Max = getMaxLinescore(competitors, 3) + 1
+      const { docs, meta } = computeEventScores(live.players)
       const batch = db.batch()
-      const liveMap = await fetchLiveMap(GOLF_DATA_URL, eventId)
-
-      competitors.forEach(player => {
-        const fullName = player.athlete?.displayName || ''
-        const lastName = fullName.split(' ').slice(1).join(' ') || fullName
-        const status = player.status?.displayValue || ''
-        const isCut = player.status?.type?.name === 'STATUS_CUT' || status === 'CUT'
-        const isWD = ['WD', 'DQ'].includes(status)
-        const rd1 = parseLinescoreValue(player, 0, rd1Max)
-        const rd2 = parseLinescoreValue(player, 1, rd2Max)
-        const rd3 = parseLinescoreValue(player, 2, rd3Max)
-        // Use ESPN's authoritative total (statistics array) rather than summing linescores.
-        // The per-round linescore for the current round can lag or return '-' while the
-        // total score is already updated — back-calculating rd4 from the total is more reliable.
-        const espnTotal = (!isCut && !isWD) ? getEspnTotal(player) : null
-        const rd4Linescore = parseLinescoreValue(player, 3, rd4Max)
-        const rd4 = (espnTotal !== null && espnTotal !== undefined)
-          ? espnTotal - rd1 - rd2 - rd3   // authoritative: back-calculate from total
-          : rd4Linescore                         // fallback for cut/WD players
-        const totalScore = (espnTotal !== null && espnTotal !== undefined)
-          ? espnTotal
-          : rd1 + rd2 + rd3 + rd4
-        const headshot = player.athlete?.headshot?.href ||
-          `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
-        const docId = normalizeName(fullName).replace(/\s+/g, '_')
-        batch.set(db.collection('golferScores').doc(docId), {
-          fullName, lastName,
-          normalizedLastName: normalizeName(lastName),
-          normalizedFullName: normalizeName(fullName),
-          totalScore, rd1, rd2, rd3, rd4,
-          isCut, isWD, headshot,
-          ...liveFields(liveMap.get(String(player.athlete?.id)), { isCut, isWD }, {
-            position: player.status?.position?.displayValue || player.status?.position?.displayName || '-',
-            thru: getThru(player, isCut),
-          }, formatTeeTime),
-          espnId: player.athlete?.id || '',
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        }, { merge: true })
-      })
+      for (const { docId, data } of docs) {
+        batch.set(db.collection('golferScores').doc(docId), { ...data, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true })
+      }
       await batch.commit()
       await db.collection('settings').doc('syncMeta').set({
         lastSync: admin.firestore.FieldValue.serverTimestamp(),
-        playerCount: competitors.length,
         eventId,
-        worstRd1: getWorstRoundScore(competitors, 0),
-        worstRd2: getWorstRoundScore(competitors, 1),
-        worstRd3: getWorstRoundScore(competitors, 2),
-        worstRd4: getWorstRoundScore(competitors, 3),
+        ...meta,
       }, { merge: true })
     } catch (err) {
       console.error('Scheduled sync error:', err)

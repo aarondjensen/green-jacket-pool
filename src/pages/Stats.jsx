@@ -155,7 +155,7 @@ export default function Stats() {
     const unpickedGolfers = golferData.filter(g => g.picks === 0)
     const unpickedMissed = unpickedGolfers.filter(g => {
       if (!g.score || g.score.isCut || g.score.isWD) return false
-      const pos = parseInt(g.score.position)
+      const pos = parseInt(String(g.score.position).replace(/^T/, ''))   // "T46" -> 46
       return !isNaN(pos) && pos <= 50
     }).sort((a,b) => a.score.totalScore - b.score.totalScore)
 

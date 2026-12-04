@@ -1,13 +1,9 @@
-// Client copy of functions/liveFields.js (the manual "Sync" in the Admin panel writes the same
-// golferScores docs as the Cloud Functions, so it must pick position/thru the same way). Keep in step.
-// Position / thru come from the shared golf-data /live feed; each falls back to the local value.
-export function liveFields(live, { isCut, isWD }, fallback, formatTeeTime) {
-  const position = isCut ? 'CUT' : (live && live.position && !isWD ? live.position : fallback.position)
-  let thru = fallback.thru
-  if (isCut) thru = 'CUT'
-  else if (live && live.thru) thru = live.thru
-  else if (live && live.teeTime) thru = formatTeeTime(live.teeTime)
-  return { position, thru }
+// Position from the shared golf-data /live feed (ESPN's own position object has displayName, not displayValue,
+// so the old local read always produced "-"). thru deliberately stays on the local rule: this UI treats a
+// numeric thru (even "18") as on-course and "F" as finished-the-previous-round, which /live's own thru does not.
+// Server counterpart: functions/scoring.js.
+export function livePosition(live, { isCut, isWD }, fallback) {
+  return isCut ? 'CUT' : (live && live.position && !isWD ? live.position : fallback)
 }
 
 export async function fetchLiveMap(baseUrl, eventId) {
