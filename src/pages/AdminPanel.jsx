@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 
 // Shared golf data service (same one SFGL and Fantasy Hackers use)
 const GOLF_DATA_URL = import.meta.env.VITE_GOLF_DATA_URL || 'https://golf-data-chi.vercel.app'
+import { liveFields, fetchLiveMap } from '../lib/liveFields'
 import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp, Archive } from 'lucide-react'
 import {
   normalizeName as golfNormalize, buildScoreMap, buildEspnIdMap,
@@ -896,6 +897,7 @@ function ScoresTab() {
         setSyncing(false)
         return
       }
+      const liveMap = await fetchLiveMap(GOLF_DATA_URL, espnEventId)
 
       const normalizeName = (name) =>
         (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -982,8 +984,11 @@ function ScoresTab() {
         const rd4 = (isCut || isWD) ? (rd4Started ? rd4Raw : 0) : rd4Raw
         const totalScore = rd1 + rd2 + rd3 + rd4
 
-        const position = isCut ? 'CUT' : (player.status?.position?.displayValue || '-')
-        const thru = getThru(player, isCut)
+        // Position/thru from the shared /live feed; local rules are the fallback. Scoring math above is untouched.
+        const { position, thru } = liveFields(liveMap.get(String(player.athlete?.id)), { isCut, isWD }, {
+          position: player.status?.position?.displayValue || player.status?.position?.displayName || '-',
+          thru: getThru(player, isCut),
+        }, formatTeeTime)
         const headshot = player.athlete?.headshot?.href ||
           `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
         const docId = normalizeName(fullName).replace(/\s+/g, '_')
