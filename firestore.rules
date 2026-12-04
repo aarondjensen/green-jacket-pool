@@ -31,7 +31,7 @@ service cloud.firestore {
       let s = get(/databases/$(database)/documents/settings/signup);
       return !exists(/databases/$(database)/documents/settings/signup)
         || s.data.get('inviteCode', '') == ''
-        || lower(request.resource.data.get('inviteCode', '')) == lower(s.data.inviteCode);
+        || request.resource.data.get('inviteCode', '').lower() == s.data.inviteCode.lower();
     }
 
     // ── Profiles ───────────────────────────────────────────────────────────────
