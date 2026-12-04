@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react'
 import { db, collection, doc, onSnapshot, updateDoc, setDoc, serverTimestamp, getDocs, writeBatch, getDoc } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
+
+// Shared golf data service (same one SFGL and Fantasy Hackers use)
+const GOLF_DATA_URL = import.meta.env.VITE_GOLF_DATA_URL || 'https://golf-data-chi.vercel.app'
 import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp, Archive } from 'lucide-react'
 import {
   normalizeName as golfNormalize, buildScoreMap, buildEspnIdMap,
@@ -131,7 +134,7 @@ function GroupsTab() {
     setEspnError('')
     try {
       const resp = await fetch(
-        `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`,
+        `${GOLF_DATA_URL}/api/v1/leaderboard?event=${eventId}&_=${Date.now()}`,
         { headers: { Accept: 'application/json' } }
       )
       if (!resp.ok) throw new Error(`ESPN ${resp.status}`)
@@ -504,7 +507,7 @@ function GroupsTab() {
                     const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss').replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
 
                     // Fetch ESPN field
-                    const resp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`, { headers: { Accept: 'application/json' } })
+                    const resp = await fetch(`${GOLF_DATA_URL}/api/v1/leaderboard?event=${eventId}&_=${Date.now()}`, { headers: { Accept: 'application/json' } })
                     if (!resp.ok) throw new Error(`ESPN ${resp.status}`)
                     const data = await resp.json()
                     const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
@@ -683,7 +686,7 @@ function GroupsTab() {
                   try {
                     const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss').replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
                     const resp = await fetch(
-                      `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`,
+                      `${GOLF_DATA_URL}/api/v1/leaderboard?event=${eventId}&_=${Date.now()}`,
                       { headers: { Accept: 'application/json' } }
                     )
                     if (!resp.ok) throw new Error(`ESPN returned ${resp.status}`)
@@ -884,7 +887,7 @@ function ScoresTab() {
   const handleSync = async () => {
     setSyncing(true)
     try {
-      const url = `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${espnEventId}&_=${Date.now()}`
+      const url = `${GOLF_DATA_URL}/api/v1/leaderboard?event=${espnEventId}&_=${Date.now()}`
       const resp = await fetch(url, { headers: { 'Accept': 'application/json' } })
       if (!resp.ok) throw new Error(`ESPN returned ${resp.status}`)
       const json = await resp.json()

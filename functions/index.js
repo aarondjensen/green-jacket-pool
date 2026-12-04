@@ -17,6 +17,9 @@ const HEADERS = {
   'Accept': 'application/json',
 }
 
+// Shared golf data service (same one SFGL and Fantasy Hackers use). Proxies ESPN's leaderboard JSON unmodified.
+const GOLF_DATA_URL = process.env.GOLF_DATA_URL || 'https://golf-data-chi.vercel.app'
+
 // ESPN event IDs used for headshot lookups — large-field 2026 events
 const HEADSHOT_EVENT_IDS = [
   '401811938', // Valspar 2026
@@ -37,7 +40,7 @@ async function getCurrentEventId() {
     const day = String(d.getDate()).padStart(2, '0')
     const dateStr = `${y}${m}${day}`
     try {
-      const resp = await fetch(`https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?dates=${dateStr}`, { headers: HEADERS })
+      const resp = await fetch(`${GOLF_DATA_URL}/api/v1/leaderboard?dates=${dateStr}`, { headers: HEADERS })
       if (!resp.ok) continue
       const data = await resp.json()
       const events = data?.events || []
@@ -56,7 +59,7 @@ async function buildHeadshotMap(eventIds) {
   const map = new Map()
   const results = await Promise.allSettled(
     eventIds.map(id =>
-      fetch(`https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${id}`, { headers: HEADERS })
+      fetch(`${GOLF_DATA_URL}/api/v1/leaderboard?event=${id}`, { headers: HEADERS })
         .then(r => r.ok ? r.json() : null).catch(() => null)
     )
   )
@@ -207,7 +210,7 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
       if (!eventId) return res.json({ success: false, error: 'Could not determine current event ID' })
     }
 
-    const url = `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`
+    const url = `${GOLF_DATA_URL}/api/v1/leaderboard?event=${eventId}&_=${Date.now()}`
     const response = await fetch(url, { headers: HEADERS })
     if (!response.ok) throw new Error(`ESPN API error: ${response.status}`)
     const json = await response.json()
@@ -288,7 +291,7 @@ exports.getField = functions.https.onRequest(async (req, res) => {
       if (!eventId) return res.json({ success: false, error: 'Could not find current event' })
     }
 
-    const espnUrl = `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`
+    const espnUrl = `${GOLF_DATA_URL}/api/v1/leaderboard?event=${eventId}&_=${Date.now()}`
     const espnResp = await fetch(espnUrl, { headers: HEADERS })
     const espnData = await espnResp.json()
     const competitors = espnData?.events?.[0]?.competitions?.[0]?.competitors || []
@@ -375,7 +378,7 @@ exports.syncScoresScheduled = functions.pubsub
       const eventId = await getCurrentEventId()
       if (!eventId) return null
 
-      const url = `https://site.api.espn.com/apis/site/v2/sports/golf/leaderboard?event=${eventId}&_=${Date.now()}`
+      const url = `${GOLF_DATA_URL}/api/v1/leaderboard?event=${eventId}&_=${Date.now()}`
       const response = await fetch(url, { headers: HEADERS })
       const json = await response.json()
       const competitors = json.events?.[0]?.competitions?.[0]?.competitors || []
