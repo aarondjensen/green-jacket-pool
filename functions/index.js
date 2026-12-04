@@ -1,5 +1,6 @@
 const functions = require('firebase-functions')
 const admin = require('firebase-admin')
+const { liveFields, fetchLiveMap } = require('./liveFields')
 
 admin.initializeApp()
 const db = admin.firestore()
@@ -221,6 +222,7 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
 
     const batch = db.batch()
     let updated = 0
+    const liveMap = await fetchLiveMap(GOLF_DATA_URL, eventId)
 
     competitors.forEach(player => {
       const fullName = player.athlete?.displayName || ''
@@ -246,8 +248,11 @@ exports.syncScores = functions.https.onRequest(async (req, res) => {
       const totalScore = (espnTotal !== null && espnTotal !== undefined)
         ? espnTotal
         : rd1 + rd2 + rd3 + rd4
-      const position = isCut ? 'CUT' : (player.status?.position?.displayValue || '-')
-      const thru = getThru(player, isCut)
+      // Position/thru from the shared /live feed; local rules are the fallback. Scoring math above is untouched.
+      const { position, thru } = liveFields(liveMap.get(String(player.athlete?.id)), { isCut, isWD }, {
+        position: player.status?.position?.displayValue || player.status?.position?.displayName || '-',
+        thru: getThru(player, isCut),
+      }, formatTeeTime)
       const headshot = player.athlete?.headshot?.href ||
         `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
       const docId = normalizeName(fullName).replace(/\s+/g, '_')
@@ -389,6 +394,7 @@ exports.syncScoresScheduled = functions.pubsub
       const rd3Max = getMaxLinescore(competitors, 2) + 1
       const rd4Max = getMaxLinescore(competitors, 3) + 1
       const batch = db.batch()
+      const liveMap = await fetchLiveMap(GOLF_DATA_URL, eventId)
 
       competitors.forEach(player => {
         const fullName = player.athlete?.displayName || ''
@@ -419,8 +425,10 @@ exports.syncScoresScheduled = functions.pubsub
           normalizedFullName: normalizeName(fullName),
           totalScore, rd1, rd2, rd3, rd4,
           isCut, isWD, headshot,
-          position: isCut ? 'CUT' : (player.status?.position?.displayValue || '-'),
-          thru: getThru(player, isCut),
+          ...liveFields(liveMap.get(String(player.athlete?.id)), { isCut, isWD }, {
+            position: player.status?.position?.displayValue || player.status?.position?.displayName || '-',
+            thru: getThru(player, isCut),
+          }, formatTeeTime),
           espnId: player.athlete?.id || '',
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }, { merge: true })
