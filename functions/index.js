@@ -1,6 +1,6 @@
 const functions = require('firebase-functions/v1')
 const admin = require('firebase-admin')
-const { computeEventScores, fetchLive, normalizeName } = require('./scoring')
+const { computeEventScores, withProgress, fetchLive, normalizeName } = require('./scoring')
 const { HEADERS } = require('./espn')
 const { authorize, cors } = require('./auth')
 
@@ -19,9 +19,9 @@ function secured(options, handler) {
   return async (req, res) => {
     res.set(cors)
     if (req.method === 'OPTIONS') return handleOptions(res)
-    const caller = await authorize(req, res, options)
-    if (!caller) return
     try {
+      const caller = await authorize(req, res, options)
+      if (!caller) return
       await handler(req, res, caller)
     } catch (err) {
       console.error(`${req.path} error:`, err)
@@ -78,7 +78,8 @@ async function syncScoresForEvent(eventId) {
   const live = await fetchLive(GOLF_DATA_URL, eventId)
   if (live.players.length === 0) return { updated: 0 }
 
-  const { docs, meta } = computeEventScores(live.players)
+  const { docs: scored, meta } = computeEventScores(live.players)
+  const docs = withProgress(scored, live.players)
   const stamp = admin.firestore.FieldValue.serverTimestamp()
 
   // Firestore batches max out at 500 writes
@@ -268,7 +269,7 @@ exports.resetTournament = functions.https.onRequest(secured({ adminOnly: true },
   }, { merge: true })
 
   const profiles = await db.collection('profiles').get()
-  await commitInChunks(profiles.docs, (b, ref) => b.update(ref, { hasPaid: false, paymentType: '', paidAt: null }))
+  await commitInChunks(profiles.docs, (b, ref) => b.update(ref, { hasPaid: false, paymentType: '', paymentMethod: '', paidAt: null, paymentDate: null }))
 
   res.json({ success: true })
 }))

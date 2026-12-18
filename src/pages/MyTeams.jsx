@@ -151,7 +151,6 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, is
     try {
       await setDoc(doc(db, 'entries', entryId), {
         userId, entryName: currentName, entryNumber, golferIds: allPicks,
-        hasPaid: entry?.hasPaid || false,
         updatedAt: serverTimestamp(),
         createdAt: entry?.createdAt || serverTimestamp(),
       }, { merge: true })
@@ -199,7 +198,6 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, is
     try {
       await setDoc(doc(db, 'entries', entryId), {
         userId, entryName: name, entryNumber, golferIds,
-        hasPaid: entry?.hasPaid || false,
         updatedAt: serverTimestamp(),
         createdAt: entry?.createdAt || serverTimestamp(),
       }, { merge: true })

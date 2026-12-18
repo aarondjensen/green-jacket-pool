@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:functions": "npm --prefix functions test",
-    "check": "npm run lint && npm test && npm run test:functions && npm run build"
+    "check": "npm run lint && npm test && npm run test:functions && npm run build",
+    "test:rules": "npx --yes firebase-tools@13 emulators:exec --only firestore --project demo-gjp \"node --test scripts/rules.emulator.mjs\""
   },
   "dependencies": {
     "firebase": "^12.10.0",
@@ -21,6 +22,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",

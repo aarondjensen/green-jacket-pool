@@ -1,0 +1,64 @@
+// Round-progress fields written next to the audited scores (scoring.js progressFields / withProgress).
+// The audited score fields must stay byte-identical; these only ADD keys.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('fs'), zlib = require('zlib'), path = require('path')
+const { computeEventScores, withProgress, progressFields } = require('./scoring')
+
+const fmt = iso => `T(${iso})`
+const P = o => ({ id: '1', name: 'A B', position: 'T5', totalScore: 0, holes: 0, phase: '', teeTime: null, linescores: [], status: '', isCut: false, isWD: false, ...o })
+const ls = (...v) => v.map(toPar => ({ toPar }))
+
+test('not started: no fields, tee time recorded for round 1', () => {
+  assert.deepEqual(progressFields(P({ phase: 'pre', teeTime: 'X', linescores: ls('-', '-', '-', '-') }), fmt), { teeTime1: 'T(X)' })
+  assert.deepEqual(progressFields(P({}), fmt), {})
+})
+
+test('between rounds: started, rounds played, next tee time (even par counts as played)', () => {
+  const f = progressFields(P({ phase: 'pre', teeTime: 'X', linescores: ls('E', '-', '-', '-') }), fmt)
+  assert.deepEqual(f, { hasStarted: true, roundsPlayed: 1, teeTime2: 'T(X)' })
+})
+
+test('on course: no tee time field', () => {
+  const f = progressFields(P({ phase: 'in', holes: 7, teeTime: 'X', linescores: ls('-3', '+1', '-', '-') }), fmt)
+  assert.deepEqual(f, { hasStarted: true, roundsPlayed: 2 })
+})
+
+test('cut always completed 2 rounds', () => {
+  const f = progressFields(P({ isCut: true, status: 'CUT', linescores: ls('+2', '+3', '-', '-') }), fmt)
+  assert.equal(f.completedRounds, 2); assert.equal(f.hasStarted, true)
+})
+
+test('WD flagged as cut by the feed (pre-cut withdrawal) counts the rounds actually played', () => {
+  const f = progressFields(P({ status: 'WD', isWD: true, isCut: true, holes: 0, linescores: ls('-3', '-', '-') }), fmt)
+  assert.equal(f.completedRounds, 1)
+})
+
+test('WD: before playing = 0; between rounds keeps them; mid-round throws the partial round out', () => {
+  assert.equal(progressFields(P({ status: 'WD', isWD: true }), fmt).completedRounds, 0)
+  assert.equal(progressFields(P({ status: 'WD', isWD: true, holes: 0, linescores: ls('-1', '+2', '-', '-') }), fmt).completedRounds, 2)
+  assert.equal(progressFields(P({ status: 'WD', isWD: true, holes: 12, linescores: ls('-1', '+2', '+1', '-') }), fmt).completedRounds, 2)
+  assert.equal(progressFields(P({ status: 'DQ', isWD: true, holes: 18, linescores: ls('-1', '+2', '+1', '-') }), fmt).completedRounds, 3)
+})
+
+test('withProgress leaves every audited field untouched, over the whole recorded corpus', () => {
+  const corpus = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'test-data', 'corpus.json.gz'))))
+  let checked = 0
+  for (const id of Object.keys(corpus)) {
+    const players = corpus[id].players
+    const { docs } = computeEventScores(players)
+    const merged = withProgress(docs, players)
+    merged.forEach((m, i) => {
+      for (const k of Object.keys(docs[i].data)) assert.deepEqual(m.data[k], docs[i].data[k], `${id} ${docs[i].docId} ${k}`)
+      assert.equal(m.docId, docs[i].docId)
+      const p = players[i]
+      if (p.isCut && p.status !== 'WD' && p.status !== 'DQ') assert.equal(m.data.completedRounds, 2)
+      if (m.data.roundsPlayed !== undefined) assert.ok(m.data.roundsPlayed >= 1 && m.data.roundsPlayed <= 4)
+      if (p.status === 'WD' || p.status === 'DQ') {
+        assert.ok(m.data.completedRounds >= 0 && m.data.completedRounds <= (m.data.roundsPlayed || 0))
+      }
+      checked++
+    })
+  }
+  assert.ok(checked > 10000)
+})

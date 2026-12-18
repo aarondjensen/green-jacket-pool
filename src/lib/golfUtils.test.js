@@ -120,6 +120,14 @@ describe('ranking & payouts', () => {
     expect(computePrizePool({ entryFee: 20 }, list)).toBe(60)
     expect(computePrizePool({ entryFee: 20, prizePoolBasis: 'paid' }, list)).toBe(40)
   })
+  it('computeTeamScore ignores repeated picks and extras beyond picksPerGroup', () => {
+    const one = computeTeamScore(['1_a', '2_c'], groups, sm, im, 2, wr, 'worstPlusOne')
+    expect(computeTeamScore(['1_a', '1_a', '2_c'], groups, sm, im, 3, wr, 'worstPlusOne').players).toHaveLength(2)
+    expect(computeTeamScore(['1_a', '1_a', '2_c'], groups, sm, im, 3, wr, 'worstPlusOne').score).toBe(one.score)
+    // second pick from a one-pick group is dropped (first listed pick wins)
+    const extra = computeTeamScore(['2_d', '1_a', '1_b', '2_c'], groups, sm, im, 4, wr, 'worstPlusOne')
+    expect(extra.players.map(p => p.id).sort()).toEqual(['1_a', '2_d'])
+  })
   it('computeTeamScore counts the best N', () => {
     const { score } = computeTeamScore(['1_a', '1_b', '2_c'], groups, sm, im, 2, wr, 'worstPlusOne')
     expect(score).toBe(-6)

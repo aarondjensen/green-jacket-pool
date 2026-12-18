@@ -10,7 +10,7 @@ import {
   signInWithPopup,
   signInWithRedirect,
 } from 'firebase/auth'
-import { auth, db, doc, setDoc, serverTimestamp, onSnapshot } from '../lib/firebase'
+import { auth, db, doc, setDoc, getDoc, updateDoc, serverTimestamp, onSnapshot } from '../lib/firebase'
 
 const AuthContext = createContext({})
 
@@ -28,6 +28,11 @@ export const AuthProvider = ({ children }) => {
   // `loading` stays true until we know BOTH who the user is and whether they have
   // a profile — otherwise returning users briefly see the "name" form.
   const [loading, setLoading] = useState(true)
+  // True when the profile could not be read (offline, rules, outage). That is NOT the same as
+  // "no profile yet": showing the join form then would let an existing member (or the admin)
+  // overwrite their own profile.
+  const [profileError, setProfileError] = useState(false)
+  const [retryTick, setRetryTick] = useState(0)
 
   useEffect(() => {
     let profileUnsub = null
@@ -40,18 +45,22 @@ export const AuthProvider = ({ children }) => {
         return
       }
       setLoading(true)
+      setProfileError(false)
       // Real-time listener — updates instantly when an admin changes payment status etc.
       profileUnsub = onSnapshot(
         doc(db, 'profiles', firebaseUser.uid),
         snap => {
           setProfile(snap.exists() ? { id: snap.id, ...snap.data() } : null)
+          setProfileError(false)
           setLoading(false)
         },
-        () => setLoading(false),
+        () => { setProfileError(true); setLoading(false) },
       )
     })
     return () => { unsub(); if (profileUnsub) profileUnsub() }
-  }, [])
+  }, [retryTick])
+
+  const retryProfile = () => setRetryTick(n => n + 1)
 
   // ── Email magic link ──────────────────────────────────────────────────────
   // firstName/lastName are remembered on this device so the join step can prefill.
@@ -100,17 +109,24 @@ export const AuthProvider = ({ children }) => {
   const createProfile = async ({ firstName, lastName, inviteCode }) => {
     if (!user) return { error: new Error('Not signed in') }
     try {
-      await setDoc(doc(db, 'profiles', user.uid), {
-        uid: user.uid,
-        email: user.email,
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        isAdmin: false,
-        hasPaid: false,
-        paidAt: null,
-        inviteCode: (inviteCode || '').trim(),
-        createdAt: serverTimestamp(),
-      })
+      const ref = doc(db, 'profiles', user.uid)
+      // Never overwrite an existing profile: that would reset admin / payment state.
+      const existing = await getDoc(ref)
+      if (existing.exists()) {
+        await updateDoc(ref, { firstName: firstName.trim(), lastName: lastName.trim() })
+      } else {
+        await setDoc(ref, {
+          uid: user.uid,
+          email: user.email,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          isAdmin: false,
+          hasPaid: false,
+          paidAt: null,
+          inviteCode: (inviteCode || '').trim(),
+          createdAt: serverTimestamp(),
+        })
+      }
       localStorage.removeItem('pendingFirstName')
       localStorage.removeItem('pendingLastName')
       return { error: null }
@@ -127,7 +143,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={{
-      user, profile, loading,
+      user, profile, loading, profileError, retryProfile,
       sendLink, completeSignIn, signInWithGoogle, createProfile,
       signOut, isSignInWithEmailLink,
     }}>

@@ -22,9 +22,21 @@ const Spinner = ({ className = 'h-64' }) => (
 )
 
 function ProtectedRoute({ children }) {
-  const { user, profile, loading } = useAuth()
+  const { user, profile, loading, profileError, retryProfile } = useAuth()
   if (loading) return <FullScreen><Spinner className="" /></FullScreen>
   if (!user) return <Navigate to="/login" replace />
+  // Could not read the profile: ask to retry rather than showing the join form to an existing member.
+  if (profileError && !profile) {
+    return (
+      <FullScreen>
+        <div className="text-center px-6 max-w-sm">
+          <p className="text-white font-semibold mb-1">Couldn't load your account</p>
+          <p className="text-white/60 text-sm mb-4">Check your connection and try again.</p>
+          <button onClick={retryProfile} className="px-5 py-2.5 rounded-xl bg-masters-gold text-masters-dark font-bold text-sm">Try again</button>
+        </div>
+      </FullScreen>
+    )
+  }
   if (!profile?.firstName || !profile?.lastName) return <ProfileGate user={user} profile={profile} />
   return children
 }

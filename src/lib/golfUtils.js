@@ -218,7 +218,21 @@ export function computeTeamScore(golferIds, groups, scoreMap, espnIdMap, countin
 
   const allGroupGolfers = (groups || []).flatMap(g => g.golfers || [])
 
-  const players = golferIds.map(id => {
+  // Only distinct picks count, and no more than picksPerGroup from any one group, so repeated or
+  // extra picks written outside the UI can never improve a team's score.
+  const used = new Map()
+  const seen = new Set()
+  const counted = golferIds.filter(id => {
+    if (seen.has(id)) return false
+    seen.add(id)
+    const group = (groups || []).find(g => (g.golfers || []).some(x => x.id === id))
+    if (!group) return true // unknown id: dropped below
+    const n = (used.get(group.id) || 0) + 1
+    used.set(group.id, n)
+    return n <= (group.picksPerGroup || 1)
+  })
+
+  const players = counted.map(id => {
     const golfer = allGroupGolfers.find(g => g.id === id)
     if (!golfer) return null
     const espnId = id.split('_').slice(1).join('_') || null

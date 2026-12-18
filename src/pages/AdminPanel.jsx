@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react'
-import { db, collection, doc, onSnapshot, setDoc, serverTimestamp, getDocs, writeBatch, getDoc, deleteField } from '../lib/firebase'
+import { db, collection, doc, onSnapshot, setDoc, serverTimestamp, getDocs, writeBatch, getDoc, deleteField, getIdToken } from '../lib/firebase'
 import { useFeedback } from '../components/Feedback'
 import { useAuth } from '../context/AuthContext'
 
 // Shared golf data service (same one SFGL and Fantasy Hackers use)
 const GOLF_DATA_URL = import.meta.env.VITE_GOLF_DATA_URL || 'https://golf-data-chi.vercel.app'
-import { livePosition, fetchLiveMap } from '../lib/liveFields'
+const SYNC_URL = 'https://us-central1-green-jacket-pool.cloudfunctions.net/syncScores'
 import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp, Archive } from 'lucide-react'
 import {
   buildScoreMap, buildEspnIdMap,
@@ -870,220 +870,18 @@ function ScoresTab() {
   }
 
 
+  // One scoring engine: this calls the same audited server function the live schedule uses
+  // (functions/scoring.js), so a manual sync and the automatic one can never disagree.
   const handleSync = async () => {
     setSyncing(true)
     try {
-      const url = `${GOLF_DATA_URL}/api/v1/leaderboard?event=${espnEventId}&_=${Date.now()}`
-      const resp = await fetch(url, { headers: { 'Accept': 'application/json' } })
-      if (!resp.ok) throw new Error(`ESPN returned ${resp.status}`)
-      const json = await resp.json()
-      const competitors = json?.events?.[0]?.competitions?.[0]?.competitors || []
-      if (competitors.length === 0) {
-        setSyncing(false)
-        return
-      }
-      const liveMap = await fetchLiveMap(GOLF_DATA_URL, espnEventId)
-
-      const normalizeName = (name) =>
-        (name || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
-          .replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss')
-          .replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
-
-      const formatTeeTime = (isoStr) => {
-        try {
-          const d = new Date(isoStr)
-          if (isNaN(d)) return isoStr
-          return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/New_York' })
-        } catch { return isoStr }
-      }
-
-      const getThru = (player, isCut) => {
-        const type = player.status?.type?.name || ''
-        const displayValue = player.status?.displayValue || ''
-        const thru = player.status?.thru
-        if (isCut) return 'CUT'
-        if (type === 'STATUS_SCHEDULED') {
-          // displayValue is an ISO timestamp e.g. "2026-03-19T16:47:00Z"
-          return displayValue ? formatTeeTime(displayValue) : '-'
-        }
-        if (type === 'STATUS_ACTIVE' || (thru && thru > 0)) return String(thru)
-        if (type === 'STATUS_FINISHED' || type === 'STATUS_PLAY_COMPLETE' ||
-            type === 'STATUS_FINAL' || displayValue === 'F') return 'F'
-        // Fallback: if displayValue looks like ISO, format it as tee time
-        if ((!thru || thru === 0) && displayValue && /T\d{2}:\d{2}/.test(displayValue)) return formatTeeTime(displayValue)
-        if ((!thru || thru === 0) && displayValue && /\d:\d{2}/.test(displayValue)) return displayValue
-        return displayValue || '-'
-      }
-
-      // Determine which rounds have actually started by checking active (non-MC/WD) players.
-      // ESPN pre-fills penalty scores for MC/WD players into rd3/rd4 before those rounds begin,
-      // so we can't trust MC player linescores to know if a round has started.
-      const rd3Started = competitors.some(p => {
-        const st = p.status?.displayValue || ''
-        const cut = p.status?.type?.name === 'STATUS_CUT' || st === 'CUT'
-        const wd = ['WD', 'DQ'].includes(st)
-        if (cut || wd) return false
-        const ls = p.linescores || []
-        const dv = ls[2]?.displayValue
-        return dv && dv !== '-'
+      const token = await getIdToken()
+      const resp = await fetch(`${SYNC_URL}?eventId=${encodeURIComponent(espnEventId)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
-      const rd4Started = competitors.some(p => {
-        const st = p.status?.displayValue || ''
-        const cut = p.status?.type?.name === 'STATUS_CUT' || st === 'CUT'
-        const wd = ['WD', 'DQ'].includes(st)
-        if (cut || wd) return false
-        const ls = p.linescores || []
-        const dv = ls[3]?.displayValue
-        return dv && dv !== '-'
-      })
-
-      // Write in batches of 500 (Firestore limit)
-      let updated = 0
-      const batchSize = 400
-      let batch = writeBatch(db)
-      let batchCount = 0
-
-      for (const player of competitors) {
-        const fullName = player.athlete?.displayName || ''
-        if (!fullName) continue
-        const lastName = fullName.split(' ').slice(1).join(' ') || fullName
-        const statusDisplay = player.status?.displayValue || ''
-        const isCut = player.status?.type?.name === 'STATUS_CUT' || statusDisplay === 'CUT'
-        const isWD = ['WD', 'DQ'].includes(statusDisplay)
-
-        // Sum linescores
-        const linescores = player.linescores || []
-        const parseScore = (val) => {
-          if (!val || val === '-') return 0
-          if (val === 'E') return 0
-          const n = parseInt(val)
-          return isNaN(n) ? 0 : n
-        }
-        const rd1 = parseScore(linescores[0]?.displayValue)
-        const rd2 = parseScore(linescores[1]?.displayValue)
-        // For MC/WD players, ESPN pre-fills penalty scores into rd3/rd4 even before those
-        // rounds start. Only write rd3/rd4 if active players are actually playing that round.
-        const rd3Raw = parseScore(linescores[2]?.displayValue)
-        const rd4Raw = parseScore(linescores[3]?.displayValue)
-        const rd3 = (isCut || isWD) ? (rd3Started ? rd3Raw : 0) : rd3Raw
-        const rd4 = (isCut || isWD) ? (rd4Started ? rd4Raw : 0) : rd4Raw
-        const totalScore = rd1 + rd2 + rd3 + rd4
-
-        // Position from the shared /live feed (local read is the fallback); thru stays on the local rule.
-        const position = livePosition(liveMap.get(String(player.athlete?.id)), { isCut, isWD },
-          player.status?.position?.displayValue || player.status?.position?.displayName || '-')
-        const thru = getThru(player, isCut)
-        const headshot = player.athlete?.headshot?.href ||
-          `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${player.athlete?.id}.png&w=96&h=70`
-        const docId = normalizeName(fullName).replace(/\s+/g, '_')
-
-        // roundsPlayed: count of rounds ESPN has sent a linescore for (even if score is 0/E).
-        // This is reliable even for even-par rounds unlike rd1/rd2 which can't distinguish 0 from not-played.
-        const roundsPlayed = linescores.filter(ls => ls?.displayValue && ls.displayValue !== '-').length
-
-        // completedRounds: for MC/WD/DQ, how many rounds did they FULLY complete?
-        // MC = always 2 (cut is after R2).
-        // WD/DQ mid-round = roundsPlayed - 1 (partial round doesn't count per pool rules).
-        // WD/DQ between rounds = roundsPlayed (they finished their last round before withdrawing).
-        // For active players this isn't used, but we store it anyway for consistency.
-        let completedRounds = roundsPlayed
-        if (isWD && roundsPlayed > 0) {
-          // Check if player finished their last round or WD'd mid-round.
-          // ESPN status.thru = hole number if mid-round, or 0/null if between rounds.
-          // STATUS_FINISHED / 'F' displayValue = they completed a round.
-          const statusType = player.status?.type?.name || ''
-          const rawThru = player.status?.thru
-          const wasFinished = statusType === 'STATUS_FINISHED' ||
-            statusType === 'STATUS_PLAY_COMPLETE' ||
-            statusType === 'STATUS_FINAL' ||
-            rawThru === 18 || rawThru === 0 || rawThru === null
-          // If they're showing as active with a thru < 18, they WD'd mid-round
-          if (!wasFinished && rawThru && rawThru > 0 && rawThru < 18) {
-            completedRounds = roundsPlayed - 1
-          }
-        }
-
-        // hasStarted: true once any linescore exists — never written as false so it can't regress between rounds
-        const hasStarted = isCut || isWD || roundsPlayed > 0
-
-        // Capture tee time for the player's upcoming round.
-        // When status is STATUS_SCHEDULED, displayValue is the tee time (ISO or formatted).
-        // The round they're scheduled for = roundsPlayed + 1 (next round after completed).
-        const playerStatusType = player.status?.type?.name || ''
-        let teeTimeField = null
-        if (playerStatusType === 'STATUS_SCHEDULED' && statusDisplay) {
-          const nextRound = roundsPlayed + 1
-          const teeTime = /T\d{2}:\d{2}/.test(statusDisplay) ? formatTeeTime(statusDisplay) : statusDisplay
-          if (nextRound >= 1 && nextRound <= 4 && teeTime) {
-            teeTimeField = { key: `teeTime${nextRound}`, value: teeTime }
-          }
-        }
-
-        const ref = doc(db, 'golferScores', docId)
-        const docData = {
-          fullName, lastName,
-          normalizedLastName: normalizeName(lastName),
-          normalizedFullName: normalizeName(fullName),
-          totalScore, rd1, rd2, rd3, rd4,
-          position, thru, isCut, isWD, headshot,
-          espnId: player.athlete?.id || '',
-          updatedAt: serverTimestamp(),
-        }
-        // Only ever write hasStarted/roundsPlayed as increasing values — never overwrite back to false/lower
-        if (hasStarted) docData.hasStarted = true
-        if (roundsPlayed > 0) docData.roundsPlayed = roundsPlayed
-        // completedRounds can decrease if ESPN corrects data, so always write it for MC/WD/DQ
-        if (isCut || isWD) docData.completedRounds = completedRounds
-        // Persist tee time for the upcoming round
-        if (teeTimeField) docData[teeTimeField.key] = teeTimeField.value
-        batch.set(ref, docData, { merge: true })
-
-        updated++
-        batchCount++
-        if (batchCount >= batchSize) {
-          await batch.commit()
-          batch = writeBatch(db)
-          batchCount = 0
-        }
-      }
-      if (batchCount > 0) await batch.commit()
-
-      // Compute worst per-round score from the values we just parsed and stored
-      // These rd1/rd2/rd3/rd4 values come from linescores[N].displayValue — already correct
-      // Only use non-cut, non-WD players. A value of 0 = even par (valid), so we track
-      // whether a round was actually played by checking if the player has that linescore
-      const roundScores = { rd1: [], rd2: [], rd3: [], rd4: [] }
-      for (const player of competitors) {
-        const statusDisplay = player.status?.displayValue || ''
-        const isCut = player.status?.type?.name === 'STATUS_CUT' || statusDisplay === 'CUT'
-        const isWD = ['WD', 'DQ'].includes(statusDisplay)
-        if (isCut || isWD) continue
-        const ls = player.linescores || []
-        const parseLS = (linescore) => {
-          if (!linescore) return null
-          const dv = linescore.displayValue
-          if (!dv || dv === '-') return null
-          if (dv === 'E') return 0
-          const n = parseInt(dv)
-          return isNaN(n) ? null : n
-        }
-        const r1 = parseLS(ls[0]); if (r1 !== null) roundScores.rd1.push(r1)
-        const r2 = parseLS(ls[1]); if (r2 !== null) roundScores.rd2.push(r2)
-        const r3 = parseLS(ls[2]); if (r3 !== null) roundScores.rd3.push(r3)
-        const r4 = parseLS(ls[3]); if (r4 !== null) roundScores.rd4.push(r4)
-      }
-      const worstRd1 = roundScores.rd1.length ? Math.max(...roundScores.rd1) : null
-      const worstRd2 = roundScores.rd2.length ? Math.max(...roundScores.rd2) : null
-      const worstRd3 = roundScores.rd3.length ? Math.max(...roundScores.rd3) : null
-      const worstRd4 = roundScores.rd4.length ? Math.max(...roundScores.rd4) : null
-
-      // Update sync metadata including worst round scores
-      await setDoc(doc(db, 'settings', 'syncMeta'), {
-        lastSync: serverTimestamp(),
-        playerCount: updated,
-        eventId: espnEventId,
-        worstRd1, worstRd2, worstRd3, worstRd4,
-      }, { merge: true })
+      const json = await resp.json().catch(() => ({}))
+      if (!resp.ok || json.success === false) throw new Error(json.error || `Server returned ${resp.status}`)
+      if (!json.updated) toast(json.message || 'No scores yet — tournament may not have started', 'info')
     } catch (err) {
       toast('Sync failed: ' + err.message, 'error')
     }
@@ -2417,7 +2215,7 @@ function ResetTournamentCard({ entryCount = 0 }) {
       count = 0
       profilesSnap.forEach(d => {
         if (d.data().hasPaid) {
-          batch.update(d.ref, { hasPaid: false, paymentMethod: '', paymentDate: null })
+          batch.update(d.ref, { hasPaid: false, paymentType: '', paymentMethod: '', paidAt: null, paymentDate: null })
           count++
         }
       })

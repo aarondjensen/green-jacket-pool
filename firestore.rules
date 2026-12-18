@@ -12,6 +12,20 @@ service cloud.firestore {
         get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.isAdmin == true;
     }
 
+    // Joined = has a profile. The invite code is enforced when the profile is created, so anything
+    // that exposes other members' data or lets someone enter the pool requires one. A person who
+    // signs in (Google / email link) but skips the join form gets nothing.
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
+    }
+
+    // Picks must be a list of distinct ids (extra or repeated picks cannot help a team).
+    function picksOk(d) {
+      return d.golferIds is list
+        && d.golferIds.size() <= 20
+        && d.golferIds.toSet().size() == d.golferIds.size();
+    }
+
     // Rosters are locked as soon as the admin locks them or the tournament goes live.
     // This is enforced here, not just in the UI, so picks cannot be edited via devtools.
     function rostersLocked() {
@@ -39,7 +53,7 @@ service cloud.firestore {
     // Admin status and payment state are admin-only: a user must not be able to
     // grant themselves either, at creation or afterwards.
     match /profiles/{userId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && (request.auth.uid == userId || hasProfile());
 
       allow create: if signedIn()
         && request.auth.uid == userId
@@ -48,6 +62,7 @@ service cloud.firestore {
         && request.resource.data.get('isPastWinner', false) == false
         && request.resource.data.get('paidAt', null) == null
         && request.resource.data.get('paymentMethod', null) == null
+        && request.resource.data.get('paymentType', '') in ['', null]
         && inviteCodeOk();
 
       allow update: if isAdmin()
@@ -69,14 +84,14 @@ service cloud.firestore {
       allow read: if signedIn();
 
       allow create: if isAdmin()
-        || (signedIn()
+        || (hasProfile()
             && !rostersLocked()
             && request.resource.data.userId == request.auth.uid
             && request.resource.data.entryNumber in [1, 2]
             && entryId == request.auth.uid + '_' + string(request.resource.data.entryNumber)
             && request.resource.data.get('hasPaid', false) == false
-            && request.resource.data.golferIds is list
-            && request.resource.data.golferIds.size() <= 20
+            && !request.resource.data.keys().hasAny(['paidAt', 'paymentMethod', 'paymentDate', 'paymentType'])
+            && picksOk(request.resource.data)
             && request.resource.data.entryName is string
             && request.resource.data.entryName.size() <= 40);
 
@@ -85,12 +100,12 @@ service cloud.firestore {
             && !rostersLocked()
             && resource.data.userId == request.auth.uid
             && request.resource.data.userId == request.auth.uid
-            && request.resource.data.golferIds is list
-            && request.resource.data.golferIds.size() <= 20
+            && picksOk(request.resource.data)
             && request.resource.data.entryName is string
             && request.resource.data.entryName.size() <= 40
-            && !changes(['hasPaid', 'paidAt', 'paymentMethod', 'paymentDate',
-                         'paymentType', 'entryNumber']));
+            && !changes(['hasPaid', 'paidAt', 'paymentMethod', 'paymentDate', 'paymentType'])
+            // entryNumber is fixed once set (an entry saved before it existed may gain it once).
+            && request.resource.data.get('entryNumber', null) == resource.data.get('entryNumber', request.resource.data.get('entryNumber', null)));
 
       allow delete: if isAdmin()
         || (signedIn() && !rostersLocked() && resource.data.userId == request.auth.uid);

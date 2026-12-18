@@ -120,6 +120,49 @@ function computeEventScores(players, format = formatTeeTime) {
   }
 }
 
+
+// ── Round-progress fields (additive; computeEventScores' audited output is untouched) ──────────────
+// The app reads these to decide how much of a WD/DQ golfer's score is real, whether a golfer has teed
+// off, how many holes are left and when the next round starts (golfUtils.js mcEffectiveScore/computeTeamScore,
+// Leaderboard, Scores). They were previously only written by the Admin "Sync" button.
+//   roundsPlayed     rounds with a score entry (E counts; '-'/blank does not). Only ever written when > 0.
+//   hasStarted       true once a golfer has a score, or was cut / withdrew. Only ever written as true.
+//   completedRounds  cut/WD/DQ only. Cut = 2. WD/DQ: a round abandoned mid-way (1-17 holes) is thrown out.
+//   teeTimeN         N = next round to play (roundsPlayed + 1), only while the golfer has not teed off.
+function playedRounds(p) {
+  let n = 0
+  ;(p.linescores || []).slice(0, 4).forEach(ls => {
+    const v = ls?.toPar
+    if (v === null || v === undefined || v === '' || v === '-') return
+    if (v === 'E' || !isNaN(parseInt(v))) n++
+  })
+  return n
+}
+
+function progressFields(p, format = formatTeeTime) {
+  const isCut = !!p.isCut
+  const isWD = isWDStatus(p)
+  const roundsPlayed = playedRounds(p)
+  const out = {}
+  if (isCut || isWD || roundsPlayed > 0) out.hasStarted = true
+  if (roundsPlayed > 0) out.roundsPlayed = roundsPlayed
+  // WD/DQ is checked first: the feed also flags some pre-cut withdrawals as cut.
+  if (isWD) {
+    const partial = p.holes > 0 && p.holes < 18
+    out.completedRounds = roundsPlayed <= 0 ? 0 : (partial ? roundsPlayed - 1 : roundsPlayed)
+  } else if (isCut) out.completedRounds = 2
+  if (!isCut && !isWD && p.phase === 'pre' && p.teeTime) {
+    const next = roundsPlayed + 1
+    if (next >= 1 && next <= 4) out[`teeTime${next}`] = format(p.teeTime)
+  }
+  return out
+}
+
+// docs from computeEventScores + the same players -> docs with progress fields merged into data.
+function withProgress(docs, players, format = formatTeeTime) {
+  return docs.map((d, i) => ({ docId: d.docId, data: { ...d.data, ...progressFields(players[i], format) } }))
+}
+
 // Fetches the normalized live feed for one event. Throws on any failure so callers never write partial data.
 async function fetchLive(baseUrl, eventId, fetchImpl = fetch) {
   const r = await fetchImpl(`${baseUrl}/api/v1/live?event=${eventId}`, { headers: { Accept: 'application/json' } })
@@ -129,4 +172,4 @@ async function fetchLive(baseUrl, eventId, fetchImpl = fetch) {
   return j
 }
 
-module.exports = { computeEventScores, fetchLive, normalizeName, formatTeeTime }
+module.exports = { computeEventScores, withProgress, progressFields, fetchLive, normalizeName, formatTeeTime }
