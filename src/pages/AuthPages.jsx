@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { ChevronRight, ArrowLeft, Mail, CheckCircle, Loader } from 'lucide-react'
+import { db, doc, getDoc, setDoc } from '../lib/firebase'
+import { friendlyError } from '../lib/authErrors'
+import { editionYear } from '../lib/edition'
+import { ArrowLeft, Mail, CheckCircle, Loader } from 'lucide-react'
 
 const GoogleIcon = () => (
-  <svg viewBox="0 0 24 24" className="w-5 h-5" xmlns="http://www.w3.org/2000/svg">
+  <svg viewBox="0 0 24 24" className="w-5 h-5" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
     <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
     <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
@@ -12,154 +15,167 @@ const GoogleIcon = () => (
   </svg>
 )
 
-const MastersFlag = ({ size = 48 }) => (
-  <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <circle cx="24" cy="24" r="24" fill="#1a5c38" />
-    <rect x="22" y="8" width="2.5" height="32" fill="#f0c040" rx="1"/>
-    <path d="M24.5 10 L36 16 L24.5 22 Z" fill="#f0c040"/>
-  </svg>
-)
-
 const Divider = () => (
   <div className="flex items-center gap-3 my-4">
     <div className="flex-1 h-px bg-white/20" />
-    <span className="text-xs text-white/50 font-medium uppercase tracking-wider">or</span>
+    <span className="text-xs text-white/60 font-medium uppercase tracking-wider">or</span>
     <div className="flex-1 h-px bg-white/20" />
   </div>
 )
 
-const AuthCard = ({ children }) => (
+export const AuthCard = ({ children }) => (
   <div className="w-full max-w-sm mx-auto flex flex-col items-center">
     <div className="flex flex-col items-center mb-6 px-4 text-center">
-      <img src="/favicon.svg" alt="The Green Jacket Pool" className="w-20 h-auto" />
+      <img src="/web-app-manifest-192x192.png" alt="" className="w-20 h-20" />
       <h1 className="font-masters-script text-2xl text-white mt-3 tracking-widest text-center whitespace-nowrap">
         THE GREEN JACKET POOL
       </h1>
-      <p className="text-masters-gold text-xs tracking-[0.25em] uppercase mt-1.5" style={{fontWeight:200}}>
-        THE 2026 EDITION
+      <p className="text-masters-gold text-xs tracking-[0.25em] uppercase mt-1.5" style={{ fontWeight: 300 }}>
+        THE {editionYear()} EDITION
       </p>
     </div>
     <div className="w-full bg-masters-dark/80 backdrop-blur-md rounded-2xl border border-white/10 shadow-2xl p-6">
       {children}
     </div>
-    <p className="text-center text-xs text-white/30 mt-5">Members Only</p>
+    <p className="text-center text-xs text-white/50 mt-5">Members Only</p>
   </div>
 )
 
-const inputClass = "w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-masters-gold focus:border-transparent text-sm"
-const labelClass = "block text-xs font-semibold text-white/60 tracking-wider mb-1.5"
+const inputClass = 'w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-masters-gold focus:border-transparent text-sm'
+const labelClass = 'block text-xs font-semibold text-white/70 tracking-wider mb-1.5'
+const errorClass = 'text-red-300 text-sm bg-red-400/10 rounded-lg px-3 py-2'
+const primaryBtn = 'w-full bg-masters-gold text-masters-dark py-3 rounded-xl font-bold text-sm hover:bg-masters-gold-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-60'
 
-function SocialButtons({ onGoogle, loading }) {
-  return (
-    <button onClick={onGoogle} disabled={loading}
-      className="w-full flex items-center justify-center gap-3 bg-white rounded-xl py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all shadow-sm disabled:opacity-60">
-      <GoogleIcon />
-      Continue with Google
-    </button>
-  )
-}
+export const FullScreen = ({ children }) => (
+  <div className="min-h-screen augusta-bg flex flex-col items-center justify-center p-4">{children}</div>
+)
 
-function NameCollectionModal({ onSubmit }) {
-  const [form, setForm] = useState({ firstName: '', lastName: '' })
+// ── Profile gate ──────────────────────────────────────────────────────────────
+// Shown to a signed-in user who either has no profile yet (joining the pool —
+// this is where the invite code is checked) or whose profile has no name.
+export function ProfileGate({ user, profile }) {
+  const { createProfile } = useAuth()
+  const isNew = !profile
+  const [form, setForm] = useState({
+    firstName: profile?.firstName || localStorage.getItem('pendingFirstName') || (user.displayName || '').split(' ')[0] || '',
+    lastName: profile?.lastName || localStorage.getItem('pendingLastName') || (user.displayName || '').split(' ').slice(1).join(' ') || '',
+    inviteCode: '',
+  })
+  const [codeRequired, setCodeRequired] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const { signOut } = useAuth()
+
+  useEffect(() => {
+    if (!isNew) return
+    getDoc(doc(db, 'settings', 'signup'))
+      .then(snap => setCodeRequired(!!snap.exists() && !!snap.data().inviteCode))
+      .catch(() => setCodeRequired(false))
+  }, [isNew])
+
+  const set = (k) => (e) => setForm(p => ({ ...p, [k]: e.target.value }))
+  const ready = form.firstName.trim() && form.lastName.trim() && (!codeRequired || form.inviteCode.trim())
+
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setSaving(true)
-    await onSubmit(form.firstName, form.lastName)
+    if (!ready) return
+    setSaving(true); setError('')
+    if (isNew) {
+      const { error: err } = await createProfile(form)
+      if (err) {
+        setError(err.code === 'permission-denied'
+          ? 'That invite code is not valid. Ask the pool admin for the current code.'
+          : friendlyError(err))
+      }
+    } else {
+      try {
+        await setDoc(doc(db, 'profiles', user.uid), {
+          firstName: form.firstName.trim(), lastName: form.lastName.trim(),
+        }, { merge: true })
+      } catch (err) { setError(friendlyError(err)) }
+    }
     setSaving(false)
   }
+
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-      <div className="bg-masters-dark border border-white/10 rounded-2xl shadow-2xl p-6 w-full max-w-sm">
-        <h2 className="font-display text-xl text-white mb-1">One more thing</h2>
-        <p className="text-white/50 text-sm mb-5">What's your name for the leaderboard?</p>
+    <FullScreen>
+      <AuthCard>
+        <h2 className="font-display text-xl text-white mb-1 text-center">{isNew ? 'Join the Pool' : 'Almost there'}</h2>
+        <p className="text-white/60 text-sm mb-5 text-center">
+          {isNew ? 'Tell us your name for the leaderboard and payments.' : 'We need your name for the leaderboard and payments.'}
+        </p>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={labelClass}>First</label>
-              <input type="text" value={form.firstName} onChange={e => setForm(p => ({ ...p, firstName: e.target.value }))}
-                className={inputClass} placeholder="First" autoFocus required maxLength={15} />
+              <label htmlFor="pg-first" className={labelClass}>First Name</label>
+              <input id="pg-first" type="text" value={form.firstName} onChange={set('firstName')}
+                className={inputClass} placeholder="First" autoFocus required maxLength={20} autoComplete="given-name" />
             </div>
             <div>
-              <label className={labelClass}>Last</label>
-              <input type="text" value={form.lastName} onChange={e => setForm(p => ({ ...p, lastName: e.target.value }))}
-                className={inputClass} placeholder="Last" required maxLength={15} />
+              <label htmlFor="pg-last" className={labelClass}>Last Name</label>
+              <input id="pg-last" type="text" value={form.lastName} onChange={set('lastName')}
+                className={inputClass} placeholder="Last" required maxLength={20} autoComplete="family-name" />
             </div>
           </div>
-          <button type="submit" disabled={saving}
-            className="w-full bg-masters-gold text-masters-dark py-3 rounded-xl font-bold text-sm hover:bg-masters-gold-dark transition-colors disabled:opacity-60">
-            {saving ? 'Saving...' : 'Join the Pool →'}
+          {isNew && codeRequired && (
+            <div>
+              <label htmlFor="pg-code" className={labelClass}>Invite Code</label>
+              <input id="pg-code" type="text" value={form.inviteCode} onChange={set('inviteCode')}
+                className={inputClass} placeholder="Ask the pool admin" required autoComplete="off" />
+            </div>
+          )}
+          {error && <p role="alert" className={errorClass}>{error}</p>}
+          <button type="submit" disabled={saving || !ready} className={primaryBtn}>
+            {saving ? 'Saving...' : isNew ? 'Join the Pool →' : 'Continue →'}
           </button>
         </form>
-      </div>
-    </div>
+        <button onClick={signOut} className="w-full mt-3 text-xs text-white/60 hover:text-white">
+          Signed in as {user.email} · Use a different account
+        </button>
+      </AuthCard>
+    </FullScreen>
   )
 }
 
-// ── Verify Page ───────────────────────────────────────────────────────────────
+// ── Verify Page (email-link landing) ──────────────────────────────────────────
 export const VerifyPage = () => {
-  const { completeSignIn, isSignInWithEmailLink, loading, pendingSocialUser, completeSocialProfile } = useAuth()
+  const { completeSignIn, isSignInWithEmailLink, loading } = useAuth()
   const navigate = useNavigate()
   const [status, setStatus] = useState('checking')
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
+  const started = useRef(false) // sign-in links are single-use — never run twice
 
-  useEffect(() => {
-    if (loading) return
-    const link = window.location.href
-    // Check if this is a valid sign-in link (must have oobCode param)
-    const urlParams = new URLSearchParams(window.location.search)
-    const oobCode = urlParams.get('oobCode')
-    if (!oobCode) { navigate('/login'); return }
-
-    let isEmailLink = false
-    try {
-      isEmailLink = isSignInWithEmailLink && isSignInWithEmailLink(link)
-    } catch (err) {
-      isEmailLink = true // if check fails but oobCode present, try anyway
-    }
-    if (!isEmailLink) { navigate('/login'); return }
-    // Try to get email from localStorage
-    const savedEmail = localStorage.getItem('emailForSignIn')
-    if (savedEmail) {
-      doSignIn(savedEmail, link)
-    } else {
-      // No email in storage - ask the user
-      setStatus('needEmail')
-    }
-  }, [loading])
-
-  const doSignIn = async (emailAddr, link) => {
-    if (!emailAddr || !emailAddr.trim()) {
-      setError('Please enter your email address.')
-      setStatus('needEmail')
-      return
-    }
+  const doSignIn = async (emailAddr) => {
+    if (!emailAddr?.trim()) { setError('Please enter your email address.'); setStatus('needEmail'); return }
     setStatus('verifying')
-    try {
-      const { error } = await completeSignIn(emailAddr.trim(), link || window.location.href)
-      if (error) {
-        console.error('Sign in error:', error)
-        setError(error.message || 'Invalid or expired link. Please request a new one.')
-        setStatus('error')
-      } else {
-        setStatus('done')
-        setTimeout(() => navigate('/'), 1200)
-      }
-    } catch (err) {
-      console.error('completeSignIn error:', err)
-      setError(err.message || 'Something went wrong. Please try again.')
+    const { error: err } = await completeSignIn(emailAddr.trim(), window.location.href)
+    if (err) {
+      console.error('Sign in error:', err)
+      setError(friendlyError(err, 'Invalid or expired link. Please request a new one.'))
       setStatus('error')
+    } else {
+      setStatus('done')
+      setTimeout(() => navigate('/'), 800)
     }
   }
 
+  useEffect(() => {
+    if (loading || started.current) return
+    started.current = true
+    if (!isSignInWithEmailLink(window.location.href)) { navigate('/login', { replace: true }); return }
+    const savedEmail = localStorage.getItem('emailForSignIn')
+    if (savedEmail) doSignIn(savedEmail)
+    else setStatus('needEmail')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading])
+
   return (
-    <div className="min-h-screen augusta-bg flex flex-col items-center justify-center p-4">
-      {pendingSocialUser && <NameCollectionModal onSubmit={async (f, l) => { await completeSocialProfile(f, l); navigate('/') }} />}
+    <FullScreen>
       <AuthCard>
-        <div className="text-center py-4">
+        <div className="text-center py-4" aria-live="polite">
           {(status === 'checking' || status === 'verifying') && (
-            <><Loader size={32} className="animate-spin text-masters-gold mx-auto mb-3" /><p className="text-white/60">Signing you in...</p></>
+            <><Loader size={32} className="animate-spin text-masters-gold mx-auto mb-3" /><p className="text-white/70">Signing you in...</p></>
           )}
           {status === 'done' && (
             <>
@@ -167,13 +183,13 @@ export const VerifyPage = () => {
                 <CheckCircle size={28} className="text-masters-gold" />
               </div>
               <p className="font-display text-lg text-white">You're in!</p>
-              <p className="text-white/40 text-sm mt-1">Redirecting...</p>
+              <p className="text-white/60 text-sm mt-1">Redirecting...</p>
             </>
           )}
           {status === 'error' && (
             <>
-              <p className="text-red-400 font-medium mb-2">Link invalid or expired</p>
-              <p className="text-white/40 text-sm mb-4">{error}</p>
+              <p className="text-red-300 font-medium mb-2">Couldn't sign you in</p>
+              <p className="text-white/60 text-sm mb-4">{error}</p>
               <button onClick={() => navigate('/login')} className="text-masters-gold font-semibold text-sm hover:underline">Back to Sign In</button>
             </>
           )}
@@ -181,216 +197,103 @@ export const VerifyPage = () => {
             <>
               <Mail size={28} className="text-masters-gold mx-auto mb-3" />
               <h2 className="font-display text-lg text-white mb-2">Confirm Your Email</h2>
-              <p className="text-white/40 text-sm mb-4">Looks like you opened this on a different device.</p>
-              <input type="email" value={email} onChange={e => setEmail(e.target.value)}
-                className={`${inputClass} mb-3`} placeholder="your@email.com" autoFocus />
-              {error && <p className="text-red-400 text-sm mb-3">{error}</p>}
-              <button onClick={() => doSignIn(email, null)} disabled={!email}
-                className="w-full bg-masters-gold text-masters-dark py-3 rounded-xl font-bold text-sm disabled:opacity-50">
+              <p className="text-white/60 text-sm mb-4">Looks like you opened this link on a different device. Enter the email you used.</p>
+              <label htmlFor="verify-email" className="sr-only">Email address</label>
+              <input id="verify-email" type="email" value={email} onChange={e => setEmail(e.target.value)}
+                className={`${inputClass} mb-3`} placeholder="your@email.com" autoFocus autoComplete="email" />
+              {error && <p role="alert" className={`${errorClass} mb-3`}>{error}</p>}
+              <button onClick={() => doSignIn(email)} disabled={!email} className={primaryBtn}>
                 Verify & Sign In
               </button>
             </>
           )}
         </div>
       </AuthCard>
-    </div>
+    </FullScreen>
   )
 }
 
-// ── Login Page ────────────────────────────────────────────────────────────────
+// ── Login / Join Page ─────────────────────────────────────────────────────────
+// One flow for new and returning members. New members land on ProfileGate after
+// signing in, where they enter their name and (if required) the invite code.
+const RESEND_SECONDS = 30
+
 export const LoginPage = () => {
   const [step, setStep] = useState('main')
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const { sendLink, signInWithGoogle, pendingSocialUser, completeSocialProfile } = useAuth()
-  const navigate = useNavigate()
+  const [cooldown, setCooldown] = useState(0)
+  const { sendLink, signInWithGoogle } = useAuth()
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const t = setTimeout(() => setCooldown(c => c - 1), 1000)
+    return () => clearTimeout(t)
+  }, [cooldown])
 
   const handleGoogle = async () => {
     setError(''); setLoading(true)
-    const { error, needsName } = await signInWithGoogle()
+    const { error: err } = await signInWithGoogle()
     setLoading(false)
-    if (error) setError(error.message)
-    else if (!needsName) navigate('/')
+    if (err) setError(friendlyError(err))
+    // On success the auth listener swaps the page — nothing to navigate to here.
   }
 
-  const handleEmail = async (e) => {
-    e.preventDefault(); setError(''); setLoading(true)
-    const { error } = await sendLink({ email })
+  const send = async () => {
+    setError(''); setLoading(true)
+    const { error: err } = await sendLink({ email: email.trim() })
     setLoading(false)
-    if (error) setError(error.message)
-    else setStep('sent')
+    if (err) setError(friendlyError(err))
+    else { setStep('sent'); setCooldown(RESEND_SECONDS) }
   }
+
+  const handleEmail = (e) => { e.preventDefault(); send() }
 
   return (
-    <div className="min-h-screen augusta-bg flex flex-col items-center justify-center p-4">
-      {pendingSocialUser && <NameCollectionModal onSubmit={async (f, l) => { await completeSocialProfile(f, l); navigate('/') }} />}
+    <FullScreen>
       <AuthCard>
         {step === 'main' ? (
           <>
-            <h2 className="font-display text-xl text-white mb-1 text-center">Sign In</h2>
-            <p className="text-white/40 text-xs text-center mb-5">New or returning — sign in the same way</p>
-            <SocialButtons onGoogle={handleGoogle} loading={loading} />
+            <h2 className="font-display text-xl text-white mb-1 text-center">Sign In or Join</h2>
+            <p className="text-white/60 text-xs text-center mb-5">New or returning — use the same options below</p>
+            <button onClick={handleGoogle} disabled={loading}
+              className="w-full flex items-center justify-center gap-3 bg-white rounded-xl py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-all shadow-sm disabled:opacity-60">
+              <GoogleIcon /> Continue with Google
+            </button>
             <Divider />
             <form onSubmit={handleEmail} className="space-y-3">
               <div>
-                <label className={labelClass}>Email Address</label>
-                <input type="email" value={email} onChange={e => setEmail(e.target.value)}
-                  className={inputClass} placeholder="your@email.com" required />
+                <label htmlFor="login-email" className={labelClass}>Email Address</label>
+                <input id="login-email" type="email" value={email} onChange={e => setEmail(e.target.value)}
+                  className={inputClass} placeholder="your@email.com" required autoComplete="email" />
               </div>
-              {error && <p className="text-red-400 text-sm bg-red-400/10 rounded-lg px-3 py-2">{error}</p>}
-              <button type="submit" disabled={loading}
-                className="w-full bg-masters-gold text-masters-dark py-3 rounded-xl font-bold text-sm uppercase tracking-wider hover:bg-masters-gold-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
-                {loading ? 'Sending...' : <><Mail size={15} /><span>Send Sign-In Link</span></>}
+              {error && <p role="alert" className={errorClass}>{error}</p>}
+              <button type="submit" disabled={loading} className={`${primaryBtn} uppercase tracking-wider`}>
+                {loading ? 'Sending...' : <><Mail size={15} /><span>Email Me a Sign-In Link</span></>}
               </button>
             </form>
-
           </>
         ) : (
-          <div className="text-center py-4">
+          <div className="text-center py-4" aria-live="polite">
             <Mail size={32} className="text-masters-gold mx-auto mb-4" />
             <h2 className="font-display text-xl text-white mb-2">Check Your Inbox</h2>
-            <p className="text-white/50 text-sm mb-1">Sign-in link sent to</p>
-            <p className="font-semibold text-masters-gold text-sm mb-4">{email}</p>
-            <p className="text-white/30 text-xs mb-5">Tap the link in the email to sign in. Expires in 1 hour.</p>
+            <p className="text-white/70 text-sm mb-1">Sign-in link sent to</p>
+            <p className="font-semibold text-masters-gold text-sm mb-4 break-all">{email}</p>
+            <p className="text-white/60 text-xs mb-1">Tap the link in the email to sign in. It expires in 1 hour.</p>
+            <p className="text-white/60 text-xs mb-5">Can't find it? Check your spam or promotions folder.</p>
+            {error && <p role="alert" className={`${errorClass} mb-3`}>{error}</p>}
+            <button onClick={send} disabled={loading || cooldown > 0}
+              className="text-masters-gold text-sm font-semibold hover:underline disabled:opacity-50 disabled:no-underline mb-3 block mx-auto">
+              {cooldown > 0 ? `Resend link in ${cooldown}s` : 'Resend link'}
+            </button>
             <button onClick={() => { setStep('main'); setEmail(''); setError('') }}
-              className="text-masters-gold text-sm font-semibold flex items-center gap-1.5 mx-auto hover:underline">
+              className="text-white/70 text-sm font-semibold flex items-center gap-1.5 mx-auto hover:text-white">
               <ArrowLeft size={14} /> Use a different email
             </button>
           </div>
         )}
       </AuthCard>
-    </div>
-  )
-}
-
-// ── Register Page ─────────────────────────────────────────────────────────────
-export const RegisterPage = () => {
-  const [step, setStep] = useState('code') // 'code' → 'main' → 'sent'
-  const [inviteCode, setInviteCode] = useState('')
-  const [codeError, setCodeError] = useState('')
-  const [codeLoading, setCodeLoading] = useState(false)
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '' })
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const { sendLink, signInWithGoogle, pendingSocialUser, completeSocialProfile } = useAuth()
-  const navigate = useNavigate()
-
-  const handleChange = (field) => (e) => setForm(prev => ({ ...prev, [field]: e.target.value }))
-
-  const handleCodeSubmit = async (e) => {
-    e.preventDefault()
-    setCodeError('')
-    setCodeLoading(true)
-    try {
-      const { getDoc, doc, db } = await import('../lib/firebase')
-      const snap = await getDoc(doc(db, 'settings', 'tournament'))
-      const storedCode = snap.exists() ? snap.data().inviteCode : null
-      if (!storedCode) {
-        // No code configured — allow entry
-        setStep('main')
-      } else if (inviteCode.trim().toLowerCase() === storedCode.trim().toLowerCase()) {
-        setStep('main')
-      } else {
-        setCodeError('Invalid invite code. Ask the pool admin for the code.')
-      }
-    } catch (err) {
-      setCodeError('Unable to verify code. Try again.')
-    }
-    setCodeLoading(false)
-  }
-
-  const handleGoogle = async () => {
-    setError(''); setLoading(true)
-    const { error, needsName } = await signInWithGoogle()
-    setLoading(false)
-    if (error) setError(error.message)
-    else if (!needsName) navigate('/')
-  }
-
-  const handleEmail = async (e) => {
-    e.preventDefault(); setError(''); setLoading(true)
-    const { error } = await sendLink({ email: form.email, firstName: form.firstName, lastName: form.lastName })
-    setLoading(false)
-    if (error) setError(error.message)
-    else setStep('sent')
-  }
-
-  return (
-    <div className="min-h-screen augusta-bg flex flex-col items-center justify-center p-4">
-      {pendingSocialUser && <NameCollectionModal onSubmit={async (f, l) => { await completeSocialProfile(f, l); navigate('/') }} />}
-      <AuthCard>
-        {step === 'code' ? (
-          <>
-            <h2 className="font-display text-xl text-white mb-1 text-center">Join the Pool</h2>
-            <p className="text-white/40 text-xs text-center mb-5">Enter the invite code to create your account</p>
-            <form onSubmit={handleCodeSubmit} className="space-y-3">
-              <div>
-                <label className={labelClass}>Invite Code</label>
-                <input type="text" value={inviteCode} onChange={e => setInviteCode(e.target.value)}
-                  className={inputClass} placeholder="Enter code" required autoFocus autoComplete="off" />
-              </div>
-              {codeError && <p className="text-red-400 text-sm bg-red-400/10 rounded-lg px-3 py-2">{codeError}</p>}
-              <button type="submit" disabled={codeLoading}
-                className="w-full bg-masters-gold text-masters-dark py-3 rounded-xl font-bold text-sm uppercase tracking-wider hover:bg-masters-gold-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
-                {codeLoading ? 'Verifying...' : <><ChevronRight size={15} /><span>Continue</span></>}
-              </button>
-            </form>
-            <div className="mt-5 text-center">
-              <p className="text-sm text-white/40">Already have an account?{' '}
-                <button onClick={() => navigate('/login')} className="text-masters-gold font-semibold hover:underline">Sign In</button>
-              </p>
-            </div>
-          </>
-        ) : step === 'main' ? (
-          <>
-            <h2 className="font-display text-xl text-white mb-1 text-center">Join the Pool</h2>
-            <p className="text-white/40 text-xs text-center mb-5">Create your account to enter</p>
-            <SocialButtons onGoogle={handleGoogle} loading={loading} />
-            <Divider />
-            <form onSubmit={handleEmail} className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelClass}>First Name</label>
-                  <input type="text" value={form.firstName} onChange={handleChange('firstName')}
-                    className={inputClass} placeholder="First" required maxLength={15} />
-                </div>
-                <div>
-                  <label className={labelClass}>Last Name</label>
-                  <input type="text" value={form.lastName} onChange={handleChange('lastName')}
-                    className={inputClass} placeholder="Last" required maxLength={15} />
-                </div>
-              </div>
-              <div>
-                <label className={labelClass}>Email Address</label>
-                <input type="email" value={form.email} onChange={handleChange('email')}
-                  className={inputClass} placeholder="your@email.com" required />
-              </div>
-              {error && <p className="text-red-400 text-sm bg-red-400/10 rounded-lg px-3 py-2">{error}</p>}
-              <button type="submit" disabled={loading}
-                className="w-full bg-masters-gold text-masters-dark py-3 rounded-xl font-bold text-sm uppercase tracking-wider hover:bg-masters-gold-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
-                {loading ? 'Sending Link...' : <><Mail size={15} /><span>Create Account</span></>}
-              </button>
-            </form>
-            <div className="mt-5 text-center">
-              <p className="text-sm text-white/40">Already have an account?{' '}
-                <button onClick={() => navigate('/login')} className="text-masters-gold font-semibold hover:underline">Sign In</button>
-              </p>
-            </div>
-          </>
-        ) : (
-          <div className="text-center py-4">
-            <Mail size={32} className="text-masters-gold mx-auto mb-4" />
-            <h2 className="font-display text-xl text-white mb-2">Check Your Inbox</h2>
-            <p className="text-white/50 text-sm mb-1">Welcome, {form.firstName}! Activation link sent to</p>
-            <p className="font-semibold text-masters-gold text-sm mb-4">{form.email}</p>
-            <p className="text-white/30 text-xs mb-5">Tap the link to activate your account and pick your teams.</p>
-            <p className="text-xs text-white/30">Didn't get it?{' '}
-              <button onClick={() => { setStep('main'); setError('') }} className="text-masters-gold font-semibold hover:underline">Try again</button>
-            </p>
-          </div>
-        )}
-      </AuthCard>
-    </div>
+    </FullScreen>
   )
 }

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { db, collection, doc, onSnapshot } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { TrendingUp, Zap, AlertTriangle, Users, Star, Award, BarChart2 } from 'lucide-react'
-import { normalizeName as normGolf, buildScoreMap, findScore as findScoreGolf, computeWorstRoundScores, mcEffectiveScore as mcEffGolf } from '../lib/golfUtils'
+import { buildScoreMap, findScore as findScoreGolf, computeWorstRoundScores, mcEffectiveScore as mcEffGolf } from '../lib/golfUtils'
 
 const ordinal = (n) => {
   const s = ['th','st','nd','rd'], v = n % 100
@@ -13,25 +13,6 @@ const fmtScore = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return '
 const scoreColor = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'text-gray-600'; return n < 0 ? 'text-red-600' : 'text-gray-800' }
 // Score color for dark header backgrounds (SectionCard titles)
 const headerScoreColor = (s) => { const n = Number(s); if (isNaN(n) || n === 0) return 'text-white/70'; return n < 0 ? 'text-red-400' : 'text-white/70' }
-
-// Format golfer score with MC/WD status + effective score in parens
-const fmtGolferScore = (score) => {
-  if (!score) return '-'
-  const { isCut, isWD, totalScore } = score
-  const label = isCut ? 'MC' : isWD ? 'WD' : null
-  if (!label) return fmtScore(totalScore)
-  return label
-}
-const fmtGolferScoreWithPenalty = (score, effectiveScore) => {
-  if (!score) return '-'
-  const { isCut, isWD, totalScore } = score
-  const label = isCut ? 'MC' : isWD ? 'WD' : null
-  if (!label) return fmtScore(totalScore)
-  if (effectiveScore !== undefined && effectiveScore !== totalScore) {
-    return `${label} (${effectiveScore > 0 ? '+' : ''}${effectiveScore})`
-  }
-  return label
-}
 
 // Pure utility — no hooks, defined at module level
 function lookup(name, map) {
@@ -55,7 +36,7 @@ const SectionCard = ({ title, icon: Icon, children, sub, right }) => (
       <p className="text-xs font-bold text-white tracking-widest uppercase flex-1">{title}</p>
       {right && <div className="flex-shrink-0">{right}</div>}
     </div>
-    {sub && <p className="text-xs text-gray-400 px-4 pt-2 pb-1">{sub}</p>}
+    {sub && <p className="text-xs text-gray-500 px-4 pt-2 pb-1">{sub}</p>}
     {children}
   </div>
 )
@@ -65,7 +46,7 @@ const Row = ({ left, right, sub, headshot, avatar }) => (
     {(avatar || headshot) && <Avatar headshot={headshot} name={avatar} />}
     <div className="flex-1 min-w-0">
       <p className="text-sm text-gray-800 font-medium truncate">{left}</p>
-      {sub && <p className="text-xs text-gray-400 truncate">{sub}</p>}
+      {sub && <p className="text-xs text-gray-500 truncate">{sub}</p>}
     </div>
     <div className="flex-shrink-0 w-[25%] flex items-center justify-center">{right}</div>
   </div>
@@ -186,8 +167,6 @@ export default function Stats() {
     const busts = isActive ? golferData.filter(g => g.score && (g.score.isCut || g.score.totalScore > 5) && g.pct >= 20)
       .sort((a,b) => b.pct - a.pct).slice(0, 5) : []
 
-    const differencemakers = []  // consolidated into hotHand above
-
     const ownershipByGroup = groups.map(g => ({
       ...g,
       golfers: (g.golfers||[]).map(gl => ({
@@ -263,13 +242,12 @@ export default function Stats() {
         .sort((a, b) => b.made - a.made)
     })()
 
-    return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, favoritesRoster, cutBreakdown, totalPicksPerRoster, mostBalancedGroup, leastBalancedGroup, sm }
+    return { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, ownershipByGroup, optimalRoster, favoritesRoster, cutBreakdown, totalPicksPerRoster, mostBalancedGroup, leastBalancedGroup, sm }
   }, [scoreMap, allGolfers, pickCounts, totalEntries, groups, entries, countingCount, mcPenaltyRule, worstRoundScores, isActive])
 
-  const { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, differencemakers, ownershipByGroup, groupSpread, optimalRoster, favoritesRoster, cutBreakdown, totalPicksPerRoster, mostBalancedGroup, leastBalancedGroup, sm } = derived
+  const { golferData, rankedEntries, popularPicks, unpickedMissed, hotHand, busts, ownershipByGroup, optimalRoster, favoritesRoster, cutBreakdown, totalPicksPerRoster, mostBalancedGroup, leastBalancedGroup, sm } = derived
 
   const myEntries = useMemo(() => user ? entries.filter(e => e.userId === user.uid) : [], [user, entries])
-  const myEntry = myEntries[0] || null
 
   const myRosterOwnership = useMemo(() => {
     if (!myEntries.length) return []
@@ -346,12 +324,12 @@ export default function Stats() {
     <div className="max-w-2xl mx-auto text-center py-20">
       <img src="/favicon-96x96.png" alt="jacket" className="w-16 h-16 mx-auto mb-4 opacity-40" />
       <p className="text-white/50 text-lg font-display">Stats Hidden</p>
-      <p className="text-white/30 text-sm mt-2">Pool stats will be revealed when the tournament begins</p>
+      <p className="text-white/55 text-sm mt-2">Pool stats will be revealed when the tournament begins</p>
     </div>
   )
   if (entries.length === 0) return (
     <div className="max-w-2xl mx-auto text-center py-16">
-      <p className="text-white/40 text-lg font-display">No entries yet</p>
+      <p className="text-white/60 text-lg font-display">No entries yet</p>
     </div>
   )
 
@@ -359,7 +337,7 @@ export default function Stats() {
     <div className="max-w-2xl mx-auto pb-4">
       <div className="mb-4">
         <h2 className="font-display text-2xl text-white">Pool Stats</h2>
-        <p className="text-white/40 text-sm mt-0.5">{totalEntries} entries · {allGolfers.length} golfers</p>
+        <p className="text-white/60 text-sm mt-0.5">{totalEntries} entries · {allGolfers.length} golfers</p>
       </div>
 
       {/* My overlap with leader */}
@@ -378,7 +356,7 @@ export default function Stats() {
               <div className="px-2 py-2">
                 <div className="flex items-center gap-1.5 mb-1.5">
                   <p className="text-xs font-bold text-masters-dark/60 tracking-widest uppercase">{label}</p>
-                  {playerName && <p className="text-xs text-masters-dark/40 font-medium">{playerName}</p>}
+                  {playerName && <p className="text-xs text-masters-dark/60 font-medium">{playerName}</p>}
                 </div>
                 <div className="grid gap-x-1 gap-y-2" style={{gridTemplateColumns: `repeat(${cols}, 1fr)`}}>
                   {roster.map(g => {
@@ -391,16 +369,16 @@ export default function Stats() {
                       <div key={g.id} className={`flex flex-col items-center text-center transition-opacity ${highlight ? 'opacity-100' : 'opacity-25'}`}>
                         {g.isRemovedWD ? (
                           <div className="w-9 h-9 rounded-full bg-gray-100 border-2 border-dashed border-gray-300 flex items-center justify-center flex-shrink-0">
-                            <span className="text-gray-300 font-bold" style={{fontSize:'9px'}}>WD</span>
+                            <span className="text-gray-400 font-bold" style={{fontSize:'11px'}}>WD</span>
                           </div>
                         ) : (
                           <Avatar headshot={gData?.headshot || g.headshot} name={g.name} size="lg" className="border-2 border-masters-green/30" />
                         )}
-                        <span className={`font-semibold leading-tight truncate w-full mt-0.5 ${highlight ? 'text-masters-dark/70' : 'text-gray-300'}`} style={{fontSize:'10px'}}>
+                        <span className={`font-semibold leading-tight truncate w-full mt-0.5 ${highlight ? 'text-masters-dark/70' : 'text-gray-400'}`} style={{fontSize:'11px'}}>
                           {g.isRemovedWD ? 'WD' : g.name.split(' ').pop()}
                         </span>
                         {!g.isRemovedWD && s && (
-                          <span className={`font-bold leading-none ${s.isCut ? 'text-gray-400' : scoreColor(s.totalScore)}`} style={{fontSize:'10px'}}>
+                          <span className={`font-bold leading-none ${s.isCut ? 'text-gray-500' : scoreColor(s.totalScore)}`} style={{fontSize:'11px'}}>
                             {s.isCut ? `MC (${fmtScore(mcEffectiveScore(s))})` : s.isWD ? `WD (${fmtScore(mcEffectiveScore(s))})` : fmtScore(s.totalScore)}
                           </span>
                         )}
@@ -443,17 +421,17 @@ export default function Stats() {
           {myRosterOwnership.map((entry, ei) => (
             <div key={ei} className={ei > 0 ? 'border-t border-gray-100' : ''}>
               {myRosterOwnership.length > 1 && (
-                <p className="text-xs font-bold text-masters-dark/40 tracking-widest uppercase px-4 pt-2.5 pb-1">{entry.entryName}</p>
+                <p className="text-xs font-bold text-masters-dark/60 tracking-widest uppercase px-4 pt-2.5 pb-1">{entry.entryName}</p>
               )}
               <div className="px-4 pb-2.5 pt-1 space-y-1.5">
                 {entry.golfers.map(g => (
                   <div key={g.id} className="flex items-center gap-2">
                     <Avatar headshot={g.headshot} name={g.name} />
                     <span className="text-xs font-medium text-gray-700 flex-1 truncate">{g.name}</span>
-                    <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
+                    <span className="text-xs text-gray-500 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
                     <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
                       {isActive && g.score && (
-                        <span className={`text-xs font-bold ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
+                        <span className={`text-xs font-bold ${g.score.isCut ? 'text-gray-500' : scoreColor(g.score.totalScore)}`}>
                           {g.score.isCut ? `MC (${fmtScore(mcEffectiveScore(g.score))})` : g.score.isWD ? `WD (${fmtScore(mcEffectiveScore(g.score))})` : fmtScore(g.score.totalScore)}
                         </span>
                       )}
@@ -470,13 +448,13 @@ export default function Stats() {
       {pastChampions.length > 0 && (
         <SectionCard title="Past Pool Champions" icon={Award}>
           {/* Leaderboard-style header */}
-          <div className="grid grid-cols-12 gap-0 bg-masters-dark/5 border-b border-gray-100 px-3 py-1.5 text-xs font-bold text-masters-dark/40 tracking-widest">
+          <div className="grid grid-cols-12 gap-0 bg-masters-dark/5 border-b border-gray-100 px-3 py-1.5 text-xs font-bold text-masters-dark/60 tracking-widest">
             <div className="col-span-2 text-center">Pos</div>
             <div className="col-span-7 pl-1">Team</div>
             <div className="col-span-3 text-center">Total</div>
           </div>
           {pastChampions.flatMap((champ) =>
-            champ.entries.map((e, ei) => {
+            champ.entries.map((e) => {
               const tieCount = rankedEntries.filter(x => x.score === e.score).length
               const isTied = tieCount > 1
               const rankLabel = isTied ? `T${e.rank}` : ordinal(e.rank)
@@ -520,9 +498,9 @@ export default function Stats() {
               <Avatar headshot={g.headshot} name={g.name} />
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-gray-800 font-medium truncate">{g.name}</p>
-                {g.group && <p className="text-xs text-gray-400 truncate">{g.group}</p>}
+                {g.group && <p className="text-xs text-gray-500 truncate">{g.group}</p>}
               </div>
-              <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
+              <span className="text-xs text-gray-500 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
               <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
                 <span className={`text-sm font-bold ${scoreColor(g.score?.totalScore)}`}>{fmtScore(g.score?.totalScore)}</span>
               </div>
@@ -539,11 +517,11 @@ export default function Stats() {
               <Avatar headshot={g.headshot} name={g.name} />
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-gray-800 font-medium truncate">{g.name}</p>
-                {g.group && <p className="text-xs text-gray-400 truncate">{g.group}</p>}
+                {g.group && <p className="text-xs text-gray-500 truncate">{g.group}</p>}
               </div>
-              <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
+              <span className="text-xs text-gray-500 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
               <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
-                <span className={`text-sm font-bold ${g.score?.isCut ? 'text-gray-400' : scoreColor(g.score?.totalScore)}`}>
+                <span className={`text-sm font-bold ${g.score?.isCut ? 'text-gray-500' : scoreColor(g.score?.totalScore)}`}>
                   {g.score?.isCut ? `MC (${fmtScore(mcEffectiveScore(g.score))})` : g.score?.isWD ? `WD (${fmtScore(mcEffectiveScore(g.score))})` : fmtScore(g.score?.totalScore)}
                 </span>
               </div>
@@ -568,10 +546,10 @@ export default function Stats() {
               {g.golfers.map(gl => (
                 <div key={gl.id} className={`flex items-center gap-2 ${gl.picks === 0 ? 'opacity-35' : ''}`}>
                   <span className="text-xs font-medium text-gray-700 flex-1 truncate">{gl.name.split(' ').pop()}</span>
-                  <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{gl.pct}%</span>
+                  <span className="text-xs text-gray-500 font-semibold w-10 text-right flex-shrink-0">{gl.pct}%</span>
                   <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
                     {isActive && gl.score && (
-                      <span className={`text-xs font-bold ${gl.score.isCut ? 'text-gray-400' : scoreColor(gl.score.totalScore)}`}>
+                      <span className={`text-xs font-bold ${gl.score.isCut ? 'text-gray-500' : scoreColor(gl.score.totalScore)}`}>
                         {gl.score.isCut ? `MC (${fmtScore(mcEffectiveScore(gl.score))})` : gl.score.isWD ? `WD (${fmtScore(mcEffectiveScore(gl.score))})` : fmtScore(gl.score.totalScore)}
                       </span>
                     )}
@@ -590,12 +568,12 @@ export default function Stats() {
             <Avatar headshot={g.headshot} name={g.name} />
             <div className="flex-1 min-w-0">
               <p className="text-sm text-gray-800 font-medium truncate">{g.name}</p>
-              {g.group && <p className="text-xs text-gray-400 truncate">{g.group}</p>}
+              {g.group && <p className="text-xs text-gray-500 truncate">{g.group}</p>}
             </div>
-            <span className="text-xs text-gray-400 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
+            <span className="text-xs text-gray-500 font-semibold w-10 text-right flex-shrink-0">{g.pct}%</span>
             <div className="w-[25%] flex-shrink-0 flex items-center justify-center">
               {isActive && g.score && (
-                <span className={`text-sm font-bold ${g.score.isCut ? 'text-gray-400' : scoreColor(g.score.totalScore)}`}>
+                <span className={`text-sm font-bold ${g.score.isCut ? 'text-gray-500' : scoreColor(g.score.totalScore)}`}>
                   {g.score.isCut ? `MC (${fmtScore(mcEffectiveScore(g.score))})` : g.score.isWD ? `WD (${fmtScore(mcEffectiveScore(g.score))})` : fmtScore(g.score.totalScore)}
                 </span>
               )}
@@ -660,14 +638,14 @@ export default function Stats() {
                   const isCounting = countingIds.has(golfer.id)
                   return (
                     <div key={golfer.id} className={`flex flex-col items-center text-center gap-0.5 transition-opacity ${isCounting ? 'opacity-100' : 'opacity-30'}`}>
-                      <span className="text-masters-dark/40 font-bold uppercase tracking-wider truncate w-full leading-none" style={{fontSize:'8px'}}>{groupName}</span>
+                      <span className="text-masters-dark/60 font-bold uppercase tracking-wider truncate w-full leading-none" style={{fontSize:'11px'}}>{groupName}</span>
                       <Avatar headshot={golfer.headshot} name={golfer.name} size="lg" />
                       <span className="text-xs text-masters-dark/70 font-semibold truncate w-full leading-tight">
                         {golfer.name.split(' ').pop()}
                       </span>
                       {isActive && s && (
                         <span className={`text-xs font-bold leading-none ${
-                          s.isCut || s.isWD ? 'text-gray-400'
+                          s.isCut || s.isWD ? 'text-gray-500'
                           : s.totalScore < 0 ? 'text-red-400/80'
                           : s.totalScore > 0 ? 'text-gray-800'
                           : 'text-masters-dark/50'
@@ -702,13 +680,13 @@ export default function Stats() {
                   const isCounting = countingIds.has(golfer.id)
                   return (
                     <div key={golfer.id} className={`flex flex-col items-center text-center gap-0.5 transition-opacity ${isCounting ? 'opacity-100' : 'opacity-30'}`}>
-                      <span className="text-masters-dark/40 font-bold uppercase tracking-wider truncate w-full leading-none" style={{fontSize:'8px'}}>{groupName}</span>
+                      <span className="text-masters-dark/60 font-bold uppercase tracking-wider truncate w-full leading-none" style={{fontSize:'11px'}}>{groupName}</span>
                       <Avatar headshot={golfer.headshot} name={golfer.name} size="lg" />
                       <span className="text-xs text-masters-dark/70 font-semibold truncate w-full leading-tight">
                         {golfer.name.split(' ').pop()}
                       </span>
                       <span className={`text-xs font-bold leading-none ${
-                        s.isCut || s.isWD ? 'text-gray-400'
+                        s.isCut || s.isWD ? 'text-gray-500'
                         : s.totalScore < 0 ? 'text-red-400/80'
                         : s.totalScore > 0 ? 'text-gray-800'
                         : 'text-masters-dark/50'

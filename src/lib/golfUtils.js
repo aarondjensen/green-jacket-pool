@@ -20,23 +20,35 @@ export function normalizeName(name) {
 
 // ── Score map builder ─────────────────────────────────────────────────────────
 // Builds a keyed lookup object from an array of golferScore records.
-// Keys: normalizedFullName, normalizedLastName, initials+lastName combos.
-// Also indexes by espnId for reliable ID-based lookups.
+//   * normalizedFullName → always indexed (authoritative)
+//   * last name, "initials last", "initialslast" → indexed ONLY when exactly one
+//     golfer in the field shares that key. Ambiguous keys (two Kims, two Lees…)
+//     are dropped rather than silently pointing at whichever golfer came last.
 export function buildScoreMap(rawScores) {
-  const map = {}
+  const weak = {} // key → records sharing it
+  const addWeak = (key, s) => {
+    if (!key) return
+    ;(weak[key] = weak[key] || []).push(s)
+  }
   rawScores.forEach(s => {
-    if (s.normalizedFullName) map[s.normalizedFullName] = s
-    if (s.normalizedLastName) map[s.normalizedLastName] = s
-    // Also index by initials+lastName for names like "Si Woo Kim" → "sw kim"
-    if (s.fullName) {
-      const parts = normalizeName(s.fullName).split(' ')
-      if (parts.length >= 2) {
-        const initials = parts.slice(0, -1).map(p => p[0]).join('')
-        const lastName = parts[parts.length - 1]
-        map[`${initials} ${lastName}`] = s
-        map[`${initials}${lastName}`] = s
-      }
+    const full = s.normalizedFullName || normalizeName(s.fullName)
+    const parts = full.split(' ').filter(Boolean)
+    addWeak(s.normalizedLastName || parts[parts.length - 1], s)
+    if (parts.length >= 2) {
+      const initials = parts.slice(0, -1).map(p => p[0]).join('')
+      const lastName = parts[parts.length - 1]
+      addWeak(`${initials} ${lastName}`, s)
+      addWeak(`${initials}${lastName}`, s)
+      addWeak(`${parts[0][0]} ${lastName}`, s)
     }
+  })
+  const map = {}
+  Object.entries(weak).forEach(([key, list]) => {
+    if (new Set(list).size === 1) map[key] = list[0]
+  })
+  rawScores.forEach(s => {
+    const full = s.normalizedFullName || normalizeName(s.fullName)
+    if (full) map[full] = s
   })
   return map
 }
@@ -51,18 +63,26 @@ export function buildEspnIdMap(rawScores) {
   return map
 }
 
-// ── Fuzzy name-to-score lookup ────────────────────────────────────────────────
-// Tries: exact normalized full name → last name → partial match → last name substring.
+// ── Name-to-score lookup ──────────────────────────────────────────────────────
+// Exact full name → "initials last" → unique last name (only when the first
+// initial agrees). NO substring matching: a golfer who isn't in the feed
+// (late WD, spelling differences) yields null instead of someone else's score.
 export function findScore(golferName, scoreMap) {
   const norm = normalizeName(golferName)
+  if (!norm) return null
   if (scoreMap[norm]) return scoreMap[norm]
-  const lastName = norm.split(' ').slice(-1)[0]
-  if (scoreMap[lastName]) return scoreMap[lastName]
-  for (const [key, val] of Object.entries(scoreMap)) {
-    if (key.includes(norm) || norm.includes(key)) return val
-    if (key.includes(lastName) && lastName.length > 3) return val
+  const parts = norm.split(' ').filter(Boolean)
+  const lastName = parts[parts.length - 1]
+  if (parts.length >= 2) {
+    const initials = parts.slice(0, -1).map(p => p[0]).join('')
+    const byInitials = scoreMap[`${initials} ${lastName}`] || scoreMap[`${parts[0][0]} ${lastName}`]
+    if (byInitials) return byInitials
   }
-  return null
+  const byLast = scoreMap[lastName]
+  if (!byLast) return null
+  if (parts.length === 1) return byLast
+  const candidateFirst = (byLast.normalizedFullName || normalizeName(byLast.fullName)).split(' ')[0] || ''
+  return candidateFirst[0] === parts[0][0] ? byLast : null
 }
 
 // ── ID-first score lookup ────────────────────────────────────────────────────
@@ -330,4 +350,77 @@ export function fmtGolferScore(isCut, isWD, totalScore, effectiveScore, thru) {
   const n = Number(totalScore)
   if (isNaN(n) || n === 0) return 'E'
   return n > 0 ? `+${n}` : `${n}`
+}
+
+
+// ── Roster completeness ──────────────────────────────────────────────────────
+// True when the entry has all required picks for every group. With no groups
+// configured we can't judge, so treat as complete.
+export function isRosterComplete(golferIds, groups) {
+  if (!groups || groups.length === 0) return true
+  const ids = new Set(golferIds || [])
+  return groups.every(g => {
+    const required = g.picksPerGroup || 1
+    const picked = (g.golfers || []).filter(x => ids.has(x.id)).length
+    return picked >= required
+  })
+}
+
+// ── Ranking ──────────────────────────────────────────────────────────────────
+// Scores every entry, sorts best-first, and assigns tie-aware ranks.
+// Incomplete rosters are listed after complete ones and get rank = null so they
+// can never take a payout spot from a full team.
+export function rankEntries(entries, groups, scoreMap, espnIdMap, countingCount, worstRoundScores, mcPenaltyRule) {
+  const computed = (entries || []).map(entry => {
+    const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, espnIdMap, countingCount, worstRoundScores, mcPenaltyRule)
+    return { ...entry, score, players, complete: isRosterComplete(entry.golferIds, groups) }
+  }).sort((a, b) => (b.complete - a.complete) || (a.score - b.score))
+
+  let rank = 1
+  let complete = 0
+  return computed.map((e, i) => {
+    if (!e.complete) return { ...e, rank: null }
+    complete++
+    if (i > 0 && computed[i - 1].complete && e.score !== computed[i - 1].score) rank = complete
+    return { ...e, rank }
+  })
+}
+
+// ── Payouts ──────────────────────────────────────────────────────────────────
+// settings.prizePoolBasis: 'all' (default) → every entry pays in; 'paid' → only
+// entries marked paid.
+export function computePrizePool(settings, entries) {
+  const fee = parseFloat(settings?.entryFee) || 0
+  const list = entries || []
+  const count = settings?.prizePoolBasis === 'paid' ? list.filter(e => e.hasPaid).length : list.length
+  return fee * count
+}
+
+// Turns the configured splits into dollar amounts per place (1-indexed).
+// settings.payoutSplitType: 'percent' | 'dollars'. When unset, falls back to the
+// legacy heuristic (splits that sum to roughly the pool are dollar amounts).
+export function payoutBaseAmounts(splits, prizePool, splitType) {
+  const values = (splits || []).map(v => parseFloat(v) || 0)
+  const sum = values.reduce((a, b) => a + b, 0)
+  if (!values.length || sum === 0 || prizePool <= 0) return {}
+  const dollars = splitType
+    ? splitType === 'dollars'
+    : Math.abs(sum - prizePool) < prizePool * 0.5 && sum > 200
+  const base = {}
+  values.forEach((v, i) => { base[i + 1] = dollars ? v : (v / sum) * prizePool })
+  return base
+}
+
+// rankedEntries → { rank: amount } with ties splitting the combined places equally.
+export function payoutsByRank(rankedEntries, baseAmounts) {
+  const tieCounts = {}
+  rankedEntries.forEach(e => { if (e.rank) tieCounts[e.rank] = (tieCounts[e.rank] || 0) + 1 })
+  const map = {}
+  Object.entries(tieCounts).forEach(([rank, ties]) => {
+    const r = parseInt(rank, 10)
+    let combined = 0
+    for (let i = 0; i < ties; i++) combined += baseAmounts[r + i] || 0
+    if (combined > 0) map[r] = Math.round(combined / ties)
+  })
+  return map
 }

@@ -20,9 +20,6 @@ export default {
         script: ['"Urbanist"', 'system-ui', 'sans-serif'],
         body: ['"Urbanist"', 'system-ui', 'sans-serif'],
       },
-      backgroundImage: {
-        'augusta': "url('https://www.thegreenjacketpool.com/images/background.jpg')",
-      }
     },
   },
   plugins: [],

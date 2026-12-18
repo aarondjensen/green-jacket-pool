@@ -47,6 +47,7 @@ test('parity with the original raw-ESPN code: identical except position', () => 
       if (g.isCut) assert.equal(gp, op); else { assert.equal(op, '-'); assert.match(gp, /^T?\d+$/) }
       compared++
     }
+    // eslint-disable-next-line no-unused-vars
     const { playerCount: _a, ...gm } = got.meta, { playerCount: _b, ...om } = old.meta
     assert.deepEqual(gm, om, `${corpus[id].name} worst-round meta`)
   }

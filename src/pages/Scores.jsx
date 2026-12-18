@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { db, collection, onSnapshot, doc } from '../lib/firebase'
+import { db, collection, onSnapshot, doc, getIdToken } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Search, ChevronDown } from 'lucide-react'
 import { fmtRoundCell, computeWorstRoundScores } from '../lib/golfUtils'
@@ -30,15 +30,15 @@ const isTeeTimeCell = (val, isActiveRound, thru, isMC, roundTeeTime) => {
 }
 
 const roundColor = (val, isWorst, teeTime = false) => {
-  if (teeTime) return 'text-gray-300'
+  if (teeTime) return 'text-gray-400'
   if (isWorst) return 'text-orange-500 font-bold'
-  if (val === null || val === undefined) return 'text-gray-300'
+  if (val === null || val === undefined) return 'text-gray-400'
   if (val < 0) return 'text-red-500 font-semibold'
   return 'text-gray-800 font-semibold'
 }
 
 const totalColor = (s) => {
-  if (!s || s.isCut || s.isWD) return 'text-gray-400 font-semibold'
+  if (!s || s.isCut || s.isWD) return 'text-gray-500 font-semibold'
   const n = Number(s.totalScore)
   if (n < 0) return 'text-red-500 font-bold'
   return 'text-gray-800 font-bold'
@@ -66,6 +66,25 @@ const scoreTypeStyle = (scoreType) => {
   }
 }
 
+// Scorecards are fetched on demand and cached per player/event for the session
+// (they change slowly; re-opening a row shouldn't re-download them).
+const scorecardCache = new Map()
+const CACHE_MS = 60_000
+
+async function loadScorecard(espnId, eventId) {
+  const key = `${eventId}:${espnId}`
+  const hit = scorecardCache.get(key)
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.data
+  const token = await getIdToken()
+  const r = await fetch(`${SCORECARD_URL}?espnId=${encodeURIComponent(espnId)}&eventId=${encodeURIComponent(eventId)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (!r.ok) throw new Error(`scorecard ${r.status}`)
+  const data = await r.json()
+  scorecardCache.set(key, { at: Date.now(), data })
+  return data
+}
+
 // Scorecard for one player
 function Scorecard({ espnId, eventId }) {
   const [data, setData] = useState(null)
@@ -75,10 +94,11 @@ function Scorecard({ espnId, eventId }) {
   useEffect(() => {
     if (!eventId) { setError('Set ESPN Event ID in Admin → Setup'); setLoading(false); return }
     if (!espnId) { setError('No ESPN ID for this player'); setLoading(false); return }
-    fetch(`${SCORECARD_URL}?espnId=${espnId}&eventId=${eventId}`)
-      .then(r => r.ok ? r.json() : Promise.reject(r.status))
-      .then(json => { setData(json); setLoading(false) })
-      .catch(() => { setError('Scorecard unavailable'); setLoading(false) })
+    let cancelled = false
+    loadScorecard(espnId, eventId)
+      .then(json => { if (!cancelled) { setData(json); setLoading(false) } })
+      .catch(() => { if (!cancelled) { setError('Scorecard unavailable'); setLoading(false) } })
+    return () => { cancelled = true }
   }, [espnId, eventId])
 
   // Default to the in-progress round (partial holes) or the most recent completed round
@@ -103,10 +123,10 @@ function Scorecard({ espnId, eventId }) {
       <div className="w-5 h-5 border-2 border-masters-green border-t-transparent rounded-full animate-spin" />
     </div>
   )
-  if (error) return <p className="text-center text-gray-400 text-xs py-4">{error}</p>
+  if (error) return <p className="text-center text-gray-500 text-xs py-4">{error}</p>
 
   const rounds = data?.rounds || []
-  if (!rounds.length) return <p className="text-center text-gray-400 text-xs py-4">No scorecard available</p>
+  if (!rounds.length) return <p className="text-center text-gray-500 text-xs py-4">No scorecard available</p>
 
   const round = rounds.find(r => r.number === selectedRound) || rounds[rounds.length - 1]
   const toParStr = round.displayValue || '—'
@@ -146,14 +166,14 @@ function Scorecard({ espnId, eventId }) {
           </colgroup>
           <thead>
             <tr className="bg-gray-50">
-              <td className="text-left text-gray-400 font-semibold px-2 py-1.5 uppercase text-xs">Hole</td>
-              {holes.map(h => <td key={h.number} className="text-gray-400 font-semibold py-1.5">{h.number}</td>)}
+              <td className="text-left text-gray-500 font-semibold px-2 py-1.5 uppercase text-xs">Hole</td>
+              {holes.map(h => <td key={h.number} className="text-gray-500 font-semibold py-1.5">{h.number}</td>)}
               <td className="text-gray-500 font-bold py-1.5 px-1">{label}</td>
             </tr>
             <tr className="bg-gray-50/50">
-              <td className="text-left text-gray-300 px-2 py-1">Par</td>
-              {holes.map(h => <td key={h.number} className="text-gray-300 py-1">{h.par}</td>)}
-              <td className="text-gray-400 font-semibold py-1 px-1">{parTotal}</td>
+              <td className="text-left text-gray-400 px-2 py-1">Par</td>
+              {holes.map(h => <td key={h.number} className="text-gray-400 py-1">{h.par}</td>)}
+              <td className="text-gray-500 font-semibold py-1 px-1">{parTotal}</td>
             </tr>
           </thead>
           <tbody>
@@ -197,7 +217,7 @@ function Scorecard({ espnId, eventId }) {
               className={`text-xs font-semibold px-2.5 py-1 rounded-full transition-colors ${
                 r.number === round.number
                   ? 'bg-masters-green text-white'
-                  : 'text-gray-400 hover:text-gray-600'
+                  : 'text-gray-500 hover:text-gray-600'
               }`}
             >
               R{r.number}
@@ -227,7 +247,7 @@ export default function Scores() {
   const updateFilter = (fn) => {
     setFilter(prev => {
       const next = typeof fn === 'function' ? fn(prev) : fn
-      try { sessionStorage.setItem('scores_filter', next) } catch {}
+      try { sessionStorage.setItem('scores_filter', next) } catch { /* storage unavailable */ }
       return next
     })
   }
@@ -469,7 +489,7 @@ export default function Scores() {
         return ((a.totalScore ?? 0) - (b.totalScore ?? 0)) * dir
       }
     })
-  }, [enriched, search, filter, sortCol, sortDir])
+  }, [enriched, search, filter, sortCol, sortDir, activeRound, myTeamScoreIds, rd2Started])
 
   const activeCount = rawScores.filter(s => !s.isCut && !s.isWD).length
   const cutCount = rawScores.filter(s => s.isCut || s.isWD).length
@@ -494,9 +514,9 @@ export default function Scores() {
           )}
         </div>
         <div className="flex items-center justify-between mt-0.5">
-          <p className="text-white/40 text-xs">{rawScores.length} players · {activeCount} active · {cutCount} cut</p>
+          <p className="text-white/60 text-xs">{rawScores.length} players · {activeCount} active · {cutCount} cut</p>
           {filter === 'myteam' && (
-            <p className="text-white/40 text-xs">{sorted.length} shown</p>
+            <p className="text-white/60 text-xs">{sorted.length} shown</p>
           )}
         </div>
       </div>
@@ -509,7 +529,7 @@ export default function Scores() {
           <span className="flex items-center gap-1.5 min-w-0">
             {!showSearch && <span>PLAYER</span>}
             <button onClick={() => { setShowSearch(s => !s); if (showSearch) setSearch('') }}
-              className={`flex items-center transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/40 hover:text-white/80'}`}>
+              className={`flex items-center transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/60 hover:text-white/80'}`}>
               <Search size={12} />
             </button>
             {showSearch && (
@@ -540,7 +560,7 @@ export default function Scores() {
         </div>
 
         {sorted.length === 0 ? (
-          <p className="text-center text-gray-400 py-10 text-sm">No players yet</p>
+          <p className="text-center text-gray-500 py-10 text-sm">No players yet</p>
         ) : sorted.map((s, i) => {
           const isMC = s.isCut || s.isWD
           const prevIsMC = i > 0 && (sorted[i-1].isCut || sorted[i-1].isWD)
@@ -566,7 +586,7 @@ export default function Scores() {
                   ${isExpanded ? 'bg-masters-green/5' : 'hover:bg-masters-gold/10'}
                   ${isMC ? 'opacity-50' : ''}`}
                 style={{gridTemplateColumns: cols}}>
-                <ChevronDown size={12} className={`text-masters-dark/20 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                <ChevronDown size={12} className={`text-masters-dark/55 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                 <div className="flex-shrink-0">
                   {s.headshot
                     ? <img src={s.headshot} alt={s.fullName} className="w-6 h-6 rounded-full object-cover" onError={e => e.target.style.display='none'} />
@@ -605,7 +625,7 @@ export default function Scores() {
                 <Scorecard espnId={s.espnId} eventId={eventId} />
               )}
               {isExpanded && !s.espnId && (
-                <div className="px-4 py-3 text-xs text-gray-400 text-center border-b border-masters-board-border bg-masters-board">
+                <div className="px-4 py-3 text-xs text-gray-500 text-center border-b border-masters-board-border bg-masters-board">
                   Scorecard not available
                 </div>
               )}
@@ -615,7 +635,7 @@ export default function Scores() {
       </div>
 
       {sorted.length > 0 && filter !== 'myteam' && (
-        <p className="text-center text-white/30 text-xs mt-3 pb-2">{sorted.length} players shown</p>
+        <p className="text-center text-white/55 text-xs mt-3 pb-2">{sorted.length} players shown</p>
       )}
     </div>
   )
