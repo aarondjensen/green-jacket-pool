@@ -127,7 +127,9 @@ function computeEventScores(players, format = formatTeeTime) {
 // Leaderboard, Scores). They were previously only written by the Admin "Sync" button.
 //   roundsPlayed     rounds with a score entry (E counts; '-'/blank does not). Only ever written when > 0.
 //   hasStarted       true once a golfer has a score, or was cut / withdrew. Only ever written as true.
-//   completedRounds  cut/WD/DQ only. Cut = 2. WD/DQ: a round abandoned mid-way (1-17 holes) is thrown out.
+//   completedRounds  cut/WD/DQ only. Cut = 2. WD/DQ: a round abandoned mid-way (1-17 holes) is thrown out, and so is
+//                    every round after it (league rule: a WD/DQ is treated like a missed cut for any round not
+//                    completed in full). Completed rounds of a WD/DQ keep their real score in rd1..rdN.
 //   teeTimeN         N = next round to play (roundsPlayed + 1), only while the golfer has not teed off.
 function playedRounds(p) {
   let n = 0
@@ -137,6 +139,12 @@ function playedRounds(p) {
     if (v === 'E' || !isNaN(parseInt(v))) n++
   })
   return n
+}
+
+function toParInt(v) {
+  if (v === 'E') return 0
+  const n = parseInt(v)
+  return isNaN(n) ? null : n
 }
 
 function progressFields(p, format = formatTeeTime) {
@@ -150,6 +158,10 @@ function progressFields(p, format = formatTeeTime) {
   if (isWD) {
     const partial = p.holes > 0 && p.holes < 18
     out.completedRounds = roundsPlayed <= 0 ? 0 : (partial ? roundsPlayed - 1 : roundsPlayed)
+    // The stored round scores of a WD/DQ golfer are penalties (roundValue). Every fully completed round
+    // keeps the golfer's REAL score; the unfinished round and all later ones stay at the penalty value.
+    const real = (p.linescores || []).slice(0, out.completedRounds).map(l => toParInt(l?.toPar))
+    real.forEach((v, i) => { if (v !== null) out[`rd${i + 1}`] = v })
   } else if (isCut) out.completedRounds = 2
   if (!isCut && !isWD && p.phase === 'pre' && p.teeTime) {
     const next = roundsPlayed + 1
@@ -160,7 +172,13 @@ function progressFields(p, format = formatTeeTime) {
 
 // docs from computeEventScores + the same players -> docs with progress fields merged into data.
 function withProgress(docs, players, format = formatTeeTime) {
-  return docs.map((d, i) => ({ docId: d.docId, data: { ...d.data, ...progressFields(players[i], format) } }))
+  return docs.map((d, i) => {
+    const extra = progressFields(players[i], format)
+    const data = { ...d.data, ...extra }
+    // A WD/DQ total is the sum of its (penalty or real) round scores; keep it consistent after overriding.
+    if (isWDStatus(players[i]) && ['rd1', 'rd2', 'rd3', 'rd4'].some(k => k in extra)) data.totalScore = data.rd1 + data.rd2 + data.rd3 + data.rd4
+    return { docId: d.docId, data }
+  })
 }
 
 // Fetches the normalized live feed for one event. Throws on any failure so callers never write partial data.

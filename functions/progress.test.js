@@ -41,6 +41,25 @@ test('WD: before playing = 0; between rounds keeps them; mid-round throws the pa
   assert.equal(progressFields(P({ status: 'DQ', isWD: true, holes: 18, linescores: ls('-1', '+2', '+1', '-') }), fmt).completedRounds, 3)
 })
 
+test('league rule examples: WD on hole 17 of R1 loses all four rounds; WD after 1 hole of R2 keeps only R1', () => {
+  const players = [
+    P({ name: 'Early Out', status: 'WD', isWD: true, holes: 17, linescores: ls('+1', '-', '-', '-') }),
+    P({ name: 'Second Rd', status: 'WD', isWD: true, holes: 1, linescores: ls('-2', 'E', '-', '-') }),
+    P({ name: 'After Two', status: 'DQ', isWD: true, holes: 0, linescores: ls('-1', '+3', '-', '-') }),
+  ]
+  const { docs } = computeEventScores(players)
+  const out = Object.fromEntries(withProgress(docs, players, fmt).map(d => [d.data.fullName, d.data]))
+  const penalty = r => docs.find(d => d.data.fullName === r).data  // stored penalty values before overrides
+  assert.equal(out['Early Out'].completedRounds, 0)
+  assert.equal(out['Early Out'].rd1, penalty('Early Out').rd1, 'R1 abandoned on hole 17 stays a penalty round')
+  assert.equal(out['Second Rd'].completedRounds, 1)
+  assert.equal(out['Second Rd'].rd1, -2, 'R1 untouched (real score)')
+  assert.equal(out['Second Rd'].rd2, penalty('Second Rd').rd2, 'R2 abandoned: penalty')
+  assert.equal(out['Second Rd'].rd3, penalty('Second Rd').rd3)
+  assert.equal(out['After Two'].completedRounds, 2)
+  assert.equal([out['After Two'].rd1, out['After Two'].rd2].join(), '-1,3')
+})
+
 test('withProgress leaves every audited field untouched, over the whole recorded corpus', () => {
   const corpus = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, 'test-data', 'corpus.json.gz'))))
   let checked = 0
@@ -49,7 +68,19 @@ test('withProgress leaves every audited field untouched, over the whole recorded
     const { docs } = computeEventScores(players)
     const merged = withProgress(docs, players)
     merged.forEach((m, i) => {
-      for (const k of Object.keys(docs[i].data)) assert.deepEqual(m.data[k], docs[i].data[k], `${id} ${docs[i].docId} ${k}`)
+      const wd = players[i].status === 'WD' || players[i].status === 'DQ'
+      for (const k of Object.keys(docs[i].data)) {
+        if (wd && /^(rd[1-4]|totalScore)$/.test(k)) continue // WD/DQ: completed rounds take their real score
+        assert.deepEqual(m.data[k], docs[i].data[k], `${id} ${docs[i].docId} ${k}`)
+      }
+      if (wd) {
+        const c = m.data.completedRounds
+        for (let r = 1; r <= 4; r++) {
+          const real = players[i].linescores[r - 1]?.toPar
+          if (r <= c) assert.equal(m.data['rd' + r], real === 'E' ? 0 : parseInt(real), `${id} ${docs[i].docId} completed rd${r} is the real score`)
+          else assert.equal(m.data['rd' + r], docs[i].data['rd' + r], `${id} ${docs[i].docId} rd${r} stays penalty`)
+        }
+      }
       assert.equal(m.docId, docs[i].docId)
       const p = players[i]
       if (p.isCut && p.status !== 'WD' && p.status !== 'DQ') assert.equal(m.data.completedRounds, 2)
