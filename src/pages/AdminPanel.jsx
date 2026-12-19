@@ -9,7 +9,8 @@ const SYNC_URL = 'https://us-central1-green-jacket-pool.cloudfunctions.net/syncS
 import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp, Archive } from 'lucide-react'
 import {
   buildScoreMap, buildEspnIdMap,
-  computeWorstRoundScores, computeTeamScore, groupsPayload
+  computeWorstRoundScores, groupsPayload,
+  rankEntries, computePrizePool, payoutBaseAmounts, payoutsByRank
 } from '../lib/golfUtils'
 
 // Initials avatar for players without headshots
@@ -2114,7 +2115,7 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
     if (!entries.length) { toast('No entries to archive.', 'info'); return }
     const ok = await confirm({
       title: `Archive to History → ${year}?`,
-      message: `This saves a snapshot of ${entries.length} entries: the current leaderboard, picks, scores and payouts. It does NOT clear current data — use "Reset for New Tournament" afterward.`,
+      message: `This saves a snapshot of ${entries.length} entries: the current leaderboard, picks, scores and payouts. It REPLACES anything already archived for ${year} and does NOT clear current data — use "Reset for New Tournament" afterward.`,
       confirmText: 'Archive',
     })
     if (!ok) return
@@ -2137,49 +2138,25 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
       const countingCount = settings.countingPlayers || 6
       const mcPenaltyRule = settings.mcPenaltyRule || 'worstPlusOne'
 
-      // Compute ranked leaderboard
-      const computed = entries.map(entry => {
-        const { score, players } = computeTeamScore(entry.golferIds, groups, scoreMap, espnIdMap, countingCount, worstRoundScores, mcPenaltyRule)
-        return { ...entry, score, players }
-      }).sort((a, b) => a.score - b.score)
-
-      let rank = 1
-      const ranked = computed.map((e, i) => {
-        if (i > 0 && e.score !== computed[i - 1].score) rank = i + 1
-        return { ...e, rank }
-      })
-
-      // Compute payouts
-      const splits = settings.payoutSplits || []
+      // Same ranking and payout code as the Leaderboard: incomplete rosters are listed last
+      // and unranked, ties share a rank, and the prize pool honours the paid-only setting.
+      const ranked = rankEntries(entries, groups, scoreMap, espnIdMap, countingCount, worstRoundScores, mcPenaltyRule)
       const entryFee = parseFloat(settings.entryFee) || 0
-      const prizePool = entryFee * entries.length
-      const splitSum = splits.reduce((s, v) => s + (parseFloat(v) || 0), 0)
-      const looksLikeDollars = prizePool > 0 && Math.abs(splitSum - prizePool) < prizePool * 0.5 && splitSum > 200
-      const baseAmounts = {}
-      splits.forEach((val, i) => {
-        const v = parseFloat(val) || 0
-        baseAmounts[i + 1] = looksLikeDollars ? v : splitSum > 0 ? (v / splitSum) * prizePool : 0
-      })
-      const rankGroups = {}
-      ranked.forEach(e => {
-        if (!rankGroups[e.rank]) rankGroups[e.rank] = 0
-        rankGroups[e.rank]++
-      })
-      const payoutByRank = {}
-      Object.entries(rankGroups).forEach(([r, tieCount]) => {
-        const rk = parseInt(r)
-        if (tieCount === 1) {
-          if (baseAmounts[rk]) payoutByRank[rk] = Math.round(baseAmounts[rk])
-        } else {
-          let combined = 0
-          for (let i = 0; i < tieCount; i++) combined += baseAmounts[rk + i] || 0
-          payoutByRank[rk] = Math.round(combined / tieCount)
-        }
-      })
+      const prizePool = computePrizePool(settings, entries)
+      const payoutByRank = payoutsByRank(ranked, payoutBaseAmounts(settings.payoutSplits, prizePool, settings.payoutSplitType))
 
       // Build profile lookup
       const profMap = {}
       profiles.forEach(p => { profMap[p.id] = p })
+
+      // Replace, don't append: archiving twice (or over an import) used to leave two
+      // different "winners" in the same year.
+      const oldEntries = await getDocs(collection(db, 'history', String(year), 'entries'))
+      for (let i = 0; i < oldEntries.docs.length; i += 400) {
+        const delBatch = writeBatch(db)
+        oldEntries.docs.slice(i, i + 400).forEach(d => delBatch.delete(d.ref))
+        await delBatch.commit()
+      }
 
       // Write year metadata
       await setDoc(doc(db, 'history', String(year)), {
@@ -2197,20 +2174,20 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
       for (const entry of ranked) {
         const prof = profMap[entry.userId]
         const playerName = prof ? `${prof.firstName || ''} ${prof.lastName || ''}`.trim() : ''
-        const tieCount = ranked.filter(e => e.rank === entry.rank).length
-        const rankLabel = tieCount > 1 ? `T${entry.rank}` : String(entry.rank)
+        const tieCount = entry.rank ? ranked.filter(e => e.rank === entry.rank).length : 0
+        const rankLabel = !entry.rank ? '-' : tieCount > 1 ? `T${entry.rank}` : String(entry.rank)
 
         // Build picks as golfer names (for historical display)
         const picks = (entry.players || []).map(p => p.name)
 
         const historyEntry = {
           rank: rankLabel,
-          rankNum: entry.rank,
+          rankNum: entry.rank || 999,
           teamName: entry.entryName || '',
           playerName,
           userId: entry.userId || '',
           total: entry.score,
-          payout: payoutByRank[entry.rank] || 0,
+          payout: (entry.rank && payoutByRank[entry.rank]) || 0,
           picks,
           golferIds: entry.golferIds || [],
         }
@@ -2228,7 +2205,7 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
       if (batchCount > 0) await batch.commit()
 
       // Update greenJackets with winner(s)
-      const winners = ranked.filter(e => e.rank === 1)
+      const winners = ranked.filter(e => e.rank === 1)  // unranked (incomplete) teams have rank null
       if (winners.length > 0) {
         const gjSnap = await getDoc(doc(db, 'history', 'greenJackets'))
         const existingWinners = gjSnap.exists() ? gjSnap.data().winners || [] : []
