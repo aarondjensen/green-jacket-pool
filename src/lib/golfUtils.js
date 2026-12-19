@@ -366,6 +366,19 @@ export function isRosterComplete(golferIds, groups) {
   })
 }
 
+// ── settings/groups document ─────────────────────────────────────────────────
+// Firestore rules validate roster picks against `allowedIds` / `maxPicks`, so
+// every write of settings/groups must go through this.
+export function groupsPayload(groups, extra = {}) {
+  const list = groups || []
+  return {
+    groups: list,
+    allowedIds: list.flatMap(g => (g.golfers || []).map(x => x.id)),
+    maxPicks: list.reduce((sum, g) => sum + (g.picksPerGroup || 1), 0),
+    ...extra,
+  }
+}
+
 // ── Ranking ──────────────────────────────────────────────────────────────────
 // Scores every entry, sorts best-first, and assigns tie-aware ranks.
 // Incomplete rosters are listed after complete ones and get rank = null so they

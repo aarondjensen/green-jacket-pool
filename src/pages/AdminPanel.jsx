@@ -9,7 +9,7 @@ import { livePosition, fetchLiveMap } from '../lib/liveFields'
 import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp, Archive } from 'lucide-react'
 import {
   buildScoreMap, buildEspnIdMap,
-  computeWorstRoundScores, computeTeamScore
+  computeWorstRoundScores, computeTeamScore, groupsPayload
 } from '../lib/golfUtils'
 
 // Initials avatar for players without headshots
@@ -192,7 +192,7 @@ function GroupsTab() {
   }
 
   const persist = async (updatedGroups) => {
-    await setDoc(doc(db, 'settings', 'groups'), { groups: updatedGroups, updatedAt: serverTimestamp() })
+    await setDoc(doc(db, 'settings', 'groups'), groupsPayload(updatedGroups, { updatedAt: serverTimestamp() }))
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
@@ -540,7 +540,7 @@ function GroupsTab() {
                     }))
 
                     // Save updated groups
-                    await setDoc(doc(db, 'settings', 'groups'), { groups: updatedGroups, updatedAt: serverTimestamp() })
+                    await setDoc(doc(db, 'settings', 'groups'), groupsPayload(updatedGroups, { updatedAt: serverTimestamp() }))
                     setGroups(updatedGroups)
 
                     // Build old ID → new ID mapping for entries
@@ -2409,7 +2409,7 @@ function ResetTournamentCard({ entryCount = 0 }) {
       if (count > 0) await batch.commit()
 
       // Clear group data
-      await setDoc(doc(db, 'settings', 'groups'), { groups: [] })
+      await setDoc(doc(db, 'settings', 'groups'), groupsPayload([]))
 
       // Reset hasPaid on all profiles
       const profilesSnap = await getDocs(collection(db, 'profiles'))

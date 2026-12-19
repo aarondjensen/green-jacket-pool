@@ -25,6 +25,21 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
+    // Roster picks: a list of unique golfer ids, all drawn from the configured
+    // groups and no more than the roster needs. Admin writes settings/groups with
+    // `allowedIds` + `maxPicks` (see groupsPayload in golfUtils.js). Until the
+    // admin re-saves groups once, fall back to a plain 20-pick cap.
+    // Per-group limits aren't expressible here; incomplete rosters are unranked.
+    function golferIdsOk(ids) {
+      let g = get(/databases/$(database)/documents/settings/groups).data;
+      return ids is list
+        && ids.toSet().size() == ids.size()
+        && (g.get('allowedIds', null) == null
+            ? ids.size() <= 20
+            : ids.size() <= g.get('maxPicks', 0)
+              && ids.toSet().difference(g.allowedIds.toSet()).size() == 0);
+    }
+
     // Invite code gate. If the admin has configured a code in settings/signup,
     // a new profile must carry the matching code.
     function inviteCodeOk() {
@@ -75,8 +90,11 @@ service cloud.firestore {
             && request.resource.data.entryNumber in [1, 2]
             && entryId == request.auth.uid + '_' + string(request.resource.data.entryNumber)
             && request.resource.data.get('hasPaid', false) == false
-            && request.resource.data.golferIds is list
-            && request.resource.data.golferIds.size() <= 20
+            && request.resource.data.get('paidAt', null) == null
+            && request.resource.data.get('paymentType', '') == ''
+            && request.resource.data.get('paymentMethod', null) == null
+            && request.resource.data.get('paymentDate', null) == null
+            && golferIdsOk(request.resource.data.golferIds)
             && request.resource.data.entryName is string
             && request.resource.data.entryName.size() <= 40);
 
@@ -85,8 +103,7 @@ service cloud.firestore {
             && !rostersLocked()
             && resource.data.userId == request.auth.uid
             && request.resource.data.userId == request.auth.uid
-            && request.resource.data.golferIds is list
-            && request.resource.data.golferIds.size() <= 20
+            && golferIdsOk(request.resource.data.golferIds)
             && request.resource.data.entryName is string
             && request.resource.data.entryName.size() <= 40
             && !changes(['hasPaid', 'paidAt', 'paymentMethod', 'paymentDate',

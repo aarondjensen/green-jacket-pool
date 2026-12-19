@@ -19,9 +19,9 @@ function secured(options, handler) {
   return async (req, res) => {
     res.set(cors)
     if (req.method === 'OPTIONS') return handleOptions(res)
-    const caller = await authorize(req, res, options)
-    if (!caller) return
     try {
+      const caller = await authorize(req, res, options)
+      if (!caller) return
       await handler(req, res, caller)
     } catch (err) {
       console.error(`${req.path} error:`, err)
@@ -260,7 +260,7 @@ exports.resetTournament = functions.https.onRequest(secured({ adminOnly: true },
   await deleteCollection('entries')
 
   await db.collection('settings').doc('groups').set({
-    groups: [], updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    groups: [], allowedIds: [], maxPicks: 0, updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   })
   await db.collection('settings').doc('syncMeta').set({ lastSync: null, playerCount: 0, eventId: '', source: '' })
   await db.collection('settings').doc('tournament').set({

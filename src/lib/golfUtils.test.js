@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  groupsPayload,
   normalizeName, buildScoreMap, buildEspnIdMap, findScore, findScoreByIdOrName,
   mcEffectiveScore, computeTeamScore, rankEntries, isRosterComplete,
   payoutBaseAmounts, payoutsByRank, computePrizePool, fmtScore, fmtThru, fmtRoundCell, ordinal,
@@ -137,5 +138,21 @@ describe('formatting', () => {
     expect(fmtRoundCell(0, true, '7', false, null)).toBe('E')
     expect(fmtRoundCell(0, true, '-', false, '12:55:00 PM')).toBe('12:55')
     expect(fmtRoundCell(-3, false, 'F', false, null)).toBe('-3')
+  })
+})
+
+describe('groupsPayload', () => {
+  it('derives the allowed ids and pick cap the Firestore rules check', () => {
+    const groups = [
+      { id: 'g1', picksPerGroup: 2, golfers: [{ id: 'g1_1' }, { id: 'g1_2' }, { id: 'g1_3' }] },
+      { id: 'g2', golfers: [{ id: 'g2_9' }] },
+    ]
+    const doc = groupsPayload(groups, { updatedAt: 'x' })
+    expect(doc.allowedIds).toEqual(['g1_1', 'g1_2', 'g1_3', 'g2_9'])
+    expect(doc.maxPicks).toBe(3)
+    expect(doc.updatedAt).toBe('x')
+  })
+  it('empty groups allow no picks', () => {
+    expect(groupsPayload([])).toMatchObject({ allowedIds: [], maxPicks: 0 })
   })
 })
