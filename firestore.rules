@@ -70,17 +70,34 @@ service cloud.firestore {
         && request.resource.data.get('isPastWinner', false) == false
         && request.resource.data.get('paidAt', null) == null
         && request.resource.data.get('paymentMethod', null) == null
+        && !('email' in request.resource.data)   // emails live in contacts/{uid}
         && inviteCodeOk();
 
       allow update: if isAdmin()
         || (signedIn()
             && request.auth.uid == userId
             && !changes(['isAdmin', 'hasPaid', 'paidAt', 'paymentMethod',
-                         'paymentDate', 'paymentType', 'isPastWinner']));
+                         'paymentDate', 'paymentType', 'isPastWinner'])
+            // profiles are readable by every member, so an email may be removed
+            // (migration) but never added or changed here
+            && (!changes(['email']) || !('email' in request.resource.data)));
 
       match /favorites/{entryId} {
         allow read, write: if signedIn() && request.auth.uid == userId;
       }
+    }
+
+    // ── Contacts ───────────────────────────────────────────────────────────────
+    // Private email addresses. Profiles are readable by every member, so the
+    // email is kept here: readable only by its owner and admins.
+    match /contacts/{userId} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == userId);
+      allow create, update: if isAdmin()
+        || (signedIn()
+            && request.auth.uid == userId
+            && request.resource.data.keys().hasOnly(['email', 'updatedAt'])
+            && request.resource.data.email == request.auth.token.email);
+      allow delete: if isAdmin();
     }
 
     // ── Entries ────────────────────────────────────────────────────────────────

@@ -170,6 +170,8 @@ export default function History() {
               const entryName = (entry.playerName || '').toLowerCase().trim()
               const teamName = (entry.teamName || '').toLowerCase().trim()
               const entryEmail = (entry.email || '').toLowerCase().trim()
+              if (entry.isGreenJacket) return true
+              if (gj.userId && entry.userId && gj.userId === entry.userId) return true
               if (gjEmail && entryEmail && gjEmail === entryEmail) return true
               if (gjName && (teamName.includes(gjName) || entryName.includes(gjName) || gjName.includes(entryName))) return true
               return false

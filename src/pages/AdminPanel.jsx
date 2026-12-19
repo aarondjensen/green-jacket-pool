@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { db, collection, doc, onSnapshot, setDoc, serverTimestamp, getDocs, writeBatch, getDoc, deleteField, getIdToken } from '../lib/firebase'
 
 const FUNCTIONS_URL = 'https://us-central1-green-jacket-pool.cloudfunctions.net'
@@ -1998,8 +1998,100 @@ function SetupTab({ settings, entries, profiles }) {
       </button>
 
       {/* Reset for new tournament */}
+      <EmailPrivacyCard profiles={profiles} />
       <ArchiveTournamentCard settings={settings} entries={entries} profiles={profiles} />
       <ResetTournamentCard entryCount={entries.length} />
+    </div>
+  )
+}
+
+// One-off, idempotent: moves member emails out of data every member can read.
+//  • profiles/{uid}.email  → contacts/{uid}.email (admin + owner only)
+//  • history entries / greenJackets winners: strip `email`, keeping the winner
+//    link by flagging the entry (isGreenJacket) / recording userId instead.
+function EmailPrivacyCard({ profiles }) {
+  const { toast, confirm } = useFeedback()
+  const [running, setRunning] = useState(false)
+  const legacyCount = profiles.filter(p => p.legacyEmail).length
+
+  const run = async () => {
+    if (!(await confirm({
+      title: 'Hide member emails?',
+      message: 'Moves every email into a private contacts record and strips emails from profiles and past-year history. Safe to run more than once.',
+      confirmText: 'Run migration',
+    }))) return
+    setRunning(true)
+    try {
+      const commit = async (ops) => {
+        for (let i = 0; i < ops.length; i += 400) {
+          const batch = writeBatch(db)
+          ops.slice(i, i + 400).forEach(fn => fn(batch))
+          await batch.commit()
+        }
+      }
+      const emailToUid = {}
+      const profSnap = await getDocs(collection(db, 'profiles'))
+      const profOps = []
+      profSnap.forEach(d => {
+        const email = d.data().email
+        if (!email) return
+        emailToUid[email.toLowerCase().trim()] = d.id
+        profOps.push(b => b.set(doc(db, 'contacts', d.id), { email, updatedAt: serverTimestamp() }, { merge: true }))
+        profOps.push(b => b.update(d.ref, { email: deleteField() }))
+      })
+      // Contacts written by members themselves also identify winners
+      const contactSnap = await getDocs(collection(db, 'contacts'))
+      contactSnap.forEach(d => { if (d.data().email) emailToUid[d.data().email.toLowerCase().trim()] = d.id })
+      await commit(profOps)
+
+      const gjRef = doc(db, 'history', 'greenJackets')
+      const gjSnap = await getDoc(gjRef)
+      const winners = gjSnap.exists() ? (gjSnap.data().winners || []) : []
+      const winnerEmailsByYear = {}
+      winners.forEach(w => {
+        if (w.email) (winnerEmailsByYear[w.year] = winnerEmailsByYear[w.year] || new Set()).add(w.email.toLowerCase().trim())
+      })
+
+      const histOps = []
+      const years = await getDocs(collection(db, 'history'))
+      for (const y of years.docs) {
+        if (!/^\d{4}$/.test(y.id)) continue
+        const entrySnap = await getDocs(collection(db, 'history', y.id, 'entries'))
+        entrySnap.forEach(d => {
+          const email = (d.data().email || '').toLowerCase().trim()
+          if (d.data().email === undefined) return
+          const patch = { email: deleteField() }
+          if (email && winnerEmailsByYear[y.id]?.has(email)) patch.isGreenJacket = true
+          histOps.push(b => b.update(d.ref, patch))
+        })
+      }
+      if (winners.some(w => w.email !== undefined)) {
+        histOps.push(b => b.set(gjRef, {
+          winners: winners.map(({ email, ...rest }) => ({
+            ...rest,
+            userId: rest.userId || (email && emailToUid[email.toLowerCase().trim()]) || '',
+          })),
+        }))
+      }
+      await commit(histOps)
+      toast(`Done: ${profOps.length / 2} profiles and ${histOps.length} history records updated`, 'success')
+    } catch (err) {
+      toast('Migration failed: ' + err.message, 'error')
+    }
+    setRunning(false)
+  }
+
+  return (
+    <div className="bg-white rounded-2xl border border-masters-light p-4">
+      <p className="text-xs font-bold text-gray-500 tracking-wider mb-1">Email privacy</p>
+      <p className="text-xs text-gray-500 mb-3">
+        Emails are now kept in a private record only you and the member can read. Run this once to move
+        existing emails out of profiles and past-year history{legacyCount ? ` (${legacyCount} profiles still hold one)` : ''}.
+      </p>
+      <button onClick={run} disabled={running}
+        className="px-4 py-2 rounded-lg bg-masters-green text-white text-sm font-semibold disabled:opacity-60">
+        {running ? 'Working…' : 'Hide member emails'}
+      </button>
     </div>
   )
 }
@@ -2108,7 +2200,6 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
           rankNum: entry.rank,
           teamName: entry.entryName || '',
           playerName,
-          email: prof?.email || '',
           userId: entry.userId || '',
           total: entry.score,
           payout: payoutByRank[entry.rank] || 0,
@@ -2138,7 +2229,7 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
         for (const w of winners) {
           const prof = profMap[w.userId]
           const name = prof ? `${prof.firstName || ''} ${prof.lastName || ''}`.trim() : w.entryName
-          filtered.push({ year, name, email: prof?.email || '', entryName: w.entryName, score: w.score })
+          filtered.push({ year, name, userId: w.userId || '', entryName: w.entryName, score: w.score })
         }
         filtered.sort((a, b) => b.year - a.year)
         await setDoc(doc(db, 'history', 'greenJackets'), { winners: filtered })
@@ -2260,9 +2351,15 @@ export default function AdminPanel() {
   const { profile } = useAuth()
   const [activeTab, setActiveTab] = useState('Payments')
   const [entries, setEntries] = useState([])
-  const [profiles, setProfiles] = useState([])
+  const [rawProfiles, setProfiles] = useState([])
+  const [contacts, setContacts] = useState({})
   const [settings, setSettings] = useState({})
   const [loading, setLoading] = useState(true)
+  // Emails live in the admin-only contacts collection; merge them back in so the
+  // tabs can keep reading profile.email. Legacy profile.email is the fallback.
+  const profiles = useMemo(
+    () => rawProfiles.map(p => ({ ...p, legacyEmail: !!p.email, email: contacts[p.id] || p.email || '' })),
+    [rawProfiles, contacts])
 
   useEffect(() => {
     const unsubEntries = onSnapshot(collection(db, 'entries'), async snap => {
@@ -2281,10 +2378,15 @@ export default function AdminPanel() {
     const unsubProfiles = onSnapshot(collection(db, 'profiles'), snap => {
       setProfiles(snap.docs.map(d => ({ id: d.id, ...d.data() })))
     })
+    const unsubContacts = onSnapshot(collection(db, 'contacts'), snap => {
+      const map = {}
+      snap.forEach(d => { map[d.id] = d.data().email })
+      setContacts(map)
+    })
     const unsubSettings = onSnapshot(doc(db, 'settings', 'tournament'), snap => {
       if (snap.exists()) setSettings(snap.data())
     })
-    return () => { unsubEntries(); unsubProfiles(); unsubSettings() }
+    return () => { unsubEntries(); unsubProfiles(); unsubContacts(); unsubSettings() }
   }, [])
 
   if (!profile?.isAdmin) return (

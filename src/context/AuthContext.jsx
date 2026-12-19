@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import {
   sendSignInLinkToEmail,
   isSignInWithEmailLink,
@@ -10,7 +10,7 @@ import {
   signInWithPopup,
   signInWithRedirect,
 } from 'firebase/auth'
-import { auth, db, doc, setDoc, serverTimestamp, onSnapshot } from '../lib/firebase'
+import { auth, db, doc, setDoc, updateDoc, deleteField, serverTimestamp, onSnapshot } from '../lib/firebase'
 
 const AuthContext = createContext({})
 
@@ -31,6 +31,8 @@ export const AuthProvider = ({ children }) => {
   // True when the profile listener failed — we must not mistake that for "no profile".
   const [profileError, setProfileError] = useState(false)
 
+  const migratedEmail = useRef(false)
+
   useEffect(() => {
     let profileUnsub = null
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
@@ -49,6 +51,15 @@ export const AuthProvider = ({ children }) => {
         snap => {
           setProfile(snap.exists() ? { id: snap.id, ...snap.data() } : null)
           setProfileError(false)
+          // Legacy profiles stored the email on the member-readable profile doc.
+          // Move it to the private contacts/{uid} doc, once per session.
+          const legacyEmail = snap.exists() && snap.data().email
+          if (legacyEmail && !migratedEmail.current) {
+            migratedEmail.current = true
+            setDoc(doc(db, 'contacts', firebaseUser.uid), { email: legacyEmail, updatedAt: serverTimestamp() })
+              .then(() => updateDoc(doc(db, 'profiles', firebaseUser.uid), { email: deleteField() }))
+              .catch(err => { migratedEmail.current = false; console.error('Email migration failed', err) })
+          }
           setLoading(false)
         },
         () => { setProfileError(true); setLoading(false) },
@@ -106,7 +117,6 @@ export const AuthProvider = ({ children }) => {
     try {
       await setDoc(doc(db, 'profiles', user.uid), {
         uid: user.uid,
-        email: user.email,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         isAdmin: false,
@@ -115,6 +125,9 @@ export const AuthProvider = ({ children }) => {
         inviteCode: (inviteCode || '').trim(),
         createdAt: serverTimestamp(),
       })
+      // Private contact record (profiles are visible to every member)
+      await setDoc(doc(db, 'contacts', user.uid), { email: user.email, updatedAt: serverTimestamp() })
+        .catch(err => console.error('Could not save contact email', err))
       localStorage.removeItem('pendingFirstName')
       localStorage.removeItem('pendingLastName')
       return { error: null }
