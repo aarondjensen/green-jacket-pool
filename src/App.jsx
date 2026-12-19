@@ -189,7 +189,7 @@ function Layout({ children, settings, wentLive, onDismissLive }) {
 }
 
 function AppRoutes() {
-  const { user, loading } = useAuth()
+  const { user, profile, loading } = useAuth()
   const [settings, setSettings] = useState(null) // null until first snapshot
   const [wentLive, setWentLive] = useState(false)
   const wasActive = useRef(null)
@@ -197,7 +197,8 @@ function AppRoutes() {
   // Subscribe only once signed in (rules require auth — a pre-login listener would
   // be rejected and never retried). A false→true flip of isActive announces the
   // tournament start without yanking people off whatever they're doing.
-  const uid = user?.uid
+  // Rules also require a profile (joining) to read pool data, so wait for one.
+  const uid = user && profile ? user.uid : null
   useEffect(() => {
     if (!uid) { wasActive.current = null; return }
     return onSnapshot(doc(db, 'settings', 'tournament'), snap => {
@@ -209,7 +210,7 @@ function AppRoutes() {
     }, () => setSettings({}))
   }, [uid])
 
-  if (loading || (user && settings === null)) return <FullScreen><Spinner className="" /></FullScreen>
+  if (loading || (uid && settings === null)) return <FullScreen><Spinner className="" /></FullScreen>
 
   const tournamentActive = !!settings?.isActive
   const wrap = (page) => (

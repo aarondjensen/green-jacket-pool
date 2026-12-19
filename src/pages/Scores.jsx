@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { db, collection, onSnapshot, doc, getIdToken } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Search, ChevronDown } from 'lucide-react'
-import { fmtRoundCell, computeWorstRoundScores } from '../lib/golfUtils'
+import { fmtRoundCell, computeWorstRoundScores, timeAgo } from '../lib/golfUtils'
 
 const fmtRound = (val) => {
   if (val === null || val === undefined) return '—'
@@ -214,6 +214,7 @@ function Scorecard({ espnId, eventId }) {
             <button
               key={r.number}
               onClick={() => setSelectedRound(r.number)}
+              aria-pressed={r.number === round.number}
               className={`text-xs font-semibold px-2.5 py-1 rounded-full transition-colors ${
                 r.number === round.number
                   ? 'bg-masters-green text-white'
@@ -238,6 +239,11 @@ export default function Scores() {
   const { user } = useAuth()
   const [rawScores, setRawScores] = useState([])
   const [syncMeta, setSyncMeta] = useState(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(t)
+  }, [])
   const [entries, setEntries] = useState([])
   const [search, setSearch] = useState('')
   const [showSearch, setShowSearch] = useState(false)
@@ -504,7 +510,7 @@ export default function Scores() {
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl text-white">Scores</h2>
           {user && myTeamCount > 0 && (
-            <button onClick={() => updateFilter(f => f === 'myteam' ? 'all' : 'myteam')}
+            <button role="switch" aria-checked={filter === 'myteam'} onClick={() => updateFilter(f => f === 'myteam' ? 'all' : 'myteam')}
               className="flex items-center gap-2 text-xs font-semibold text-white/60 transition-colors">
               <span>My Players</span>
               <div className={`w-9 h-5 rounded-full flex items-center transition-colors px-0.5 ${filter === 'myteam' ? 'bg-masters-gold justify-end' : 'bg-white/20 justify-start'}`}>
@@ -514,7 +520,10 @@ export default function Scores() {
           )}
         </div>
         <div className="flex items-center justify-between mt-0.5">
-          <p className="text-white/60 text-xs">{rawScores.length} players · {activeCount} active · {cutCount} cut</p>
+          <p className="text-white/60 text-xs">
+            {rawScores.length} players · {activeCount} active · {cutCount} cut
+            {syncMeta?.lastSync && timeAgo(syncMeta.lastSync, now) ? ` · Updated ${timeAgo(syncMeta.lastSync, now)}` : ''}
+          </p>
           {filter === 'myteam' && (
             <p className="text-white/60 text-xs">{sorted.length} shown</p>
           )}
@@ -528,12 +537,12 @@ export default function Scores() {
           <span />
           <span className="flex items-center gap-1.5 min-w-0">
             {!showSearch && <span>PLAYER</span>}
-            <button onClick={() => { setShowSearch(s => !s); if (showSearch) setSearch('') }}
+            <button aria-label={showSearch ? 'Close player search' : 'Search players'} aria-expanded={showSearch} onClick={() => { setShowSearch(s => !s); if (showSearch) setSearch('') }}
               className={`flex items-center transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/60 hover:text-white/80'}`}>
               <Search size={12} />
             </button>
             {showSearch && (
-              <input value={search} onChange={e => setSearch(e.target.value)} autoFocus
+              <input aria-label="Search players" value={search} onChange={e => setSearch(e.target.value)} autoFocus
                 placeholder="Search..."
                 className="flex-1 min-w-0 bg-transparent border-b border-white/30 text-white placeholder-white/30 focus:outline-none focus:border-masters-gold/70 text-xs py-0.5" />
             )}
@@ -548,12 +557,14 @@ export default function Scores() {
             const isActiveSort = sortCol === col
             return (
               <button key={col} onClick={() => handleSort(col)}
+                aria-label={`Sort by round ${i + 1}${isActiveSort ? `, currently ${sortDir === 'asc' ? 'ascending' : 'descending'}` : ''}`}
                 className={`text-center transition-colors ${isActiveSort ? 'text-masters-gold' : isWorst ? 'text-orange-400' : 'text-white/60 hover:text-white/80'}`}>
                 {label}{isActiveSort ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
               </button>
             )
           })}
           <button onClick={() => handleSort('tot')}
+            aria-label={`Sort by total${sortCol === 'tot' ? `, currently ${sortDir === 'asc' ? 'ascending' : 'descending'}` : ''}`}
             className={`text-right transition-colors ${sortCol === 'tot' ? 'text-masters-gold' : 'text-white/60 hover:text-white/80'}`}>
             TOT{sortCol === 'tot' ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
           </button>
@@ -581,6 +592,7 @@ export default function Scores() {
               )}
               <button
                 onClick={() => setExpandedId(isExpanded ? null : s.id)}
+                aria-expanded={isExpanded}
                 className={`w-full grid items-center px-3 py-2.5 transition-colors text-left border-b border-masters-board-border
                   ${isEven ? 'bg-[#f5f2e9]' : ''}
                   ${isExpanded ? 'bg-masters-green/5' : 'hover:bg-masters-gold/10'}

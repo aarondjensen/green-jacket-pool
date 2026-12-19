@@ -261,7 +261,7 @@ exports.resetTournament = functions.https.onRequest(secured({ adminOnly: true },
   await deleteCollection('entries')
 
   await db.collection('settings').doc('groups').set({
-    groups: [], updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    groups: [], allowedIds: [], maxPicks: 0, updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   })
   await db.collection('settings').doc('syncMeta').set({ lastSync: null, playerCount: 0, eventId: '', source: '' })
   await db.collection('settings').doc('tournament').set({

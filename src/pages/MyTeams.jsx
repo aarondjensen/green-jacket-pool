@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { rosterSaveError } from '../lib/authErrors'
 import { db, collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp } from '../lib/firebase'
 import { useAuth } from '../context/AuthContext'
 import { Plus, Edit3, Save, Trash2, Lock, X, Check, CheckCircle, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
@@ -158,9 +159,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, is
       setTimeout(() => setShowSavedToast(false), 1500)
     } catch (e) {
       console.error('Auto-save failed', e)
-      toast(e.code === 'permission-denied'
-        ? 'Rosters are locked — your last change was not saved.'
-        : "Couldn't save your last change. Check your connection.", 'error')
+      toast(rosterSaveError(e, isLocked), 'error')
     }
   }
 
@@ -203,7 +202,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, is
       }, { merge: true })
       onSaved()
     } catch (err) {
-      setError(err.message)
+      setError(rosterSaveError(err, isLocked))
     }
     setSaving(false)
   }
@@ -359,7 +358,7 @@ function EntryEditor({ entry, entryNumber, userId, groups, onSaved, onCancel, is
       {/* Roster confirmation modal */}
       {showConfirmation && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={() => setShowConfirmation(false)}>
-          <div className="w-full max-w-sm" onClick={e => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Roster complete" className="w-full max-w-sm" onClick={e => e.stopPropagation()}>
             <div className="scoreboard rounded-2xl shadow-2xl px-4 pt-4 pb-4 border-2 border-masters-light">
               {/* Header */}
               <div className="flex items-center justify-between mb-3">
@@ -750,7 +749,7 @@ export default function MyTeams() {
       {/* Delete confirmation modal */}
       {deleteTarget && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={() => setDeleteTarget(null)}>
-          <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Delete team" className="w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
             <div className="p-5">
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">

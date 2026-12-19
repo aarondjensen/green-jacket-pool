@@ -92,11 +92,11 @@ export default function History() {
       {/* Year selector — wraps on mobile */}
       <div className="flex flex-wrap gap-2 mb-4">
         {YEARS.map(year => (
-          <button key={year} onClick={() => setSelectedYear(year)}
+          <button key={year} onClick={() => setSelectedYear(year)} aria-pressed={selectedYear === year}
             className={`px-3 py-1.5 rounded-full text-sm font-bold transition-all
               ${selectedYear === year
                 ? 'bg-masters-gold text-masters-dark'
-                : 'bg-white/10 text-white/50 hover:bg-white/20 hover:text-white'}`}>
+                : 'bg-white/10 text-white/75 hover:bg-white/20 hover:text-white'}`}>
             {year}
           </button>
         ))}
@@ -141,12 +141,12 @@ export default function History() {
             <div className="col-span-2 text-center">$</div>
             <div className="col-span-6 flex items-center gap-1.5 pl-1 min-w-0">
               {!showSearch && <span>Team</span>}
-              <button onClick={() => setShowSearch(s => !s)}
+              <button aria-label={showSearch ? 'Close team search' : 'Search teams'} aria-expanded={showSearch} onClick={() => setShowSearch(s => !s)}
                 className={`flex items-center gap-1 transition-colors flex-shrink-0 ${showSearch ? 'text-masters-gold' : 'text-white/60 hover:text-white/80'}`}>
                 <Search size={12} />
               </button>
               {showSearch && (
-                <input value={search} onChange={e => setSearch(e.target.value)} autoFocus
+                <input aria-label="Search teams" value={search} onChange={e => setSearch(e.target.value)} autoFocus
                   placeholder="Search..."
                   className="flex-1 min-w-0 bg-transparent border-b border-white/30 text-white placeholder-white/30 focus:outline-none focus:border-masters-gold/70 text-xs py-0.5" />
               )}
@@ -170,6 +170,8 @@ export default function History() {
               const entryName = (entry.playerName || '').toLowerCase().trim()
               const teamName = (entry.teamName || '').toLowerCase().trim()
               const entryEmail = (entry.email || '').toLowerCase().trim()
+              if (entry.isGreenJacket) return true
+              if (gj.userId && entry.userId && gj.userId === entry.userId) return true
               if (gjEmail && entryEmail && gjEmail === entryEmail) return true
               if (gjName && (teamName.includes(gjName) || entryName.includes(gjName) || gjName.includes(entryName))) return true
               return false
@@ -180,6 +182,8 @@ export default function History() {
               <div key={entry.id}>
                 <div
                   onClick={() => setExpandedId(isExpanded ? null : entry.id)}
+                  role="button" tabIndex={0} aria-expanded={isExpanded}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpandedId(isExpanded ? null : entry.id) } }}
                   className={`grid grid-cols-12 gap-0 px-3 py-2.5 cursor-pointer hover:bg-masters-gold/10 transition-colors border-b border-masters-board-border
                     ${isExpanded ? '' : 'last:border-0'}
                     ${isEven ? 'bg-white/60' : 'bg-masters-board'}`}

@@ -16,7 +16,7 @@ before(async () => {
 })
 after(async () => { await env.cleanup() })
 
-const profile = (over = {}) => ({ uid: 'u', email: 'u@x.com', firstName: 'A', lastName: 'B', isAdmin: false, hasPaid: false, paidAt: null, inviteCode: '', ...over })
+const profile = (over = {}) => ({ uid: 'u', firstName: 'A', lastName: 'B', isAdmin: false, hasPaid: false, paidAt: null, inviteCode: '', ...over })
 const entry = (uid, n = 1, over = {}) => ({ userId: uid, entryName: 'Team', entryNumber: n, golferIds: ['g_1', 'g_2'], ...over })
 
 beforeEach(async () => {
@@ -27,6 +27,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'profiles', 'member'), profile({ uid: 'member' }))
     await setDoc(doc(db, 'profiles', 'paid'), profile({ uid: 'paid', hasPaid: true }))
     await setDoc(doc(db, 'settings', 'tournament'), { isLocked: false, isActive: false })
+    await setDoc(doc(db, 'settings', 'groups'), { groups: [], allowedIds: ['g_1', 'g_2', 'g_3', 'g_4'], maxPicks: 3 })
   })
 })
 const as = uid => env.authenticatedContext(uid, { email_verified: true }).firestore()
@@ -133,4 +134,30 @@ test('golferScores and settings: members read, only admins write', async () => {
   await assertSucceeds(setDoc(doc(as('admin'), 'golferScores', 'a_b'), { totalScore: -9 }))
   await assertSucceeds(getDoc(doc(as('member'), 'golferScores', 'a_b')))
   await assertFails(setDoc(doc(as('member'), 'settings', 'tournament'), { isLocked: false }))
+})
+
+// ── Roster picks vs configured groups ───────────────────────────────────────
+test('entries: picks must come from the configured groups and respect the roster size', async () => {
+  const ref = id => doc(as('member'), 'entries', 'member_1')
+  await assertFails(setDoc(ref(), entry('member', 1, { golferIds: ['g_1', 'not_a_golfer'] })))
+  await assertFails(setDoc(ref(), entry('member', 1, { golferIds: ['g_1', 'g_2', 'g_3', 'g_4'] })))   // > maxPicks
+  await assertSucceeds(setDoc(ref(), entry('member', 1, { golferIds: ['g_1', 'g_2', 'g_3'] })))
+})
+
+// ── Private contact emails ──────────────────────────────────────────────────
+test('contacts: only the owner and admins can read; owner may only write their own token email', async () => {
+  const mine = uid => doc(as(uid), 'contacts', 'member')
+  const tok = (uid, email) => env.authenticatedContext(uid, { email }).firestore()
+  await assertSucceeds(setDoc(doc(tok('member', 'm@x.com'), 'contacts', 'member'), { email: 'm@x.com' }))
+  await assertFails(setDoc(doc(tok('member', 'm@x.com'), 'contacts', 'member'), { email: 'other@x.com' }))
+  await assertFails(setDoc(doc(tok('paid', 'p@x.com'), 'contacts', 'member'), { email: 'p@x.com' }))
+  await assertSucceeds(getDoc(mine('member')))
+  await assertSucceeds(getDoc(doc(as('admin'), 'contacts', 'member')))
+  await assertFails(getDoc(doc(as('paid'), 'contacts', 'member')))
+})
+test('profiles: email can be removed but not added or changed by the owner', async () => {
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'profiles', 'legacy'), { ...profile({ uid: 'legacy' }), email: 'l@x.com' }))
+  await assertFails(updateDoc(doc(as('legacy'), 'profiles', 'legacy'), { email: 'new@x.com' }))
+  await assertFails(setDoc(doc(as('newbie'), 'profiles', 'newbie'), { ...profile({ uid: 'newbie' }), email: 'n@x.com' }))
+  await assertSucceeds(updateDoc(doc(as('legacy'), 'profiles', 'legacy'), { email: (await import('firebase/firestore')).deleteField() }))
 })

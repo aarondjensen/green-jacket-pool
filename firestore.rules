@@ -19,11 +19,19 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
     }
 
-    // Picks must be a list of distinct ids (extra or repeated picks cannot help a team).
+    // Picks must be a list of distinct ids (extra or repeated picks cannot help a team), all drawn
+    // from the configured groups and no more than the roster needs. The admin writes
+    // settings/groups with `allowedIds` + `maxPicks` (groupsPayload in golfUtils.js); until that doc
+    // is re-saved once, fall back to a plain 20-pick cap. Per-group limits can't be expressed here:
+    // an incomplete roster is shown but unranked.
     function picksOk(d) {
+      let g = get(/databases/$(database)/documents/settings/groups).data;
       return d.golferIds is list
-        && d.golferIds.size() <= 20
-        && d.golferIds.toSet().size() == d.golferIds.size();
+        && d.golferIds.toSet().size() == d.golferIds.size()
+        && (g.get('allowedIds', null) == null
+            ? d.golferIds.size() <= 20
+            : d.golferIds.size() <= g.get('maxPicks', 0)
+              && d.golferIds.toSet().difference(g.allowedIds.toSet()).size() == 0);
     }
 
     // Rosters are locked as soon as the admin locks them or the tournament goes live.
@@ -63,17 +71,34 @@ service cloud.firestore {
         && request.resource.data.get('paidAt', null) == null
         && request.resource.data.get('paymentMethod', null) == null
         && request.resource.data.get('paymentType', '') in ['', null]
+        && !('email' in request.resource.data)   // emails live in contacts/{uid}
         && inviteCodeOk();
 
       allow update: if isAdmin()
         || (signedIn()
             && request.auth.uid == userId
             && !changes(['isAdmin', 'hasPaid', 'paidAt', 'paymentMethod',
-                         'paymentDate', 'paymentType', 'isPastWinner']));
+                         'paymentDate', 'paymentType', 'isPastWinner'])
+            // profiles are readable by every member, so an email may be removed
+            // (migration) but never added or changed here
+            && (!changes(['email']) || !('email' in request.resource.data)));
 
       match /favorites/{entryId} {
         allow read, write: if signedIn() && request.auth.uid == userId;
       }
+    }
+
+    // ── Contacts ───────────────────────────────────────────────────────────────
+    // Private email addresses. Profiles are readable by every member, so the
+    // email is kept here: readable only by its owner and admins.
+    match /contacts/{userId} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == userId);
+      allow create, update: if isAdmin()
+        || (signedIn()
+            && request.auth.uid == userId
+            && request.resource.data.keys().hasOnly(['email', 'updatedAt'])
+            && request.resource.data.email == request.auth.token.email);
+      allow delete: if isAdmin();
     }
 
     // ── Entries ────────────────────────────────────────────────────────────────
@@ -81,7 +106,7 @@ service cloud.firestore {
     // unlocked, at most two per user (doc id = "<uid>_<1|2>"), and may never touch
     // payment fields. Admins can do anything (e.g. fix a roster after lock).
     match /entries/{entryId} {
-      allow read: if signedIn();
+      allow read: if hasProfile();
 
       allow create: if isAdmin()
         || (hasProfile()
@@ -96,7 +121,7 @@ service cloud.firestore {
             && request.resource.data.entryName.size() <= 40);
 
       allow update: if isAdmin()
-        || (signedIn()
+        || (hasProfile()
             && !rostersLocked()
             && resource.data.userId == request.auth.uid
             && request.resource.data.userId == request.auth.uid
@@ -108,12 +133,12 @@ service cloud.firestore {
             && request.resource.data.get('entryNumber', null) == resource.data.get('entryNumber', request.resource.data.get('entryNumber', null)));
 
       allow delete: if isAdmin()
-        || (signedIn() && !rostersLocked() && resource.data.userId == request.auth.uid);
+        || (hasProfile() && !rostersLocked() && resource.data.userId == request.auth.uid);
     }
 
     // ── Scores / settings ──────────────────────────────────────────────────────
     match /golferScores/{golferId} {
-      allow read: if signedIn();
+      allow read: if hasProfile();
       allow write: if isAdmin();
     }
 
@@ -131,23 +156,23 @@ service cloud.firestore {
 
     // Rules OR across matching blocks, so the code doc is excluded here explicitly.
     match /settings/{doc} {
-      allow read: if signedIn() && doc != 'signup';
+      allow read: if hasProfile() && doc != 'signup';
       allow write: if isAdmin();
     }
 
     // ── Collections the app already uses that previously had no rule (= denied) ─
     match /history/{document=**} {
-      allow read: if signedIn();
+      allow read: if hasProfile();
       allow write: if isAdmin();
     }
 
     match /players/{playerId} {
-      allow read: if signedIn();
+      allow read: if hasProfile();
       allow write: if isAdmin();
     }
 
     match /leaderboard/{year} {
-      allow read: if signedIn();
+      allow read: if hasProfile();
       allow write: if isAdmin();
     }
 

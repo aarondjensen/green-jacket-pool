@@ -17,3 +17,13 @@ export function friendlyError(err, fallback = 'Something went wrong. Please try 
   if (!err) return fallback
   return MESSAGES[err.code] || MESSAGES[String(err.code || '').replace('firestore/', '')] || fallback
 }
+
+// Roster save failures. Rules reject for two different reasons, so say which.
+export function rosterSaveError(err, isLocked) {
+  if (err?.code === 'permission-denied') {
+    return isLocked
+      ? 'Rosters are locked — your last change was not saved.'
+      : "That pick isn't allowed. Refresh the page — the pool groups may have changed — and try again."
+  }
+  return "Couldn't save your last change. Check your connection and try again."
+}
