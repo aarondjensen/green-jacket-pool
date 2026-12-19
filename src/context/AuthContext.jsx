@@ -28,12 +28,15 @@ export const AuthProvider = ({ children }) => {
   // `loading` stays true until we know BOTH who the user is and whether they have
   // a profile — otherwise returning users briefly see the "name" form.
   const [loading, setLoading] = useState(true)
+  // True when the profile listener failed — we must not mistake that for "no profile".
+  const [profileError, setProfileError] = useState(false)
 
   useEffect(() => {
     let profileUnsub = null
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       if (profileUnsub) { profileUnsub(); profileUnsub = null }
       setUser(firebaseUser)
+      setProfileError(false)
       if (!firebaseUser) {
         setProfile(null)
         setLoading(false)
@@ -45,9 +48,10 @@ export const AuthProvider = ({ children }) => {
         doc(db, 'profiles', firebaseUser.uid),
         snap => {
           setProfile(snap.exists() ? { id: snap.id, ...snap.data() } : null)
+          setProfileError(false)
           setLoading(false)
         },
-        () => setLoading(false),
+        () => { setProfileError(true); setLoading(false) },
       )
     })
     return () => { unsub(); if (profileUnsub) profileUnsub() }
@@ -127,7 +131,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={{
-      user, profile, loading,
+      user, profile, loading, profileError,
       sendLink, completeSignIn, signInWithGoogle, createProfile,
       signOut, isSignInWithEmailLink,
     }}>

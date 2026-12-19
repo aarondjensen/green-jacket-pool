@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  fieldHasStarted,
   groupsPayload,
   normalizeName, buildScoreMap, buildEspnIdMap, findScore, findScoreByIdOrName,
   mcEffectiveScore, computeTeamScore, rankEntries, isRosterComplete,
@@ -154,5 +155,20 @@ describe('groupsPayload', () => {
   })
   it('empty groups allow no picks', () => {
     expect(groupsPayload([])).toMatchObject({ allowedIds: [], maxPicks: 0 })
+  })
+})
+
+describe('fieldHasStarted', () => {
+  it('false before any scores', () => {
+    expect(fieldHasStarted({}, [{ thru: '9:40 AM' }])).toBe(false)
+  })
+  it('false mid-R1 while players are on the course', () => {
+    expect(fieldHasStarted({ worstRd1: 3 }, [{ thru: '7' }, { thru: '1:10 PM' }])).toBe(false)
+  })
+  it('true between R1 and R2 when nobody is on course', () => {
+    expect(fieldHasStarted({ worstRd1: 3 }, [{ thru: '8:05 AM' }, { thru: 'F' }])).toBe(true)
+  })
+  it('true once round 2 has scores', () => {
+    expect(fieldHasStarted({ worstRd1: 3, worstRd2: 1 }, [{ thru: '4' }])).toBe(true)
   })
 })

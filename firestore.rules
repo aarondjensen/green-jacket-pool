@@ -7,6 +7,13 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // A member is a signed-in user who has joined the pool (has a profile, which
+    // required the invite code). Anyone can create a Firebase Auth account, so
+    // reads of pool data are gated on this, not just on signedIn().
+    function isMember() {
+      return signedIn() && exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
+    }
+
     function isAdmin() {
       return signedIn() &&
         get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.isAdmin == true;
@@ -54,7 +61,7 @@ service cloud.firestore {
     // Admin status and payment state are admin-only: a user must not be able to
     // grant themselves either, at creation or afterwards.
     match /profiles/{userId} {
-      allow read: if signedIn();
+      allow read: if signedIn() && (request.auth.uid == userId || isMember());
 
       allow create: if signedIn()
         && request.auth.uid == userId
@@ -81,10 +88,10 @@ service cloud.firestore {
     // unlocked, at most two per user (doc id = "<uid>_<1|2>"), and may never touch
     // payment fields. Admins can do anything (e.g. fix a roster after lock).
     match /entries/{entryId} {
-      allow read: if signedIn();
+      allow read: if isMember();
 
       allow create: if isAdmin()
-        || (signedIn()
+        || (isMember()
             && !rostersLocked()
             && request.resource.data.userId == request.auth.uid
             && request.resource.data.entryNumber in [1, 2]
@@ -99,7 +106,7 @@ service cloud.firestore {
             && request.resource.data.entryName.size() <= 40);
 
       allow update: if isAdmin()
-        || (signedIn()
+        || (isMember()
             && !rostersLocked()
             && resource.data.userId == request.auth.uid
             && request.resource.data.userId == request.auth.uid
@@ -110,12 +117,12 @@ service cloud.firestore {
                          'paymentType', 'entryNumber']));
 
       allow delete: if isAdmin()
-        || (signedIn() && !rostersLocked() && resource.data.userId == request.auth.uid);
+        || (isMember() && !rostersLocked() && resource.data.userId == request.auth.uid);
     }
 
     // ── Scores / settings ──────────────────────────────────────────────────────
     match /golferScores/{golferId} {
-      allow read: if signedIn();
+      allow read: if isMember();
       allow write: if isAdmin();
     }
 
@@ -127,23 +134,23 @@ service cloud.firestore {
     }
 
     match /settings/{doc} {
-      allow read: if signedIn();
+      allow read: if isMember();
       allow write: if isAdmin();
     }
 
     // ── Collections the app already uses that previously had no rule (= denied) ─
     match /history/{document=**} {
-      allow read: if signedIn();
+      allow read: if isMember();
       allow write: if isAdmin();
     }
 
     match /players/{playerId} {
-      allow read: if signedIn();
+      allow read: if isMember();
       allow write: if isAdmin();
     }
 
     match /leaderboard/{year} {
-      allow read: if signedIn();
+      allow read: if isMember();
       allow write: if isAdmin();
     }
 

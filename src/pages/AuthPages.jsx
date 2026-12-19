@@ -37,7 +37,7 @@ export const AuthCard = ({ children }) => (
     <div className="w-full bg-masters-dark/80 backdrop-blur-md rounded-2xl border border-white/10 shadow-2xl p-6">
       {children}
     </div>
-    <p className="text-center text-xs text-white/50 mt-5">Members Only</p>
+    <p className="text-center text-xs text-white/70 mt-5">Members Only</p>
   </div>
 )
 

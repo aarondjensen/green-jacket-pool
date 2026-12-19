@@ -323,7 +323,7 @@ export default function Stats() {
   if (!isActive) return (
     <div className="max-w-2xl mx-auto text-center py-20">
       <img src="/favicon-96x96.png" alt="jacket" className="w-16 h-16 mx-auto mb-4 opacity-40" />
-      <p className="text-white/50 text-lg font-display">Stats Hidden</p>
+      <p className="text-white/75 text-lg font-display">Stats Hidden</p>
       <p className="text-white/55 text-sm mt-2">Pool stats will be revealed when the tournament begins</p>
     </div>
   )

@@ -6,7 +6,7 @@ import { Search, Star, Clock, Users, ChevronDown, Crosshair, HelpCircle } from '
 import {
   buildScoreMap, buildEspnIdMap,
   computeWorstRoundScores, rankEntries, computePrizePool, payoutBaseAmounts, payoutsByRank,
-  fmtScore, scoreColor
+  fmtScore, scoreColor, fieldHasStarted, timeAgo
 } from '../lib/golfUtils'
 
 // Small green jacket icon for past winners
@@ -61,16 +61,6 @@ const computeHolesLeft = (players, syncMeta) => {
     // Nothing indicates they've started — full 72 remain
     return total + 72
   }, 0)
-}
-
-// "Updated X min ago" helper. `now` is passed in so the label ticks on its own.
-const timeAgo = (timestamp, now) => {
-  if (!timestamp?.toDate) return null
-  const diff = Math.max(0, Math.floor((now - timestamp.toDate().getTime()) / 1000))
-  if (diff < 60) return 'Just now'
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
-  return timestamp.toDate().toLocaleDateString()
 }
 
 const MC_RULE_TEXT = {
@@ -148,6 +138,7 @@ export default function Leaderboard() {
   const espnIdMap = useMemo(() => buildEspnIdMap(rawScores), [rawScores])
 
   const worstRoundScores = useMemo(() => computeWorstRoundScores(syncMeta, rawScores), [syncMeta, rawScores])
+  const fieldStarted = useMemo(() => fieldHasStarted(syncMeta, rawScores), [syncMeta, rawScores])
 
   const countingCount = settings.countingPlayers || 6
   const mcPenaltyRule = settings.mcPenaltyRule || 'worstPlusOne'
@@ -466,7 +457,7 @@ export default function Leaderboard() {
 
                             // Score line: show for anyone who has started the tournament
                             // hasStarted from Firestore is preferred; fall back to round data signals
-                            const started = p.hasStarted
+                            const started = p.hasStarted || (fieldStarted && !!p.thru && p.thru !== '-')
                               || /^\d+$/.test(p.thru)
                               || p.rd1 !== 0 || p.rd2 !== 0 || p.rd3 !== 0 || p.rd4 !== 0
                             const scoreDisplay = isMC

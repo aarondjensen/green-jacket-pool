@@ -366,6 +366,18 @@ export function isRosterComplete(golferIds, groups) {
   })
 }
 
+// ── Between-rounds detection ─────────────────────────────────────────────────
+// The sync no longer writes hasStarted/roundsPlayed, so a golfer who finished a
+// round at even par and is waiting on a tee time looks identical to one who
+// hasn't played at all. Once the field has moved past R1 (round 2 has scores),
+// or R1 has scores and nobody is on the course, every active golfer has started.
+export function fieldHasStarted(syncMeta, rawScores) {
+  if (syncMeta?.worstRd2 != null) return true
+  if (syncMeta?.worstRd1 == null) return false
+  const anyOnCourse = (rawScores || []).some(s => !s.isCut && !s.isWD && /^\d+$/.test(s.thru) && s.thru !== '0')
+  return !anyOnCourse
+}
+
 // ── settings/groups document ─────────────────────────────────────────────────
 // Firestore rules validate roster picks against `allowedIds` / `maxPicks`, so
 // every write of settings/groups must go through this.
@@ -436,4 +448,15 @@ export function payoutsByRank(rankedEntries, baseAmounts) {
     if (combined > 0) map[r] = Math.round(combined / ties)
   })
   return map
+}
+
+// "Updated X min ago" helper for Firestore Timestamps. `now` is passed in so
+// the label can tick on its own.
+export function timeAgo(timestamp, now) {
+  if (!timestamp?.toDate) return null
+  const diff = Math.max(0, Math.floor((now - timestamp.toDate().getTime()) / 1000))
+  if (diff < 60) return 'Just now'
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
+  return timestamp.toDate().toLocaleDateString()
 }
