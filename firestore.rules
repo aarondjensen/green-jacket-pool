@@ -117,15 +117,21 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Public (unauthenticated) read of the invite code is intentional: it's the
-    // registration gate. The same code is enforced on profile creation above.
+    // The invite code itself is admin-only: nobody can read it, they can only try it (the profile
+    // create rule above checks it server-side). The join form only needs to know whether a code
+    // is required, which lives in a separate public doc holding no secret.
     match /settings/signup {
+      allow read, write: if isAdmin();
+    }
+
+    match /settings/signupGate {
       allow read: if true;
       allow write: if isAdmin();
     }
 
+    // Rules OR across matching blocks, so the code doc is excluded here explicitly.
     match /settings/{doc} {
-      allow read: if signedIn();
+      allow read: if signedIn() && doc != 'signup';
       allow write: if isAdmin();
     }
 

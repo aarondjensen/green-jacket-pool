@@ -163,6 +163,18 @@ function progressFields(p, format = formatTeeTime) {
     const real = (p.linescores || []).slice(0, out.completedRounds).map(l => toParInt(l?.toPar))
     real.forEach((v, i) => { if (v !== null) out[`rd${i + 1}`] = v })
   } else if (isCut) out.completedRounds = 2
+  // Round 4 must not show a score before round 4 is played. computeEventScores back-calculates
+  // rd4 = total - rd1 - rd2 - rd3, so while an earlier round is still in progress (its feed entry is blank
+  // but the total already includes it) the in-progress score would land in rd4. Active golfers only:
+  // that residual belongs to the first round without a score entry.
+  if (!isCut && !isWD && roundsPlayed < 3 && p.totalScore !== null && p.totalScore !== undefined) {
+    const known = (p.linescores || []).slice(0, roundsPlayed).reduce((a, l) => a + (toParInt(l?.toPar) ?? 0), 0)
+    const residual = p.totalScore - known
+    if (residual !== 0) {
+      out[`rd${roundsPlayed + 1}`] = residual
+      out.rd4 = 0
+    }
+  }
   if (!isCut && !isWD && p.phase === 'pre' && p.teeTime) {
     const next = roundsPlayed + 1
     if (next >= 1 && next <= 4) out[`teeTime${next}`] = format(p.teeTime)

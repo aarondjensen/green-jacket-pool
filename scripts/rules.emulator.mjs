@@ -66,9 +66,22 @@ test('a member cannot change admin/payment fields on their own profile; admin ca
   }
   await assertSucceeds(updateDoc(doc(as('admin'), 'profiles', 'member'), { hasPaid: true, paymentType: 'cash' }))
 })
-test('the sign-up code is readable without signing in (the join form needs it)', async () => {
+test('the invite code itself is admin-only; whether one is required is public', async () => {
   await setCode('Masters')
-  await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'settings', 'signup')))
+  const anon = env.unauthenticatedContext().firestore()
+  await assertFails(getDoc(doc(anon, 'settings', 'signup')))
+  await assertFails(getDoc(doc(as('stranger'), 'settings', 'signup')))
+  await assertFails(getDoc(doc(as('member'), 'settings', 'signup')))
+  await assertSucceeds(getDoc(doc(as('admin'), 'settings', 'signup')))
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'settings', 'signupGate'), { required: true }))
+  assert.equal((await assertSucceeds(getDoc(doc(anon, 'settings', 'signupGate')))).data().required, true)
+  await assertFails(setDoc(doc(as('member'), 'settings', 'signupGate'), { required: false }))
+  await assertSucceeds(setDoc(doc(as('admin'), 'settings', 'signupGate'), { required: false }))
+})
+test('the code still gates joining even though nobody can read it', async () => {
+  await setCode('Masters')
+  await assertFails(setDoc(doc(as('n'), 'profiles', 'n'), profile({ inviteCode: 'guess' })))
+  await assertSucceeds(setDoc(doc(as('n'), 'profiles', 'n'), profile({ inviteCode: 'masters' })))
 })
 
 // ── Entries ─────────────────────────────────────────────────────────────────

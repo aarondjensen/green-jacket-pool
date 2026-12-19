@@ -20,7 +20,7 @@ test('between rounds: started, rounds played, next tee time (even par counts as 
 })
 
 test('on course: no tee time field', () => {
-  const f = progressFields(P({ phase: 'in', holes: 7, teeTime: 'X', linescores: ls('-3', '+1', '-', '-') }), fmt)
+  const f = progressFields(P({ phase: 'in', holes: 7, teeTime: 'X', totalScore: -2, linescores: ls('-3', '+1', '-', '-') }), fmt)
   assert.deepEqual(f, { hasStarted: true, roundsPlayed: 2 })
 })
 
@@ -58,6 +58,27 @@ test('league rule examples: WD on hole 17 of R1 loses all four rounds; WD after 
   assert.equal(out['Second Rd'].rd3, penalty('Second Rd').rd3)
   assert.equal(out['After Two'].completedRounds, 2)
   assert.equal([out['After Two'].rd1, out['After Two'].rd2].join(), '-1,3')
+})
+
+test('round 4 stays at 0 while an earlier round is in progress (in-progress score lands in that round)', () => {
+  const players = [
+    // R1 -1 done, R2 in progress with no entry yet: total already -3
+    P({ name: 'Mid Two', phase: 'in', holes: 9, totalScore: -3, linescores: ls('-1', '-', '-', '-') }),
+    // R1+R2 done (-1, -2), R3 in progress, entry blank: total -6
+    P({ name: 'Mid Three', phase: 'in', holes: 5, totalScore: -6, linescores: ls('-1', '-2', '-', '-') }),
+    // R3 done, R4 in progress, entry blank: this IS round 4
+    P({ name: 'Mid Four', phase: 'in', holes: 5, totalScore: -9, linescores: ls('-1', '-2', '-3', '-') }),
+    // consistent feed: nothing to move
+    P({ name: 'Steady', phase: 'post', holes: 18, totalScore: -3, linescores: ls('-1', '-2', '-', '-') }),
+  ]
+  const { docs } = computeEventScores(players)
+  const out = Object.fromEntries(withProgress(docs, players, fmt).map(d => [d.data.fullName, d.data]))
+  const rds = n => [out[n].rd1, out[n].rd2, out[n].rd3, out[n].rd4].join()
+  assert.equal(rds('Mid Two'), '-1,-2,0,0')
+  assert.equal(rds('Mid Three'), '-1,-2,-3,0')
+  assert.equal(rds('Mid Four'), '-1,-2,-3,-3')
+  assert.equal(rds('Steady'), '-1,-2,0,0')
+  for (const n of Object.keys(out)) assert.equal(out[n].totalScore, players.find(p => p.name === n).totalScore, 'total is never changed')
 })
 
 test('withProgress leaves every audited field untouched, over the whole recorded corpus', () => {

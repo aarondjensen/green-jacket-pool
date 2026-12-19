@@ -1788,8 +1788,9 @@ function SetupTab({ settings, entries, profiles }) {
     setForm(prev => ({ ...prev, ...settings }))
   }, [settings])
 
-  // The invite code lives in settings/signup (readable before sign-in, enforced by
-  // the Firestore rules) — never in settings/tournament, which every member can read.
+  // The invite code lives in settings/signup (admin-only to read; the Firestore rules check it when a
+  // profile is created) — never in settings/tournament, which every member can read. The join form
+  // reads only settings/signupGate = { required }, a public yes/no that is kept in step with the code.
   const [signupLoaded, setSignupLoaded] = useState(false)
   useEffect(() => {
     let cancelled = false
@@ -1797,6 +1798,13 @@ function SetupTab({ settings, entries, profiles }) {
       if (cancelled) return
       // Fall back to a legacy code still stored on the tournament doc
       if (snap.exists()) setForm(prev => ({ ...prev, inviteCode: snap.data().inviteCode || '' }))
+      // Publish the yes/no for the join form (also migrates a code set before the gate doc existed).
+      const required = !!(snap.exists() && (snap.data().inviteCode || '').trim())
+      getDoc(doc(db, 'settings', 'signupGate')).then(g => {
+        if (!g.exists() || g.data().required !== required) {
+          return setDoc(doc(db, 'settings', 'signupGate'), { required, updatedAt: serverTimestamp() })
+        }
+      }).catch(() => {})
       setSignupLoaded(true)
     }).catch(() => { if (!cancelled) setSignupLoaded(true) })
     return () => { cancelled = true }
@@ -1814,6 +1822,7 @@ function SetupTab({ settings, entries, profiles }) {
       }, { merge: true })
       if (signupLoaded) {
         await setDoc(doc(db, 'settings', 'signup'), { inviteCode: (inviteCode || '').trim(), updatedAt: serverTimestamp() }, { merge: true })
+        await setDoc(doc(db, 'settings', 'signupGate'), { required: !!(inviteCode || '').trim(), updatedAt: serverTimestamp() })
       }
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)

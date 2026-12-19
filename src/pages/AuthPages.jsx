@@ -61,20 +61,22 @@ export function ProfileGate({ user, profile }) {
     lastName: profile?.lastName || localStorage.getItem('pendingLastName') || (user.displayName || '').split(' ').slice(1).join(' ') || '',
     inviteCode: '',
   })
-  const [codeRequired, setCodeRequired] = useState(false)
+  // null = unknown (gate doc not published yet): show the field but don't insist on it; the server decides.
+  const [codeRequired, setCodeRequired] = useState(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const { signOut } = useAuth()
 
+  // Only a public yes/no is readable here; the code itself never leaves the server.
   useEffect(() => {
     if (!isNew) return
-    getDoc(doc(db, 'settings', 'signup'))
-      .then(snap => setCodeRequired(!!snap.exists() && !!snap.data().inviteCode))
-      .catch(() => setCodeRequired(false))
+    getDoc(doc(db, 'settings', 'signupGate'))
+      .then(snap => setCodeRequired(snap.exists() ? !!snap.data().required : null))
+      .catch(() => setCodeRequired(null))
   }, [isNew])
 
   const set = (k) => (e) => setForm(p => ({ ...p, [k]: e.target.value }))
-  const ready = form.firstName.trim() && form.lastName.trim() && (!codeRequired || form.inviteCode.trim())
+  const ready = form.firstName.trim() && form.lastName.trim() && (codeRequired !== true || form.inviteCode.trim())
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -117,11 +119,11 @@ export function ProfileGate({ user, profile }) {
                 className={inputClass} placeholder="Last" required maxLength={20} autoComplete="family-name" />
             </div>
           </div>
-          {isNew && codeRequired && (
+          {isNew && codeRequired !== false && (
             <div>
               <label htmlFor="pg-code" className={labelClass}>Invite Code</label>
               <input id="pg-code" type="text" value={form.inviteCode} onChange={set('inviteCode')}
-                className={inputClass} placeholder="Ask the pool admin" required autoComplete="off" />
+                className={inputClass} placeholder="Ask the pool admin" required={codeRequired === true} autoComplete="off" />
             </div>
           )}
           {error && <p role="alert" className={errorClass}>{error}</p>}
