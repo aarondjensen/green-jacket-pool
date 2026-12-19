@@ -10,7 +10,7 @@ import {
   signInWithPopup,
   signInWithRedirect,
 } from 'firebase/auth'
-import { auth, db, doc, setDoc, updateDoc, deleteField, serverTimestamp, onSnapshot } from '../lib/firebase'
+import { auth, db, doc, setDoc, getDoc, updateDoc, deleteField, serverTimestamp, onSnapshot } from '../lib/firebase'
 
 const AuthContext = createContext({})
 
@@ -28,9 +28,11 @@ export const AuthProvider = ({ children }) => {
   // `loading` stays true until we know BOTH who the user is and whether they have
   // a profile — otherwise returning users briefly see the "name" form.
   const [loading, setLoading] = useState(true)
-  // True when the profile listener failed — we must not mistake that for "no profile".
+  // True when the profile could not be read (offline, rules, outage). That is NOT the same as
+  // "no profile yet": showing the join form then would let an existing member (or the admin)
+  // overwrite their own profile.
   const [profileError, setProfileError] = useState(false)
-
+  const [retryTick, setRetryTick] = useState(0)
   const migratedEmail = useRef(false)
 
   useEffect(() => {
@@ -38,13 +40,13 @@ export const AuthProvider = ({ children }) => {
     const unsub = onAuthStateChanged(auth, (firebaseUser) => {
       if (profileUnsub) { profileUnsub(); profileUnsub = null }
       setUser(firebaseUser)
-      setProfileError(false)
       if (!firebaseUser) {
         setProfile(null)
         setLoading(false)
         return
       }
       setLoading(true)
+      setProfileError(false)
       // Real-time listener — updates instantly when an admin changes payment status etc.
       profileUnsub = onSnapshot(
         doc(db, 'profiles', firebaseUser.uid),
@@ -66,7 +68,9 @@ export const AuthProvider = ({ children }) => {
       )
     })
     return () => { unsub(); if (profileUnsub) profileUnsub() }
-  }, [])
+  }, [retryTick])
+
+  const retryProfile = () => setRetryTick(n => n + 1)
 
   // ── Email magic link ──────────────────────────────────────────────────────
   // firstName/lastName are remembered on this device so the join step can prefill.
@@ -115,16 +119,23 @@ export const AuthProvider = ({ children }) => {
   const createProfile = async ({ firstName, lastName, inviteCode }) => {
     if (!user) return { error: new Error('Not signed in') }
     try {
-      await setDoc(doc(db, 'profiles', user.uid), {
-        uid: user.uid,
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        isAdmin: false,
-        hasPaid: false,
-        paidAt: null,
-        inviteCode: (inviteCode || '').trim(),
-        createdAt: serverTimestamp(),
-      })
+      const ref = doc(db, 'profiles', user.uid)
+      // Never overwrite an existing profile: that would reset admin / payment state.
+      const existing = await getDoc(ref)
+      if (existing.exists()) {
+        await updateDoc(ref, { firstName: firstName.trim(), lastName: lastName.trim() })
+      } else {
+        await setDoc(ref, {
+          uid: user.uid,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          isAdmin: false,
+          hasPaid: false,
+          paidAt: null,
+          inviteCode: (inviteCode || '').trim(),
+          createdAt: serverTimestamp(),
+        })
+      }
       // Private contact record (profiles are visible to every member)
       await setDoc(doc(db, 'contacts', user.uid), { email: user.email, updatedAt: serverTimestamp() })
         .catch(err => console.error('Could not save contact email', err))
@@ -144,7 +155,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={{
-      user, profile, loading, profileError,
+      user, profile, loading, profileError, retryProfile,
       sendLink, completeSignIn, signInWithGoogle, createProfile,
       signOut, isSignInWithEmailLink,
     }}>

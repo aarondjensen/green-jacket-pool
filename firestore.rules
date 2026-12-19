@@ -7,16 +7,31 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // A member is a signed-in user who has joined the pool (has a profile, which
-    // required the invite code). Anyone can create a Firebase Auth account, so
-    // reads of pool data are gated on this, not just on signedIn().
-    function isMember() {
-      return signedIn() && exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
-    }
-
     function isAdmin() {
       return signedIn() &&
         get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.isAdmin == true;
+    }
+
+    // Joined = has a profile. The invite code is enforced when the profile is created, so anything
+    // that exposes other members' data or lets someone enter the pool requires one. A person who
+    // signs in (Google / email link) but skips the join form gets nothing.
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
+    }
+
+    // Picks must be a list of distinct ids (extra or repeated picks cannot help a team), all drawn
+    // from the configured groups and no more than the roster needs. The admin writes
+    // settings/groups with `allowedIds` + `maxPicks` (groupsPayload in golfUtils.js); until that doc
+    // is re-saved once, fall back to a plain 20-pick cap. Per-group limits can't be expressed here:
+    // an incomplete roster is shown but unranked.
+    function picksOk(d) {
+      let g = get(/databases/$(database)/documents/settings/groups).data;
+      return d.golferIds is list
+        && d.golferIds.toSet().size() == d.golferIds.size()
+        && (g.get('allowedIds', null) == null
+            ? d.golferIds.size() <= 20
+            : d.golferIds.size() <= g.get('maxPicks', 0)
+              && d.golferIds.toSet().difference(g.allowedIds.toSet()).size() == 0);
     }
 
     // Rosters are locked as soon as the admin locks them or the tournament goes live.
@@ -30,21 +45,6 @@ service cloud.firestore {
     // Unchanged values are not "affected", so clients may keep echoing them back.
     function changes(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
-    }
-
-    // Roster picks: a list of unique golfer ids, all drawn from the configured
-    // groups and no more than the roster needs. Admin writes settings/groups with
-    // `allowedIds` + `maxPicks` (see groupsPayload in golfUtils.js). Until the
-    // admin re-saves groups once, fall back to a plain 20-pick cap.
-    // Per-group limits aren't expressible here; incomplete rosters are unranked.
-    function golferIdsOk(ids) {
-      let g = get(/databases/$(database)/documents/settings/groups).data;
-      return ids is list
-        && ids.toSet().size() == ids.size()
-        && (g.get('allowedIds', null) == null
-            ? ids.size() <= 20
-            : ids.size() <= g.get('maxPicks', 0)
-              && ids.toSet().difference(g.allowedIds.toSet()).size() == 0);
     }
 
     // Invite code gate. If the admin has configured a code in settings/signup,
@@ -61,7 +61,7 @@ service cloud.firestore {
     // Admin status and payment state are admin-only: a user must not be able to
     // grant themselves either, at creation or afterwards.
     match /profiles/{userId} {
-      allow read: if signedIn() && (request.auth.uid == userId || isMember());
+      allow read: if signedIn() && (request.auth.uid == userId || hasProfile());
 
       allow create: if signedIn()
         && request.auth.uid == userId
@@ -70,6 +70,7 @@ service cloud.firestore {
         && request.resource.data.get('isPastWinner', false) == false
         && request.resource.data.get('paidAt', null) == null
         && request.resource.data.get('paymentMethod', null) == null
+        && request.resource.data.get('paymentType', '') in ['', null]
         && !('email' in request.resource.data)   // emails live in contacts/{uid}
         && inviteCodeOk();
 
@@ -105,69 +106,73 @@ service cloud.firestore {
     // unlocked, at most two per user (doc id = "<uid>_<1|2>"), and may never touch
     // payment fields. Admins can do anything (e.g. fix a roster after lock).
     match /entries/{entryId} {
-      allow read: if isMember();
+      allow read: if hasProfile();
 
       allow create: if isAdmin()
-        || (isMember()
+        || (hasProfile()
             && !rostersLocked()
             && request.resource.data.userId == request.auth.uid
             && request.resource.data.entryNumber in [1, 2]
             && entryId == request.auth.uid + '_' + string(request.resource.data.entryNumber)
             && request.resource.data.get('hasPaid', false) == false
-            && request.resource.data.get('paidAt', null) == null
-            && request.resource.data.get('paymentType', '') == ''
-            && request.resource.data.get('paymentMethod', null) == null
-            && request.resource.data.get('paymentDate', null) == null
-            && golferIdsOk(request.resource.data.golferIds)
+            && !request.resource.data.keys().hasAny(['paidAt', 'paymentMethod', 'paymentDate', 'paymentType'])
+            && picksOk(request.resource.data)
             && request.resource.data.entryName is string
             && request.resource.data.entryName.size() <= 40);
 
       allow update: if isAdmin()
-        || (isMember()
+        || (hasProfile()
             && !rostersLocked()
             && resource.data.userId == request.auth.uid
             && request.resource.data.userId == request.auth.uid
-            && golferIdsOk(request.resource.data.golferIds)
+            && picksOk(request.resource.data)
             && request.resource.data.entryName is string
             && request.resource.data.entryName.size() <= 40
-            && !changes(['hasPaid', 'paidAt', 'paymentMethod', 'paymentDate',
-                         'paymentType', 'entryNumber']));
+            && !changes(['hasPaid', 'paidAt', 'paymentMethod', 'paymentDate', 'paymentType'])
+            // entryNumber is fixed once set (an entry saved before it existed may gain it once).
+            && request.resource.data.get('entryNumber', null) == resource.data.get('entryNumber', request.resource.data.get('entryNumber', null)));
 
       allow delete: if isAdmin()
-        || (isMember() && !rostersLocked() && resource.data.userId == request.auth.uid);
+        || (hasProfile() && !rostersLocked() && resource.data.userId == request.auth.uid);
     }
 
     // ── Scores / settings ──────────────────────────────────────────────────────
     match /golferScores/{golferId} {
-      allow read: if isMember();
+      allow read: if hasProfile();
       allow write: if isAdmin();
     }
 
-    // Public (unauthenticated) read of the invite code is intentional: it's the
-    // registration gate. The same code is enforced on profile creation above.
+    // The invite code itself is admin-only: nobody can read it, they can only try it (the profile
+    // create rule above checks it server-side). The join form only needs to know whether a code
+    // is required, which lives in a separate public doc holding no secret.
     match /settings/signup {
+      allow read, write: if isAdmin();
+    }
+
+    match /settings/signupGate {
       allow read: if true;
       allow write: if isAdmin();
     }
 
+    // Rules OR across matching blocks, so the code doc is excluded here explicitly.
     match /settings/{doc} {
-      allow read: if isMember();
+      allow read: if hasProfile() && doc != 'signup';
       allow write: if isAdmin();
     }
 
     // ── Collections the app already uses that previously had no rule (= denied) ─
     match /history/{document=**} {
-      allow read: if isMember();
+      allow read: if hasProfile();
       allow write: if isAdmin();
     }
 
     match /players/{playerId} {
-      allow read: if isMember();
+      allow read: if hasProfile();
       allow write: if isAdmin();
     }
 
     match /leaderboard/{year} {
-      allow read: if isMember();
+      allow read: if hasProfile();
       allow write: if isAdmin();
     }
 

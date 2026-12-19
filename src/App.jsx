@@ -22,19 +22,21 @@ const Spinner = ({ className = 'h-64' }) => (
 )
 
 function ProtectedRoute({ children }) {
-  const { user, profile, loading, profileError, signOut } = useAuth()
+  const { user, profile, loading, profileError, retryProfile } = useAuth()
   if (loading) return <FullScreen><Spinner className="" /></FullScreen>
   if (!user) return <Navigate to="/login" replace />
-  if (profileError && !profile) return (
-    <FullScreen>
-      <div role="alert" className="text-center text-white max-w-xs">
-        <p className="font-display text-lg mb-2">Can't load your profile</p>
-        <p className="text-white/70 text-sm mb-4">Check your connection and try again.</p>
-        <button onClick={() => window.location.reload()} className="bg-masters-gold text-masters-dark px-5 py-2.5 rounded-xl font-bold text-sm mr-2">Retry</button>
-        <button onClick={signOut} className="text-white/70 text-sm underline">Sign out</button>
-      </div>
-    </FullScreen>
-  )
+  // Could not read the profile: ask to retry rather than showing the join form to an existing member.
+  if (profileError && !profile) {
+    return (
+      <FullScreen>
+        <div className="text-center px-6 max-w-sm">
+          <p className="text-white font-semibold mb-1">Couldn't load your account</p>
+          <p className="text-white/60 text-sm mb-4">Check your connection and try again.</p>
+          <button onClick={retryProfile} className="px-5 py-2.5 rounded-xl bg-masters-gold text-masters-dark font-bold text-sm">Try again</button>
+        </div>
+      </FullScreen>
+    )
+  }
   if (!profile?.firstName || !profile?.lastName) return <ProfileGate user={user} profile={profile} />
   return children
 }
@@ -195,7 +197,7 @@ function AppRoutes() {
   // Subscribe only once signed in (rules require auth — a pre-login listener would
   // be rejected and never retried). A false→true flip of isActive announces the
   // tournament start without yanking people off whatever they're doing.
-  // Rules also require a profile (membership) to read pool data, so wait for one.
+  // Rules also require a profile (joining) to read pool data, so wait for one.
   const uid = user && profile ? user.uid : null
   useEffect(() => {
     if (!uid) { wasActive.current = null; return }

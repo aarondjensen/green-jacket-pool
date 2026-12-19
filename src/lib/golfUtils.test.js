@@ -73,6 +73,16 @@ describe('mcEffectiveScore', () => {
   it('skips penalty for rounds that have not started', () => {
     expect(mcEffectiveScore(cut, { rd1: 4, rd2: 6, rd3: null, rd4: null }, 'worstPlusOne')).toBe(3)
   })
+  it('league rule: WD on hole 17 of R1 takes the missed-cut penalty for all four rounds', () => {
+    const wd = { isWD: true, rd1: 9, rd2: 9, rd3: 9, rd4: 9, completedRounds: 0 }
+    const w = { rd1: 3, rd2: 4, rd3: 5, rd4: 6 }
+    expect(mcEffectiveScore(wd, w, 'worstPlusOne')).toBe(4 + 5 + 6 + 7)
+  })
+  it('league rule: WD after 1 hole of R2 keeps R1 and takes the penalty for R2-R4', () => {
+    const wd = { isWD: true, rd1: -2, rd2: 9, rd3: 9, rd4: 9, completedRounds: 1 }
+    const w = { rd1: 3, rd2: 4, rd3: 5, rd4: 6 }
+    expect(mcEffectiveScore(wd, w, 'worstPlusOne')).toBe(-2 + 5 + 6 + 7)
+  })
   it('throws out a partial WD round', () => {
     const wd = { isWD: true, rd1: 0, rd2: 1, rd3: 5, completedRounds: 2 }
     expect(mcEffectiveScore(wd, worst, 'worstPlusOne')).toBe(1 + 9 + 10)
@@ -121,6 +131,14 @@ describe('ranking & payouts', () => {
     const list = [{ hasPaid: true }, { hasPaid: false }, { hasPaid: true }]
     expect(computePrizePool({ entryFee: 20 }, list)).toBe(60)
     expect(computePrizePool({ entryFee: 20, prizePoolBasis: 'paid' }, list)).toBe(40)
+  })
+  it('computeTeamScore ignores repeated picks and extras beyond picksPerGroup', () => {
+    const one = computeTeamScore(['1_a', '2_c'], groups, sm, im, 2, wr, 'worstPlusOne')
+    expect(computeTeamScore(['1_a', '1_a', '2_c'], groups, sm, im, 3, wr, 'worstPlusOne').players).toHaveLength(2)
+    expect(computeTeamScore(['1_a', '1_a', '2_c'], groups, sm, im, 3, wr, 'worstPlusOne').score).toBe(one.score)
+    // second pick from a one-pick group is dropped (first listed pick wins)
+    const extra = computeTeamScore(['2_d', '1_a', '1_b', '2_c'], groups, sm, im, 4, wr, 'worstPlusOne')
+    expect(extra.players.map(p => p.id).sort()).toEqual(['1_a', '2_d'])
   })
   it('computeTeamScore counts the best N', () => {
     const { score } = computeTeamScore(['1_a', '1_b', '2_c'], groups, sm, im, 2, wr, 'worstPlusOne')

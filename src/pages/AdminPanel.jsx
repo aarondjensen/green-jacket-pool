@@ -1,12 +1,11 @@
 import { useState, useEffect, useMemo } from 'react'
 import { db, collection, doc, onSnapshot, setDoc, serverTimestamp, getDocs, writeBatch, getDoc, deleteField, getIdToken } from '../lib/firebase'
-
-const FUNCTIONS_URL = 'https://us-central1-green-jacket-pool.cloudfunctions.net'
 import { useFeedback } from '../components/Feedback'
 import { useAuth } from '../context/AuthContext'
 
 // Shared golf data service (same one SFGL and Fantasy Hackers use)
 const GOLF_DATA_URL = import.meta.env.VITE_GOLF_DATA_URL || 'https://golf-data-chi.vercel.app'
+const SYNC_URL = 'https://us-central1-green-jacket-pool.cloudfunctions.net/syncScores'
 import { Save, CheckCircle, Search, Edit2, X, AlertTriangle, RefreshCw, Clock, Plus, Trash2, ChevronDown, ChevronUp, Archive } from 'lucide-react'
 import {
   buildScoreMap, buildEspnIdMap,
@@ -871,18 +870,18 @@ function ScoresTab() {
   }
 
 
-  // Runs the same server-side sync as the scheduler (functions/scoring.js), so a
-  // manual sync can never disagree with the scheduled one.
+  // One scoring engine: this calls the same audited server function the live schedule uses
+  // (functions/scoring.js), so a manual sync and the automatic one can never disagree.
   const handleSync = async () => {
     setSyncing(true)
     try {
       const token = await getIdToken()
-      const resp = await fetch(`${FUNCTIONS_URL}/syncScores?eventId=${encodeURIComponent(espnEventId)}`, {
+      const resp = await fetch(`${SYNC_URL}?eventId=${encodeURIComponent(espnEventId)}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
       const json = await resp.json().catch(() => ({}))
-      if (!resp.ok || json.success === false) throw new Error(json.error || `HTTP ${resp.status}`)
-      toast(json.updated ? `Synced ${json.updated} players` : (json.message || 'No scores yet'), json.updated ? 'success' : 'info')
+      if (!resp.ok || json.success === false) throw new Error(json.error || `Server returned ${resp.status}`)
+      if (!json.updated) toast(json.message || 'No scores yet — tournament may not have started', 'info')
     } catch (err) {
       toast('Sync failed: ' + err.message, 'error')
     }
@@ -1789,8 +1788,9 @@ function SetupTab({ settings, entries, profiles }) {
     setForm(prev => ({ ...prev, ...settings }))
   }, [settings])
 
-  // The invite code lives in settings/signup (readable before sign-in, enforced by
-  // the Firestore rules) — never in settings/tournament, which every member can read.
+  // The invite code lives in settings/signup (admin-only to read; the Firestore rules check it when a
+  // profile is created) — never in settings/tournament, which every member can read. The join form
+  // reads only settings/signupGate = { required }, a public yes/no that is kept in step with the code.
   const [signupLoaded, setSignupLoaded] = useState(false)
   useEffect(() => {
     let cancelled = false
@@ -1798,6 +1798,13 @@ function SetupTab({ settings, entries, profiles }) {
       if (cancelled) return
       // Fall back to a legacy code still stored on the tournament doc
       if (snap.exists()) setForm(prev => ({ ...prev, inviteCode: snap.data().inviteCode || '' }))
+      // Publish the yes/no for the join form (also migrates a code set before the gate doc existed).
+      const required = !!(snap.exists() && (snap.data().inviteCode || '').trim())
+      getDoc(doc(db, 'settings', 'signupGate')).then(g => {
+        if (!g.exists() || g.data().required !== required) {
+          return setDoc(doc(db, 'settings', 'signupGate'), { required, updatedAt: serverTimestamp() })
+        }
+      }).catch(() => {})
       setSignupLoaded(true)
     }).catch(() => { if (!cancelled) setSignupLoaded(true) })
     return () => { cancelled = true }
@@ -1815,6 +1822,7 @@ function SetupTab({ settings, entries, profiles }) {
       }, { merge: true })
       if (signupLoaded) {
         await setDoc(doc(db, 'settings', 'signup'), { inviteCode: (inviteCode || '').trim(), updatedAt: serverTimestamp() }, { merge: true })
+        await setDoc(doc(db, 'settings', 'signupGate'), { required: !!(inviteCode || '').trim(), updatedAt: serverTimestamp() })
       }
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
@@ -2307,7 +2315,7 @@ function ResetTournamentCard({ entryCount = 0 }) {
       count = 0
       profilesSnap.forEach(d => {
         if (d.data().hasPaid) {
-          batch.update(d.ref, { hasPaid: false, paymentMethod: '', paymentDate: null })
+          batch.update(d.ref, { hasPaid: false, paymentType: '', paymentMethod: '', paidAt: null, paymentDate: null })
           count++
         }
       })

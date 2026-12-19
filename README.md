@@ -22,7 +22,8 @@ npm run dev
 | `npm run build` | Production build into `dist/` |
 | `npm run lint` | ESLint (app + Cloud Functions) |
 | `npm test` | Unit tests for scoring/ranking/payout logic (`src/lib/golfUtils.js`) |
-| `npm run test:functions` | Unit tests for the ESPN parsing in `functions/espn.js` |
+| `npm run test:functions` | Function tests: audited scoring (92 recorded tournaments), WD/DQ round rules, auth helpers |
+| `npm run test:rules` | Firestore rules against the emulator (needs Java; first run downloads it) |
 | `npm run check` | Lint + all tests + build (what CI runs) |
 
 First-time Firebase setup is in [SETUP.md](SETUP.md).
@@ -31,9 +32,12 @@ First-time Firebase setup is in [SETUP.md](SETUP.md).
 
 - `src/lib/golfUtils.js` — **single source of truth** for name matching, MC/WD penalty
   scoring, team scoring, ranking, and payouts. Every page uses it; change scoring here.
-- `functions/espn.js` — the one ESPN → `golferScores` parser, used by both the manual
-  sync and the scheduled sync (`syncScoresScheduled`, every minute Thu–Sun, only when
-  **Score Sync** is switched on in Admin → Setup).
+- `functions/scoring.js` — the one score engine: golf-data `/live` feed → `golferScores`,
+  audited against 92 recorded tournaments (`npm run test:functions`). The Admin **Sync Now**
+  button and the scheduled sync (`syncScoresScheduled`, every minute Thu–Sun, only when
+  **Score Sync** is switched on in Admin → Setup) both run it. WD/DQ rule (league): a golfer
+  who withdraws or is disqualified is treated like a missed cut for every round not completed
+  in full; completed rounds keep their real score.
 - `firestore.rules` — enforces roster locking, two-entries-per-user, payment/admin
   field protection and the invite code on the server, not just in the UI.
 - `src/lib/firebase.js` — Firestore re-exports. `onSnapshot` here is wrapped so any

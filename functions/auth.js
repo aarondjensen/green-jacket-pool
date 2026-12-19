@@ -18,7 +18,7 @@ async function authorize(req, res, { adminOnly = false } = {}) {
   if (!match) { res.status(401).json({ success: false, error: 'Sign-in required' }); return null }
   let decoded
   try {
-    decoded = await admin.auth().verifyIdToken(match[1])
+    decoded = await admin.auth().verifyIdToken(match[1], true) // true: reject revoked tokens
   } catch {
     res.status(401).json({ success: false, error: 'Invalid or expired token' })
     return null
