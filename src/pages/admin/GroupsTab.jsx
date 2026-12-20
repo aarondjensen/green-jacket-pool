@@ -6,6 +6,13 @@ import { groupsPayload } from '../../lib/golfUtils'
 import { InitialsAvatar } from './shared'
 import { PGA_EVENTS_2026, GOLF_DATA_URL } from './config'
 
+// Field for an ESPN event from golf-data's /players: { id, name, headshot, key }. golf-data builds the headshot URL.
+async function fetchEventPlayers(eventId) {
+  const resp = await fetch(`${GOLF_DATA_URL}/api/v1/players?event=${encodeURIComponent(eventId)}`, { headers: { Accept: 'application/json' } })
+  if (!resp.ok) throw new Error(`golf-data ${resp.status}`)
+  return ((await resp.json()).players || []).filter(p => p.name && p.id)
+}
+
 // ─── GROUPS TAB ───────────────────────────────────────────────────────────────
 export function GroupsTab() {
   const { toast, confirm } = useFeedback()
@@ -110,26 +117,14 @@ export function GroupsTab() {
     setEspnLoading(true)
     setEspnError('')
     try {
-      const resp = await fetch(
-        `${GOLF_DATA_URL}/api/v1/leaderboard?event=${eventId}&_=${Date.now()}`,
-        { headers: { Accept: 'application/json' } }
-      )
-      if (!resp.ok) throw new Error(`ESPN ${resp.status}`)
-      const data = await resp.json()
-      const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
-      if (competitors.length === 0) {
+      const field = await fetchEventPlayers(eventId)
+      if (field.length === 0) {
         setEspnError('No players in this event yet — the field may not be posted. Try a different event ID or paste manually.')
         setEspnLoading(false)
         return
       }
-      const players = competitors
-        .map(p => ({
-          name: p.athlete?.displayName || '',
-          espnId: p.athlete?.id || '',
-          headshot: p.athlete?.headshot?.href ||
-            `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${p.athlete?.id}.png&w=96&h=70&cb=1`,
-        }))
-        .filter(p => p.name)
+      const players = field
+        .map(p => ({ name: p.name, espnId: String(p.id), headshot: p.headshot || '' }))
         .sort((a, b) => a.name.localeCompare(b.name))
       setEspnField(players)
       // Persist to players collection — headshots cached forever
@@ -470,23 +465,13 @@ export function GroupsTab() {
                   try {
                     const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss').replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
 
-                    // Fetch ESPN field
-                    const resp = await fetch(`${GOLF_DATA_URL}/api/v1/leaderboard?event=${eventId}&_=${Date.now()}`, { headers: { Accept: 'application/json' } })
-                    if (!resp.ok) throw new Error(`ESPN ${resp.status}`)
-                    const data = await resp.json()
-                    const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
-                    if (competitors.length === 0) { setEspnError('No players in this event yet'); setEspnLoading(false); return }
+                    // Fetch the field from golf-data
+                    const field = await fetchEventPlayers(eventId)
+                    if (field.length === 0) { setEspnError('No players in this event yet'); setEspnLoading(false); return }
 
                     // Build name → espnId map
                     const espnMap = {}
-                    competitors.forEach(p => {
-                      const name = p.athlete?.displayName || ''
-                      const id = String(p.athlete?.id || '')
-                      const headshot = p.athlete?.headshot?.href || `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${id}.png&w=96&h=70&cb=1`
-                      if (name && id) {
-                        espnMap[normalize(name)] = { espnId: id, headshot, name }
-                      }
-                    })
+                    field.forEach(p => { espnMap[normalize(p.name)] = { espnId: String(p.id), headshot: p.headshot || '', name: p.name } })
 
                     // Update groups — match golfers by name, replace IDs
                     let groupUpdates = 0
@@ -547,10 +532,10 @@ export function GroupsTab() {
 
                     // Also update player cache
                     const playerBatch = writeBatch(db)
-                    competitors.forEach(p => {
-                      const id = String(p.athlete?.id || '')
-                      const name = p.athlete?.displayName || ''
-                      const headshot = p.athlete?.headshot?.href || ''
+                    field.forEach(p => {
+                      const id = String(p.id || '')
+                      const name = p.name || ''
+                      const headshot = p.headshot || ''
                       if (id && name) {
                         playerBatch.set(doc(db, 'players', id), { name, espnId: id, headshot, updatedAt: serverTimestamp() }, { merge: true })
                       }
@@ -566,7 +551,7 @@ export function GroupsTab() {
                     if (unmatched.length > 0) {
                       setEspnError(`⚠ ${groupUpdates} synced, ${unmatched.length} unmatched: ${unmatched.map(u => u.name).join(', ')}`)
                     } else {
-                      setEspnError(`✓ Synced ${competitors.length} players — ${groupUpdates} group IDs updated, ${entryUpdates} entries updated`)
+                      setEspnError(`✓ Synced ${field.length} players — ${groupUpdates} group IDs updated, ${entryUpdates} entries updated`)
                     }
                   } catch (err) {
                     setEspnError(`Sync failed: ${err.message}`)
@@ -649,26 +634,12 @@ export function GroupsTab() {
                   setEspnError('')
                   try {
                     const normalize = (n) => (n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[ß]/g, 'ss').replace(/[^a-z0-9\s]/gi, '').toLowerCase().trim()
-                    const resp = await fetch(
-                      `${GOLF_DATA_URL}/api/v1/leaderboard?event=${eventId}&_=${Date.now()}`,
-                      { headers: { Accept: 'application/json' } }
-                    )
-                    if (!resp.ok) throw new Error(`ESPN returned ${resp.status}`)
-                    const data = await resp.json()
-                    const competitors = data?.events?.[0]?.competitions?.[0]?.competitors || []
-                    if (competitors.length === 0) { setEspnError('No players found in this event'); setEspnLoading(false); return }
+                    const field = await fetchEventPlayers(eventId)
+                    if (field.length === 0) { setEspnError('No players found in this event'); setEspnLoading(false); return }
 
                     // Build name → headshot map from this event
                     const headshotMap = {}
-                    competitors.forEach(p => {
-                      const name = p.athlete?.displayName || ''
-                      if (!name || !p.athlete?.id) return
-                      headshotMap[normalize(name)] = {
-                        espnId: String(p.athlete.id),
-                        headshot: p.athlete.headshot?.href ||
-                          `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${p.athlete.id}.png&w=96&h=70&cb=1`,
-                      }
-                    })
+                    field.forEach(p => { headshotMap[normalize(p.name)] = { espnId: String(p.id), headshot: p.headshot || '' } })
 
                     // Match against current field — exact name first, then last-name match
                     let newMatches = 0
@@ -706,7 +677,7 @@ export function GroupsTab() {
                     persist(updatedGroups)
 
                     const remaining = updated.filter(p => !p.headshot || p.espnId?.startsWith('manual_')).length
-                    setEspnError(`${newMatches} new headshots from ${competitors.length} players${remaining > 0 ? ` · ${remaining} still missing` : ' · ✓ All matched!'}`)
+                    setEspnError(`${newMatches} new headshots from ${field.length} players${remaining > 0 ? ` · ${remaining} still missing` : ' · ✓ All matched!'}`)
                   } catch (err) {
                     setEspnError(`Failed: ${err.message}`)
                   }
