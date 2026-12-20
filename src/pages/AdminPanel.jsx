@@ -483,7 +483,7 @@ function GroupsTab() {
             <p className="text-xs text-blue-600 mb-2">Once ESPN posts the field, fetch it and sync IDs so live scoring works. This updates group golfer IDs and all entry picks to use real ESPN IDs.</p>
             <div className="flex gap-2">
               <select id="sync-ids-event"
-                defaultValue={tournamentEventId || '401811942'}
+                defaultValue={tournamentEventId || '401811941'}
                 className="flex-1 px-3 py-2 text-sm rounded-xl border border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white">
                 {PGA_EVENTS_2026.map(e => (
                   <option key={e.id} value={e.id}>{e.name}</option>
@@ -836,7 +836,7 @@ function LeaderboardTab() {
 
 // Known PGA Tour events — only up to The Masters (our tournament)
 const PGA_EVENTS_2026 = [
-  { id: '401811942', name: 'The Masters',                    dates: 'Apr 10–13' },
+  { id: '401811941', name: 'The Masters',                    dates: 'Apr 9–12' },
 ]
 
 // ─── SCORES TAB ───────────────────────────────────────────────────────────────
@@ -2115,7 +2115,7 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
     if (!entries.length) { toast('No entries to archive.', 'info'); return }
     const ok = await confirm({
       title: `Archive to History → ${year}?`,
-      message: `This saves a snapshot of ${entries.length} entries: the current leaderboard, picks, scores and payouts. It REPLACES anything already archived for ${year} and does NOT clear current data — use "Reset for New Tournament" afterward.`,
+      message: `This saves a snapshot of ${entries.length} entries: the current leaderboard, picks, scores and payouts. It REPLACES anything already archived for ${year} (the old copy is kept as a backup) and does NOT clear current data — use "Reset for New Tournament" afterward.`,
       confirmText: 'Archive',
     })
     if (!ok) return
@@ -2130,6 +2130,13 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
 
       const syncSnap = await getDoc(doc(db, 'settings', 'syncMeta'))
       const syncMeta = syncSnap.exists() ? syncSnap.data() : {}
+      // Scores are only trustworthy if the last sync was for the configured tournament. A sync of some
+      // other event leaves its scores mixed into golferScores, and archiving then records nonsense.
+      if (settings.espnEventId && syncMeta.eventId && String(syncMeta.eventId) !== String(settings.espnEventId)) {
+        toast(`Not archived: the scores on file are from event ${syncMeta.eventId}, but the tournament is set to ${settings.espnEventId}. Sync the right event first.`, 'error')
+        setArchiving(false)
+        return
+      }
       const worstRoundScores = computeWorstRoundScores(syncMeta, rawScores)
 
       const groupsSnap = await getDoc(doc(db, 'settings', 'groups'))
@@ -2152,6 +2159,16 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
       // Replace, don't append: archiving twice (or over an import) used to leave two
       // different "winners" in the same year.
       const oldEntries = await getDocs(collection(db, 'history', String(year), 'entries'))
+      // Keep a copy first so a bad run can be undone: history/backup-<year>-<time>/entries/*
+      if (oldEntries.docs.length) {
+        const backupId = `backup-${year}-${Date.now()}`
+        await setDoc(doc(db, 'history', backupId), { year, backedUpAt: serverTimestamp(), entryCount: oldEntries.docs.length })
+        for (let i = 0; i < oldEntries.docs.length; i += 400) {
+          const bk = writeBatch(db)
+          oldEntries.docs.slice(i, i + 400).forEach(d => bk.set(doc(db, 'history', backupId, 'entries', d.id), d.data()))
+          await bk.commit()
+        }
+      }
       for (let i = 0; i < oldEntries.docs.length; i += 400) {
         const delBatch = writeBatch(db)
         oldEntries.docs.slice(i, i + 400).forEach(d => delBatch.delete(d.ref))

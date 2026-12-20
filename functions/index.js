@@ -138,7 +138,8 @@ async function headshotEventIds() {
 }
 
 // ── SYNC SCORES (admin) ───────────────────────────────────────────────────────
-exports.syncScores = functions.https.onRequest(secured({ adminOnly: true }, async (req, res) => {
+// invoker:'public' lets the browser reach the function; secured() enforces the sign-in + admin check.
+exports.syncScores = functions.runWith({ invoker: 'public' }).https.onRequest(secured({ adminOnly: true }, async (req, res) => {
   const eventId = await resolveEventId(req.query.eventId)
   if (!eventId) return res.json({ success: false, error: 'Could not determine current event ID' })
   const { updated } = await syncScoresForEvent(eventId)
