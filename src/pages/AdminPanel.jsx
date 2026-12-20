@@ -483,7 +483,7 @@ function GroupsTab() {
             <p className="text-xs text-blue-600 mb-2">Once ESPN posts the field, fetch it and sync IDs so live scoring works. This updates group golfer IDs and all entry picks to use real ESPN IDs.</p>
             <div className="flex gap-2">
               <select id="sync-ids-event"
-                defaultValue={tournamentEventId || '401811942'}
+                defaultValue={tournamentEventId || '401811941'}
                 className="flex-1 px-3 py-2 text-sm rounded-xl border border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white">
                 {PGA_EVENTS_2026.map(e => (
                   <option key={e.id} value={e.id}>{e.name}</option>
@@ -836,7 +836,7 @@ function LeaderboardTab() {
 
 // Known PGA Tour events — only up to The Masters (our tournament)
 const PGA_EVENTS_2026 = [
-  { id: '401811942', name: 'The Masters',                    dates: 'Apr 10–13' },
+  { id: '401811941', name: 'The Masters',                    dates: 'Apr 9–12' },
 ]
 
 // ─── SCORES TAB ───────────────────────────────────────────────────────────────
