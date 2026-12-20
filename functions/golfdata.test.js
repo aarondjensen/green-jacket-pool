@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { fetchScorecard, fetchDatagolfField } = require('./golfdata')
+const { fetchScorecard, fetchDatagolfField, fetchFieldPhotos } = require('./golfdata')
 
 const ok = json => async () => ({ ok: true, status: 200, json: async () => json })
 
@@ -21,4 +21,13 @@ test('datagolf field: returns the players, null when empty or unavailable', asyn
   assert.deepEqual(await fetchDatagolfField(ok({ players: [{ name: 'A B', datagolfId: '1' }] })), [{ name: 'A B', datagolfId: '1' }])
   assert.equal(await fetchDatagolfField(ok({ players: [] })), null)
   assert.equal(await fetchDatagolfField(async () => ({ ok: false, status: 502 })), null)
+})
+
+test('field photos: https URLs only, keyed by the caller normalizer; null when absent', async () => {
+  const norm = n => n.toLowerCase()
+  const m = await fetchFieldPhotos(norm, ok({ photos: { 'Ann Lee': 'https://img/a.png', 'Bo Kim': 'http://insecure/b.png', 'Cy Park': 5 } }))
+  assert.deepEqual([...m.entries()], [['ann lee', 'https://img/a.png']])
+  assert.equal(await fetchFieldPhotos(norm, ok({ photos: {} })), null)
+  assert.equal(await fetchFieldPhotos(norm, ok({})), null)
+  assert.equal(await fetchFieldPhotos(norm, async () => ({ ok: false, status: 502 })), null)
 })
