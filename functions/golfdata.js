@@ -24,4 +24,16 @@ async function fetchDatagolfField(fetchImpl) {
   return Array.isArray(j?.players) && j.players.length ? j.players : null
 }
 
-module.exports = { GOLF_DATA_URL, fetchScorecard, fetchDatagolfField }
+// pgatour.com's own headshots for the current/next PGA Tour field, keyed by the caller's name normalizer.
+// -> Map(normalizedName -> https URL), or null. Used to fill gaps when ESPN has no field posted yet.
+async function fetchFieldPhotos(normalize, fetchImpl) {
+  const j = await getJson('/api/v1/field-details', fetchImpl)
+  if (!j?.photos || typeof j.photos !== 'object') return null
+  const map = new Map()
+  for (const [name, url] of Object.entries(j.photos)) {
+    if (typeof url === 'string' && url.startsWith('https://')) map.set(normalize(name), url)
+  }
+  return map.size ? map : null
+}
+
+module.exports = { GOLF_DATA_URL, fetchScorecard, fetchDatagolfField, fetchFieldPhotos }

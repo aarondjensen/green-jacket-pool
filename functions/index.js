@@ -175,9 +175,12 @@ exports.getField = functions.https.onRequest(secured({ adminOnly: true }, async 
   // Fallback: DataGolf
   const dgViaService = await golfData.fetchDatagolfField()
   if (dgViaService) {
+    // ESPN has not posted this field yet, so most names have no ESPN headshot: fill the gaps from
+    // pgatour.com's own field-page photos (via golf-data), matched by normalized name.
+    const photos = await golfData.fetchFieldPhotos(normalizeName)
     const players = dgViaService.map(p => {
       const mapped = findInHeadshotMap(headshotMap, p.name)
-      return { name: p.name, espnId: mapped?.espnId || `dg_${p.datagolfId}`, headshot: mapped?.headshot || '' }
+      return { name: p.name, espnId: mapped?.espnId || `dg_${p.datagolfId}`, headshot: mapped?.headshot || photos?.get(normalizeName(p.name)) || '' }
     })
     return res.json({ success: true, source: 'datagolf', players, eventId })
   }
