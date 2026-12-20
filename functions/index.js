@@ -1,11 +1,12 @@
 const functions = require('firebase-functions/v1')
-const admin = require('firebase-admin')
+const { initializeApp, getApp } = require('firebase-admin/app')
+const { getFirestore, FieldValue } = require('firebase-admin/firestore')
 const { computeEventScores, withProgress, fetchLive, normalizeName } = require('./scoring')
 const { HEADERS } = require('./espn')
 const { authorize, cors } = require('./auth')
 
-admin.initializeApp()
-const db = admin.firestore()
+initializeApp()
+const db = getFirestore()
 
 // Shared golf data service (same one SFGL and Fantasy Hackers use). Proxies ESPN's leaderboard JSON unmodified.
 const GOLF_DATA_URL = process.env.GOLF_DATA_URL || 'https://golf-data-chi.vercel.app'
@@ -80,7 +81,7 @@ async function syncScoresForEvent(eventId) {
 
   const { docs: scored, meta } = computeEventScores(live.players)
   const docs = withProgress(scored, live.players)
-  const stamp = admin.firestore.FieldValue.serverTimestamp()
+  const stamp = FieldValue.serverTimestamp()
 
   // Firestore batches max out at 500 writes
   for (let i = 0; i < docs.length; i += 400) {
@@ -90,7 +91,7 @@ async function syncScoresForEvent(eventId) {
     })
     await batch.commit()
   }
-  await db.collection('settings').doc('syncMeta').set({ ...meta, lastSync: stamp, eventId, lastError: admin.firestore.FieldValue.delete() }, { merge: true })
+  await db.collection('settings').doc('syncMeta').set({ ...meta, lastSync: stamp, eventId, lastError: FieldValue.delete() }, { merge: true })
   return { updated: docs.length }
 }
 
@@ -214,7 +215,7 @@ exports.syncScoresScheduled = functions.pubsub
       console.error('Scheduled sync error:', err)
       // Surface the failure to admins (Admin → Scores shows it) instead of silently going stale.
       await db.collection('settings').doc('syncMeta').set({
-        lastError: { message: String(err?.message || err).slice(0, 300), at: admin.firestore.FieldValue.serverTimestamp() },
+        lastError: { message: String(err?.message || err).slice(0, 300), at: FieldValue.serverTimestamp() },
       }, { merge: true }).catch(e => console.error('Could not record sync error:', e))
     }
     return null
@@ -266,7 +267,7 @@ exports.resetTournament = functions.https.onRequest(secured({ adminOnly: true },
   await deleteCollection('entries')
 
   await db.collection('settings').doc('groups').set({
-    groups: [], allowedIds: [], maxPicks: 0, updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    groups: [], allowedIds: [], maxPicks: 0, updatedAt: FieldValue.serverTimestamp(),
   })
   await db.collection('settings').doc('syncMeta').set({ lastSync: null, playerCount: 0, eventId: '', source: '' })
   await db.collection('settings').doc('tournament').set({
@@ -326,7 +327,7 @@ exports.backupFirestore = functions.pubsub
     if (!bucket) return null
     const { v1 } = require('@google-cloud/firestore')
     const client = new v1.FirestoreAdminClient()
-    const project = process.env.GCLOUD_PROJECT || admin.app().options.projectId
+    const project = process.env.GCLOUD_PROJECT || getApp().options.projectId
     try {
       const [op] = await client.exportDocuments({
         name: client.databasePath(project, '(default)'),
