@@ -9,3 +9,6 @@ serviceAccountKey.json
 *-firebase-adminsdk-*.json
 *.pem
 *.key
+
+# Emulator logs
+*-debug.log

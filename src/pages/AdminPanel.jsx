@@ -846,7 +846,8 @@ function ScoresTab() {
   const [syncMeta, setSyncMeta] = useState(null)
 
   // Settings persisted to Firestore
-  const [espnEventId, setEspnEventId] = useState('401811940')
+  const [espnEventId, setEspnEventId] = useState('')
+  const [eventLabel, setEventLabel] = useState('')
   const [settingsSaving, setSettingsSaving] = useState(false)
 
 
@@ -862,6 +863,24 @@ function ScoresTab() {
     })
     return () => { unsubMeta(); unsubTournament() }
   }, [])
+
+  // Ask ESPN what the configured event ID really is, so a wrong/mislabelled ID is obvious before syncing.
+  useEffect(() => {
+    if (!espnEventId) return
+    let cancelled = false
+    setEventLabel('Checking…')
+    fetch(`${GOLF_DATA_URL}/api/v1/leaderboard?event=${encodeURIComponent(espnEventId)}`, { headers: { Accept: 'application/json' } })
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => {
+        if (cancelled) return
+        const ev = j?.events?.[0]
+        setEventLabel(ev ? `${ev.name}${ev.date ? ` · ${new Date(ev.date).toLocaleDateString()}` : ''}` : 'Not found on ESPN')
+      })
+      .catch(() => { if (!cancelled) setEventLabel('Could not verify') })
+    return () => { cancelled = true }
+  }, [espnEventId])
+
+  const eventMismatch = !!syncMeta?.eventId && !!espnEventId && String(syncMeta.eventId) !== String(espnEventId)
 
   const handleEventChange = async (id) => {
     setEspnEventId(id)
@@ -918,7 +937,33 @@ function ScoresTab() {
           ))}
         </div>
         {settingsSaving && <p className="text-xs text-masters-green mt-2">saving…</p>}
+        <div className="mt-3">
+          <label htmlFor="custom-event-id" className="text-xs font-semibold text-gray-500 block mb-1">Other ESPN event ID</label>
+          <div className="flex gap-2">
+            <input id="custom-event-id" inputMode="numeric" placeholder="e.g. 401811941"
+              onKeyDown={e => { if (e.key === 'Enter' && /^\d+$/.test(e.target.value.trim())) { handleEventChange(e.target.value.trim()); e.target.value = '' } }}
+              className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 font-mono" />
+          </div>
+          <p className="text-xs text-gray-500 mt-1">Press Enter to use it. The name below is what ESPN says this ID is.</p>
+        </div>
+        {espnEventId && (
+          <p className="text-xs mt-2 text-gray-600">
+            Syncing <span className="font-mono">{espnEventId}</span> → <span className="font-semibold text-masters-dark">{eventLabel}</span>
+          </p>
+        )}
       </div>
+
+      {eventMismatch && (
+        <div role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          Scores currently loaded are for event <span className="font-mono">{syncMeta.eventId}</span>, not the active event
+          <span className="font-mono"> {espnEventId}</span>. Sync before archiving.
+        </div>
+      )}
+      {syncMeta?.lastError && (
+        <div role="alert" className="rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-800">
+          Last automatic sync failed{syncMeta.lastError.at?.toDate ? ` at ${syncMeta.lastError.at.toDate().toLocaleTimeString()}` : ''}: {syncMeta.lastError.message}
+        </div>
+      )}
 
       {/* ── 2. Manual sync + last sync info ── */}
       <div className="bg-white rounded-2xl border border-masters-light px-4 py-3 flex items-center justify-between gap-2">

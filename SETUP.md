@@ -151,6 +151,18 @@ During tournament:
 
 ---
 
+## 12. WEEKLY BACKUPS (recommended)
+
+`backupFirestore` exports the whole database every Sunday at 3am ET. It does nothing until you set it up:
+
+1. Google Cloud Console → Cloud Storage → create a bucket (e.g. `green-jacket-pool-backups`, any region, Standard).
+2. IAM → give the project's **default compute service account** (`<number>-compute@developer.gserviceaccount.com`) the roles
+   **Cloud Datastore Import Export Admin** and, on the bucket, **Storage Admin**.
+3. Firestore → `settings/tournament` → add a string field `backupBucket` = the bucket name.
+4. `npx firebase-tools deploy --only functions`. To test, Cloud Scheduler → `firebase-schedule-backupFirestore-us-central1` → Force run.
+
+Restore with `gcloud firestore import gs://<bucket>/firestore-backups/<date>`.
+
 ## SCORING RULES
 - Pick 1 golfer from each of 7 groups
 - Score = best 6 of 7 relative to par
