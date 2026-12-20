@@ -156,7 +156,7 @@ During tournament:
 `backupFirestore` exports the whole database every Sunday at 3am ET. It does nothing until you set it up:
 
 1. Google Cloud Console → Cloud Storage → create a bucket (e.g. `green-jacket-pool-backups`, any region, Standard).
-2. IAM → give the project's **default compute service account** (`<number>-compute@developer.gserviceaccount.com`) the roles
+2. IAM → give the **App Engine default service account** (`green-jacket-pool@appspot.gserviceaccount.com`, which 1st-gen functions run as) the roles
    **Cloud Datastore Import Export Admin** and, on the bucket, **Storage Admin**.
 3. Firestore → `settings/tournament` → add a string field `backupBucket` = the bucket name.
 4. `npx firebase-tools deploy --only functions`. To test, Cloud Scheduler → `firebase-schedule-backupFirestore-us-central1` → Force run.
