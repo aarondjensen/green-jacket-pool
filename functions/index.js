@@ -90,7 +90,7 @@ async function syncScoresForEvent(eventId) {
     })
     await batch.commit()
   }
-  await db.collection('settings').doc('syncMeta').set({ ...meta, lastSync: stamp, eventId }, { merge: true })
+  await db.collection('settings').doc('syncMeta').set({ ...meta, lastSync: stamp, eventId, lastError: admin.firestore.FieldValue.delete() }, { merge: true })
   return { updated: docs.length }
 }
 
@@ -212,6 +212,10 @@ exports.syncScoresScheduled = functions.pubsub
       if (eventId) await syncScoresForEvent(eventId)
     } catch (err) {
       console.error('Scheduled sync error:', err)
+      // Surface the failure to admins (Admin → Scores shows it) instead of silently going stale.
+      await db.collection('settings').doc('syncMeta').set({
+        lastError: { message: String(err?.message || err).slice(0, 300), at: admin.firestore.FieldValue.serverTimestamp() },
+      }, { merge: true }).catch(e => console.error('Could not record sync error:', e))
     }
     return null
   })
@@ -309,3 +313,29 @@ exports.scrapeDatagolfField = functions
     }
     res.json({ success: true, players, tournamentName, count: players.length })
   }))
+
+// ── WEEKLY FIRESTORE BACKUP — fails closed until settings/tournament.backupBucket is set ──
+// One-time setup (see SETUP.md): create a Cloud Storage bucket, then grant this project's default
+// compute service account the "Cloud Datastore Import Export Admin" role and "Storage Admin" on the bucket.
+exports.backupFirestore = functions.pubsub
+  .schedule('every sunday 03:00')
+  .timeZone('America/New_York')
+  .onRun(async () => {
+    const snap = await db.collection('settings').doc('tournament').get()
+    const bucket = snap.exists ? String(snap.data().backupBucket || '').replace(/^gs:\/\//, '').replace(/\/+$/, '') : ''
+    if (!bucket) return null
+    const { v1 } = require('@google-cloud/firestore')
+    const client = new v1.FirestoreAdminClient()
+    const project = process.env.GCLOUD_PROJECT || admin.app().options.projectId
+    try {
+      const [op] = await client.exportDocuments({
+        name: client.databasePath(project, '(default)'),
+        outputUriPrefix: `gs://${bucket}/firestore-backups/${new Date().toISOString().slice(0, 10)}`,
+        collectionIds: [],
+      })
+      console.log('Backup started:', op.name)
+    } catch (err) {
+      console.error('Backup failed:', err)
+    }
+    return null
+  })
