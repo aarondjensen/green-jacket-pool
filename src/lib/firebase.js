@@ -1,7 +1,8 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
 import {
-  getFirestore, collection, doc, getDoc, getDocs, setDoc,
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
+  collection, doc, getDoc, getDocs, setDoc,
   updateDoc, deleteDoc, onSnapshot as firestoreOnSnapshot, query, where, orderBy,
   serverTimestamp, writeBatch, addDoc, deleteField
 } from 'firebase/firestore'
@@ -17,7 +18,16 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig)
 export const auth = getAuth(app)
-export const db = getFirestore(app)
+// Keep the last-seen data in IndexedDB so the leaderboard still opens on bad course Wi-Fi.
+// Falls back to memory-only where IndexedDB is unavailable (private windows, some webviews).
+function createDb() {
+  try {
+    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })
+  } catch {
+    return initializeFirestore(app, { localCache: memoryLocalCache() })
+  }
+}
+export const db = createDb()
 
 // Re-export Firestore utilities for use across the app
 export {
