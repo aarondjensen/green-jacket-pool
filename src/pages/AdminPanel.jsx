@@ -2115,7 +2115,7 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
     if (!entries.length) { toast('No entries to archive.', 'info'); return }
     const ok = await confirm({
       title: `Archive to History → ${year}?`,
-      message: `This saves a snapshot of ${entries.length} entries: the current leaderboard, picks, scores and payouts. It REPLACES anything already archived for ${year} and does NOT clear current data — use "Reset for New Tournament" afterward.`,
+      message: `This saves a snapshot of ${entries.length} entries: the current leaderboard, picks, scores and payouts. It REPLACES anything already archived for ${year} (the old copy is kept as a backup) and does NOT clear current data — use "Reset for New Tournament" afterward.`,
       confirmText: 'Archive',
     })
     if (!ok) return
@@ -2130,6 +2130,13 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
 
       const syncSnap = await getDoc(doc(db, 'settings', 'syncMeta'))
       const syncMeta = syncSnap.exists() ? syncSnap.data() : {}
+      // Scores are only trustworthy if the last sync was for the configured tournament. A sync of some
+      // other event leaves its scores mixed into golferScores, and archiving then records nonsense.
+      if (settings.espnEventId && syncMeta.eventId && String(syncMeta.eventId) !== String(settings.espnEventId)) {
+        toast(`Not archived: the scores on file are from event ${syncMeta.eventId}, but the tournament is set to ${settings.espnEventId}. Sync the right event first.`, 'error')
+        setArchiving(false)
+        return
+      }
       const worstRoundScores = computeWorstRoundScores(syncMeta, rawScores)
 
       const groupsSnap = await getDoc(doc(db, 'settings', 'groups'))
@@ -2152,6 +2159,16 @@ function ArchiveTournamentCard({ settings, entries, profiles }) {
       // Replace, don't append: archiving twice (or over an import) used to leave two
       // different "winners" in the same year.
       const oldEntries = await getDocs(collection(db, 'history', String(year), 'entries'))
+      // Keep a copy first so a bad run can be undone: history/backup-<year>-<time>/entries/*
+      if (oldEntries.docs.length) {
+        const backupId = `backup-${year}-${Date.now()}`
+        await setDoc(doc(db, 'history', backupId), { year, backedUpAt: serverTimestamp(), entryCount: oldEntries.docs.length })
+        for (let i = 0; i < oldEntries.docs.length; i += 400) {
+          const bk = writeBatch(db)
+          oldEntries.docs.slice(i, i + 400).forEach(d => bk.set(doc(db, 'history', backupId, 'entries', d.id), d.data()))
+          await bk.commit()
+        }
+      }
       for (let i = 0; i < oldEntries.docs.length; i += 400) {
         const delBatch = writeBatch(db)
         oldEntries.docs.slice(i, i + 400).forEach(d => delBatch.delete(d.ref))
