@@ -13,6 +13,7 @@ export function ScoresTab() {
   // Settings persisted to Firestore
   const [espnEventId, setEspnEventId] = useState('')
   const [eventLabel, setEventLabel] = useState('')
+  const [customId, setCustomId] = useState('')
   const [settingsSaving, setSettingsSaving] = useState(false)
 
 
@@ -44,6 +45,12 @@ export function ScoresTab() {
       .catch(() => { if (!cancelled) setEventLabel('Could not verify') })
     return () => { cancelled = true }
   }, [espnEventId])
+
+  const applyCustomId = () => {
+    if (!/^\d+$/.test(customId)) return
+    handleEventChange(customId)
+    setCustomId('')
+  }
 
   const eventMismatch = !!syncMeta?.eventId && !!espnEventId && String(syncMeta.eventId) !== String(espnEventId)
 
@@ -106,10 +113,13 @@ export function ScoresTab() {
           <label htmlFor="custom-event-id" className="text-xs font-semibold text-gray-500 block mb-1">Other ESPN event ID</label>
           <div className="flex gap-2">
             <input id="custom-event-id" inputMode="numeric" placeholder="e.g. 401811941"
-              onKeyDown={e => { if (e.key === 'Enter' && /^\d+$/.test(e.target.value.trim())) { handleEventChange(e.target.value.trim()); e.target.value = '' } }}
+              value={customId} onChange={e => setCustomId(e.target.value.trim())}
+              onKeyDown={e => { if (e.key === 'Enter') applyCustomId() }}
               className="flex-1 px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-masters-green bg-gray-50 font-mono" />
+            <button onClick={applyCustomId} disabled={!/^\d+$/.test(customId)}
+              className="px-4 py-2 rounded-xl bg-masters-green text-white text-sm font-semibold disabled:opacity-40">Use</button>
           </div>
-          <p className="text-xs text-gray-500 mt-1">Press Enter to use it. The name below is what ESPN says this ID is.</p>
+          <p className="text-xs text-gray-500 mt-1">The line below shows what ESPN says the active ID is.</p>
         </div>
         {espnEventId && (
           <p className="text-xs mt-2 text-gray-600">
