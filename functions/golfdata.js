@@ -36,4 +36,7 @@ async function fetchFieldPhotos(normalize, fetchImpl) {
   return map.size ? map : null
 }
 
-module.exports = { GOLF_DATA_URL, fetchScorecard, fetchDatagolfField, fetchFieldPhotos }
+// Headshot for a golfer we only know by ESPN id: golf-data redirects to the image, so only golf-data knows the host.
+const headshotFor = espnId => (espnId ? `${GOLF_DATA_URL}/api/v1/headshot?id=${encodeURIComponent(espnId)}` : '')
+
+module.exports = { headshotFor, GOLF_DATA_URL, fetchScorecard, fetchDatagolfField, fetchFieldPhotos }

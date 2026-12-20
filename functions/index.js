@@ -11,6 +11,7 @@ const db = getFirestore()
 
 // Shared golf data service (same one SFGL and Fantasy Hackers use). Proxies ESPN's leaderboard JSON unmodified.
 const GOLF_DATA_URL = golfData.GOLF_DATA_URL
+const { headshotFor } = golfData
 const ESPN_LEADERBOARD = `${GOLF_DATA_URL}/api/v1/leaderboard`
 
 function handleOptions(res) { res.set(cors).status(204).send('') }
@@ -111,7 +112,7 @@ async function buildHeadshotMap(eventIds) {
       const name = c.athlete?.displayName
       const espnId = c.athlete?.id
       const headshot = c.athlete?.headshot?.href ||
-        (espnId ? `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${espnId}.png&w=96&h=70` : '')
+        headshotFor(espnId)
       if (name && espnId && !map.has(normalizeName(name))) map.set(normalizeName(name), { espnId, name, headshot })
     }
   }
@@ -166,7 +167,7 @@ exports.getField = functions.https.onRequest(secured({ adminOnly: true }, async 
       const direct = p.athlete?.headshot?.href
       const mapped = !direct ? findInHeadshotMap(headshotMap, name) : null
       const headshot = direct || mapped?.headshot ||
-        (espnId ? `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${espnId}.png&w=96&h=70` : '')
+        headshotFor(espnId)
       return { name, espnId, headshot }
     }).filter(p => p.name).sort((a, b) => a.name.localeCompare(b.name))
     return res.json({ success: true, source: 'espn', players, tournament: tournamentName, eventId })

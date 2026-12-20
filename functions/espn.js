@@ -3,6 +3,7 @@
 // Single source of truth: used by the HTTP sync and the scheduled sync (and unit
 // tested). Keep this file free of firebase imports.
 
+const { headshotFor } = require('./golfdata')
 const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
   'Accept': 'application/json',
@@ -140,7 +141,7 @@ function buildGolferDoc(player, started) {
     thru: getThru(player, isCut),
     isCut, isWD,
     headshot: player.athlete?.headshot?.href ||
-      (athleteId ? `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${athleteId}.png&w=96&h=70` : ''),
+      headshotFor(athleteId),
     espnId: athleteId || '',
   }
   // Only ever write these as "increasing" facts so they can't regress between syncs.

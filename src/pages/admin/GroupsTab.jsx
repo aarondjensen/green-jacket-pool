@@ -4,7 +4,7 @@ import { useFeedback } from '../../components/Feedback'
 import { Save, CheckCircle, Search, X, RefreshCw, Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
 import { groupsPayload } from '../../lib/golfUtils'
 import { InitialsAvatar } from './shared'
-import { PGA_EVENTS_2026, GOLF_DATA_URL } from './config'
+import { PGA_EVENTS_2026, GOLF_DATA_URL, headshotFor } from './config'
 
 // Field for an ESPN event from golf-data's /players: { id, name, headshot, key }. golf-data builds the headshot URL.
 async function fetchEventPlayers(eventId) {
@@ -50,11 +50,11 @@ export function GroupsTab() {
 
   // Players with known ESPN IDs that may not appear in recent tournament fields
   const MANUAL_PLAYERS = [
-    { name: 'Tom McKibbin', espnId: '4348444', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/4348444.png&w=96&h=70&cb=1' },
-    { name: 'Casey Jarvis', espnId: '4610056', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/4610056.png&w=96&h=70&cb=1' },
+    { name: 'Tom McKibbin', espnId: '4348444', headshot: headshotFor('4348444') },
+    { name: 'Casey Jarvis', espnId: '4610056', headshot: headshotFor('4610056') },
     { name: 'Naoyuki Kataoka', espnId: '4837226', headshot: '' },
     { name: 'Michael Brennan', espnId: '4921329', headshot: '' },
-    { name: 'Carlos Ortiz', espnId: '5532', headshot: 'https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/5532.png&w=96&h=70&cb=1' },
+    { name: 'Carlos Ortiz', espnId: '5532', headshot: headshotFor('5532') },
   ]
 
   // Load cached player database from Firestore on mount
@@ -319,7 +319,7 @@ export function GroupsTab() {
                                     if (!idMatch) { toast('Could not find an ESPN ID in that URL. It should look like espn.com/golf/player/_/id/12345/…', 'error'); return }
                                     const newEspnId = idMatch[1]
                                     const newGolferId = `${group.id}_${newEspnId}`
-                                    const headshot = `https://a.espncdn.com/combiner/i?img=/i/headshots/golf/players/full/${newEspnId}.png&w=96&h=70&cb=1`
+                                    const headshot = headshotFor(newEspnId)
                                     // Update group
                                     const updatedGroups = groups.map(g => ({
                                       ...g,
