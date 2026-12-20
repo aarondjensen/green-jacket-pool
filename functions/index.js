@@ -4,12 +4,13 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore')
 const { computeEventScores, withProgress, fetchLive, normalizeName } = require('./scoring')
 const { HEADERS } = require('./espn')
 const { authorize, cors } = require('./auth')
+const golfData = require('./golfdata')
 
 initializeApp()
 const db = getFirestore()
 
 // Shared golf data service (same one SFGL and Fantasy Hackers use). Proxies ESPN's leaderboard JSON unmodified.
-const GOLF_DATA_URL = process.env.GOLF_DATA_URL || 'https://golf-data-chi.vercel.app'
+const GOLF_DATA_URL = golfData.GOLF_DATA_URL
 const ESPN_LEADERBOARD = `${GOLF_DATA_URL}/api/v1/leaderboard`
 
 function handleOptions(res) { res.set(cors).status(204).send('') }
@@ -172,6 +173,14 @@ exports.getField = functions.https.onRequest(secured({ adminOnly: true }, async 
   }
 
   // Fallback: DataGolf
+  const dgViaService = await golfData.fetchDatagolfField()
+  if (dgViaService) {
+    const players = dgViaService.map(p => {
+      const mapped = findInHeadshotMap(headshotMap, p.name)
+      return { name: p.name, espnId: mapped?.espnId || `dg_${p.datagolfId}`, headshot: mapped?.headshot || '' }
+    })
+    return res.json({ success: true, source: 'datagolf', players, eventId })
+  }
   const dgResp = await fetch('https://feeds.datagolf.com/field-updates?tour=pga&file_format=json', { headers: HEADERS })
   if (dgResp.ok) {
     const field = (await dgResp.json())?.field || []
@@ -226,6 +235,12 @@ exports.getScorecard = functions.https.onRequest(secured({}, async (req, res) =>
   const { espnId, eventId } = req.query
   if (!/^\d+$/.test(String(espnId || '')) || !/^\d+$/.test(String(eventId || ''))) {
     return res.status(400).json({ error: 'numeric espnId and eventId required' })
+  }
+  // Shared golf-data service first (same rounds payload); direct ESPN stays as the fallback.
+  const viaService = await golfData.fetchScorecard(eventId, espnId)
+  if (viaService) {
+    res.set('Cache-Control', 'private, max-age=30')
+    return res.json(viaService)
   }
   const url = `https://site.web.api.espn.com/apis/site/v2/sports/golf/pga/leaderboard/${eventId}/competitorsummary/${espnId}?region=us&lang=en`
   const response = await fetch(url, { headers: HEADERS })
