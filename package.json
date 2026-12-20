@@ -14,7 +14,7 @@
     "test:rules": "npx --yes firebase-tools@13 emulators:exec --only firestore --project demo-gjp \"node --test scripts/rules.emulator.mjs\""
   },
   "dependencies": {
-    "firebase": "^12.10.0",
+    "firebase": "^13.5.1",
     "lucide-react": "^0.577.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
